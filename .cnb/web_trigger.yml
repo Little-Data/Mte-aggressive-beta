@@ -1,0 +1,7 @@
+# 分支详情页的自定义按钮：在任意分支页面点「Dev 构建发布」即触发
+# .cnb.yml 中的 web_trigger_dev_build 流水线（分支可选：按钮在哪个分支页面就构建哪个分支）。
+branch:
+  - buttons:
+      - name: Dev 构建发布
+        description: 构建 Windows/Linux 开发版并发布到 CNB Releases
+        event: web_trigger_dev_build

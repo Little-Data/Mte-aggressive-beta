@@ -1,0 +1,373 @@
+# MTE(pre beta) 的 CNB 流水线
+#
+# 对应 GitHub 工作流（参考其逻辑，平台事实以 CNB 官方文档为准）：
+#   .github/workflows/dev.yml        → 下方 web_trigger_dev_build（手动按钮触发，分支可选）
+#   .github/workflows/pr-check.yml   → 下方 main.pull_request
+#
+# 与 GitHub 版的差异：
+#   1. Releases 发布到 CNB Releases（git:release + cnbcool/attachments），不再上传 GitHub；
+#   2. 不使用任何 secrets：构建不签名（无 MYGO_UPDATER_PRIVATE_KEY），因此不产出
+#      update-*..json 更新清单，releasecheck 的签名校验在无清单时跳过，只验安装包产物；
+#   3. SaaS 节点仅 Linux：Windows/Linux 产物交叉编译，macOS 构建暂缓（见 build-macos 注释）；
+#   4. 脚本默认 sh，所有脚本用 `bash -s <<'CNB_EOF'` 以启用 bash 语法。
+
+"**":
+  # 手动触发：在分支详情页点按钮构建（按钮配置见 .cnb/web_trigger.yml），
+  # 等价 GitHub workflow_dispatch 的“可选分支”。
+  web_trigger_dev_build:
+    - name: dev-build
+      lock:
+        key: mte-dev-build
+        wait: true
+      docker:
+        image: golang:1.27
+      env:
+        CGO_ENABLED: "0"
+        GOPROXY: https://goproxy.cn,direct
+      stages:
+        - name: plan
+          script: |
+            bash -s <<'CNB_EOF'
+            set -euo pipefail
+            command -v jq >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq jq; }
+
+            # 取被构建提交的前 7 位（与 GitHub 版一致：dev.YYYYMMDD.<7位提交>）
+            sha7=$(printf '%s' "$CNB_COMMIT" | cut -c1-7)
+
+            # version 可为 MAJOR.MINOR.PATCH、手工 dev.YYYYMMDD 或完整 dev.YYYYMMDD.<7位>
+            version=$(jq -er '.version | strings' mygo.json)
+            semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+            if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8}(\.[0-9a-f]{7})?$ ]]; then
+              echo "ERROR: Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[.<7-digit commit>]." >&2
+              exit 1
+            fi
+            # 手写的 dev.YYYYMMDD 保留日期，由工作流按实际提交补全
+            if [[ "$version" =~ ^dev\.[0-9]{8}$ ]]; then
+              tag="$version.$sha7"
+            else
+              tag="dev.$(date -u +%Y%m%d).$sha7"
+            fi
+            if [[ ! "$tag" =~ ^dev\.[0-9]{8}\.[0-9a-f]{7}$ ]]; then
+              echo "ERROR: Dev tags must look like dev.20261231.4150b5, got $tag." >&2
+              exit 1
+            fi
+
+            # 仓库配置校验（与 pr-check/dev.yml 相同的约束）
+            if [[ "$(jq -er '.name | strings' mygo.json)" != 'MTE(pre beta)' ]]; then
+              echo "ERROR: The application name in mygo.json must be MTE(pre beta)." >&2
+              exit 1
+            fi
+            if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte-prebeta' ]]; then
+              echo "ERROR: The slug in mygo.json must be mte-prebeta." >&2
+              exit 1
+            fi
+            if [[ "$(jq -er '.updates.tagPrefix | strings' mygo.json)" != 'dev.' ]]; then
+              echo "ERROR: The update tag prefix in mygo.json must be dev." >&2
+              exit 1
+            fi
+            if [[ "$(jq -er '.updates.github | strings' mygo.json)" != 'Little-Data/Mte-aggressive-beta' ]]; then
+              echo "ERROR: The update repository in mygo.json must be Little-Data/Mte-aggressive-beta." >&2
+              exit 1
+            fi
+            if [[ -z "$(jq -er '.updates.publicKey | strings' mygo.json)" ]]; then
+              echo "ERROR: The updates.publicKey field in mygo.json must be set." >&2
+              exit 1
+            fi
+
+            # section_of：CHANGELOG.md 中覆盖 v 的章节——v 自身，或它前面的部分
+            # dev.YYYYMMDD 标题（手工写部分版本时的标题探测，逻辑同 GitHub dev.yml）
+            section_of() {
+              local probe="$1"
+              while :; do
+                if go run ./.github/scripts/releasenotes -version "$probe" > /dev/null 2>&1; then
+                  printf '%s' "$probe"
+                  return 0
+                fi
+                [[ "$probe" == *.* ]] || return 1
+                probe="${probe%.*}"
+              done
+            }
+            base=$(grep -m1 -E '^## \[?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' CHANGELOG.md \
+              | sed -E 's/^## \[?v?//; s/[^0-9.].*$//' || true)
+            devnotes=$(grep -m1 -E '^## dev\.[0-9]' CHANGELOG.md | sed -E 's/^## ([^ ]+).*/\1/' || true)
+            notes=""
+            for candidate in "$tag" "$version" "$devnotes" "$base"; do
+              [[ -n "$candidate" ]] || continue
+              if notes=$(section_of "$candidate"); then
+                break
+              fi
+              notes=""
+            done
+            if [[ -z "$notes" ]]; then
+              echo "ERROR: CHANGELOG.md has no section for the release notes." >&2
+              exit 1
+            fi
+
+            # 与 origin（CNB 仓库）上的同名 tag 冲突检查；同提交重跑放行
+            git remote set-url origin "https://cnb:${CNB_TOKEN}@${CNB_WEB_HOST}/${CNB_REPO_SLUG}"
+            existing=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" | awk 'NR==1 {print $1}')
+            if [[ -n "$existing" && "$existing" != "$CNB_COMMIT" ]]; then
+              echo "ERROR: The tag $tag already exists on another commit." >&2
+              exit 1
+            fi
+
+            # Release 说明：tag 章节 → 仓库 version 章节 → 最新 dev 章节 → 最新 semver 章节
+            mkdir -p update-notes
+            {
+              printf '## MTE(pre beta) %s\n\n' "$tag"
+              printf -- '- Branch: `%s`\n- Commit: `%s`\n\n' "$CNB_BRANCH" "$CNB_COMMIT"
+              go run ./.github/scripts/releasenotes -version "$notes"
+            } > update-notes/release-notes.md
+
+            # 供后续脚本阶段读取的计划文件；exports 同步给 git:release / attachments 阶段
+            mkdir -p build
+            printf 'MTE_TAG=%s\nMTE_NOTES=%s\n' "$tag" "$notes" > build/dev-plan.env
+            printf '##[set-output TAG=%s]\n' "$tag"
+            printf '##[set-output NOTES=%s]\n' "$notes"
+            echo "Planned $tag of $CNB_BRANCH ($CNB_COMMIT), notes from \"## $notes\""
+            CNB_EOF
+          exports:
+            TAG: MTE_TAG
+            NOTES: MTE_NOTES
+
+        - name: build-windows
+          script: |
+            bash -s <<'CNB_EOF'
+            set -euo pipefail
+            source build/dev-plan.env
+            : "${MTE_TAG:?plan did not export MTE_TAG}"
+            : "${MTE_NOTES:?plan did not export MTE_NOTES}"
+            command -v jq >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq jq; }
+            command -v makensis >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq nsis; }
+
+            go run ./cmd/prepare-mygo
+            # 更新清单的 notes：CHANGELOG.md 中所选章节，挂在 dev 标题下
+            {
+              printf '## %s\n\n' "$MTE_TAG"
+              go run ./.github/scripts/releasenotes -version "$MTE_NOTES"
+            } > dev-notes.md
+            jq --arg version "$MTE_TAG" \
+              '.version = $version | .updates.changelog = "dev-notes.md"' \
+              mygo.json > mygo.dev.json
+            mv mygo.dev.json mygo.json
+
+            go tool mygo build -platform windows/amd64
+
+            mkdir -p build/release
+            shopt -s nullglob
+            for out in build/windows-*/; do
+              cp "$out"update-*.json "$out"mte-prebeta-"$MTE_TAG"-*.tar.gz "$out"*-setup-*.exe build/release/
+            done
+            echo "windows build collected"
+            CNB_EOF
+
+        - name: build-linux
+          script: |
+            bash -s <<'CNB_EOF'
+            set -euo pipefail
+            source build/dev-plan.env
+            : "${MTE_TAG:?plan did not export MTE_TAG}"
+            : "${MTE_NOTES:?plan did not export MTE_NOTES}"
+            command -v jq >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq jq; }
+
+            go run ./cmd/prepare-mygo
+            {
+              printf '## %s\n\n' "$MTE_TAG"
+              go run ./.github/scripts/releasenotes -version "$MTE_NOTES"
+            } > dev-notes.md
+            jq --arg version "$MTE_TAG" \
+              '.version = $version | .updates.changelog = "dev-notes.md"' \
+              mygo.json > mygo.dev.json
+            mv mygo.dev.json mygo.json
+
+            go tool mygo build -platform linux/amd64
+
+            shopt -s nullglob
+            for out in build/linux-*/; do
+              cp "$out"update-*.json "$out"mte-prebeta-"$MTE_TAG"-*.tar.gz "$out"*.deb "$out"*.rpm "$out"install.sh build/release/
+            done
+            echo "linux build collected"
+            CNB_EOF
+
+        # ------------------------------------------------------------------
+        # macOS 构建暂缓：SaaS 节点只有 Linux，codesign/DMG 需要 macOS。
+        # 组织接入自托管 Mac 节点后（根组织 / 组织设置 / 构建节点），
+        # 新增一条独立 pipeline 并配置：
+        #   runner:
+        #     namespace: group
+        #     tags: [<Mac节点标签，如 mac, arm64>]
+        # 复用上面 build 阶段的步骤，平台换 darwin/arm64、darwin/amd64，
+        # 产物收集 *.dmg，并把 dmg 一并加进下方 attachments 的上传列表。
+        # ------------------------------------------------------------------
+
+        - name: verify-release-files
+          script: |
+            bash -s <<'CNB_EOF'
+            set -euo pipefail
+            source build/dev-plan.env
+            : "${MTE_TAG:?plan did not export MTE_TAG}"
+            command -v jq >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq jq; }
+
+            # 签名清单存在时做完整校验（签名、清单、下载地址结构）；
+            # 本流水线不使用 secrets、构建不签名，无 update-*.json 时只验安装包产物。
+            shopt -s nullglob
+            manifests=(build/release/update-*.json)
+            if [[ ${#manifests[@]} -gt 0 ]]; then
+              go run ./.github/scripts/releasecheck \
+                -dir build/release -version "$MTE_TAG" \
+                -platforms windows/amd64,linux/amd64
+            else
+              echo "NOTICE: unsigned build has no update-*.json manifests; releasecheck signature verification skipped"
+            fi
+            test -s build/release/install.sh
+            exes=(build/release/*-setup-*.exe); [[ ${#exes[@]} -eq 1 ]]
+            debs=(build/release/*.deb);          [[ ${#debs[@]} -eq 1 ]]
+            rpms=(build/release/*.rpm);          [[ ${#rpms[@]} -eq 1 ]]
+            (cd build/release && LC_ALL=C sha256sum * > SHA256SUMS)
+            echo "release files verified"
+            CNB_EOF
+
+        - name: create-tag
+          script: |
+            bash -s <<'CNB_EOF'
+            set -euo pipefail
+            source build/dev-plan.env
+            : "${MTE_TAG:?plan did not export MTE_TAG}"
+            # 轻量 tag 指向被构建的提交；同提交重跑时本地已存在则跳过创建
+            git tag "$MTE_TAG" "$CNB_COMMIT" 2>/dev/null || true
+            git remote set-url origin "https://cnb:${CNB_TOKEN}@${CNB_WEB_HOST}/${CNB_REPO_SLUG}"
+            # 远端已存在同名不同提交的 tag 时，push 会被拒绝（与 GitHub 版行为一致）
+            git push origin "refs/tags/$MTE_TAG"
+            echo "tagged $MTE_TAG at $CNB_COMMIT"
+            CNB_EOF
+
+        - name: publish-release
+          type: git:release
+          options:
+            tag: $MTE_TAG
+            title: MTE(pre beta) $MTE_TAG
+            descriptionFromFile: update-notes/release-notes.md
+            preRelease: true
+            overlying: true
+
+        - name: upload-attachments
+          image: cnbcool/attachments:latest
+          settings:
+            tag: $MTE_TAG
+            attachments:
+              - "build/release/*"
+
+        - name: write-version-back
+          script: |
+            bash -s <<'CNB_EOF'
+            set -euo pipefail
+            source build/dev-plan.env
+            : "${MTE_TAG:?plan did not export MTE_TAG}"
+            command -v jq >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq jq; }
+
+            # 把完整的 dev 版本写回当前分支的 mygo.json（只改 version 一行）
+            grep -qE '^  "version": "[^"]+",$' mygo.json
+            sed -i -E 's|^  "version": "[^"]+",$|  "version": "'"$MTE_TAG"'",|' mygo.json
+            jq -e --arg v "$MTE_TAG" '.version == $v' mygo.json > /dev/null
+            git config user.name 'cnb-pipeline'
+            git config user.email 'cnb-pipeline@cnb.cool'
+            if git diff --quiet -- mygo.json; then
+              echo "mygo.json already records $MTE_TAG"
+              exit 0
+            fi
+            git add mygo.json
+            git commit -m "build: record dev version $MTE_TAG"
+            git remote set-url origin "https://cnb:${CNB_TOKEN}@${CNB_WEB_HOST}/${CNB_REPO_SLUG}"
+            git push origin "HEAD:refs/heads/$CNB_BRANCH"
+            echo "wrote $MTE_TAG back to $CNB_BRANCH"
+            CNB_EOF
+
+# ---------------------------------------------------------------------------
+# PR 检查（对应 .github/workflows/pr-check.yml）。
+# SaaS 节点仅 Linux，故只在 Linux 上跑检查；macOS/Windows 平台的检查
+# 需要自托管节点，暂缓（同上）。
+# ---------------------------------------------------------------------------
+main:
+  pull_request:
+    - name: pr-check
+      docker:
+        image: golang:1.27
+      env:
+        CGO_ENABLED: "0"
+        GOPROXY: https://goproxy.cn,direct
+      stages:
+        - name: metadata
+          script: |
+            bash -s <<'CNB_EOF'
+            set -euo pipefail
+            command -v jq >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq jq; }
+
+            if [[ "$(jq -er '.name | strings' mygo.json)" != 'MTE(pre beta)' ]]; then
+              echo "ERROR: The application name in mygo.json must be MTE(pre beta)." >&2
+              exit 1
+            fi
+            version=$(jq -er '.version | strings' mygo.json)
+            semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+            if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8}(\.[0-9a-f]{7})?$ ]]; then
+              echo "ERROR: Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[.<7-digit commit>]." >&2
+              exit 1
+            fi
+            # Release 说明读取 version 自身章节，缺失时回退最新 dev / semver 章节
+            section_of() {
+              local probe="$1"
+              while :; do
+                if go run ./.github/scripts/releasenotes -version "$probe" > /dev/null 2>&1; then
+                  printf '%s' "$probe"
+                  return 0
+                fi
+                [[ "$probe" == *.* ]] || return 1
+                probe="${probe%.*}"
+              done
+            }
+            devnotes=$(grep -m1 -E '^## dev\.[0-9]' CHANGELOG.md | sed -E 's/^## ([^ ]+).*/\1/' || true)
+            base=$(grep -m1 -E '^## \[?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' CHANGELOG.md \
+              | sed -E 's/^## \[?v?//; s/[^0-9.].*$//' || true)
+            notes=""
+            for candidate in "$version" "$devnotes" "$base"; do
+              [[ -n "$candidate" ]] || continue
+              if notes=$(section_of "$candidate"); then
+                break
+              fi
+              notes=""
+            done
+            if [[ -z "$notes" ]]; then
+              echo "ERROR: CHANGELOG.md has no section for the release notes." >&2
+              exit 1
+            fi
+            if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte-prebeta' ]]; then
+              echo "ERROR: The slug in mygo.json must be mte-prebeta." >&2
+              exit 1
+            fi
+            if [[ "$(jq -er '.updates.tagPrefix | strings' mygo.json)" != 'dev.' ]]; then
+              echo "ERROR: The update tag prefix in mygo.json must be dev." >&2
+              exit 1
+            fi
+            if [[ "$(jq -er '.updates.github | strings' mygo.json)" != 'Little-Data/Mte-aggressive-beta' ]]; then
+              echo "ERROR: The update repository in mygo.json must be Little-Data/Mte-aggressive-beta." >&2
+              exit 1
+            fi
+            if [[ -z "$(jq -er '.updates.publicKey | strings' mygo.json)" ]]; then
+              echo "ERROR: The updates.publicKey field in mygo.json must be set." >&2
+              exit 1
+            fi
+            echo "metadata ok, notes from \"## $notes\""
+            CNB_EOF
+
+        - name: check
+          script: |
+            bash -s <<'CNB_EOF'
+            set -euo pipefail
+            # 与 GitHub check-release 组合动作一致：Linux 测试需要 GTK4 与字体
+            apt-get update -qq
+            apt-get install -y -qq libgtk-4-1 fonts-dejavu-core fonts-noto-cjk
+            go run ./cmd/prepare-mygo
+            go tool mygo i18n check -generated
+            go test ./...
+            go test ./.github/scripts/releasecheck ./.github/scripts/releasenotes
+            go tool mygo vet .
+            CNB_EOF
