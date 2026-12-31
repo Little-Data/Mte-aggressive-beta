@@ -1,0 +1,65 @@
+diff --git a/ui/drop.go b/ui/drop.go
+index 3aee8ca..f5fc41f 100644
+--- a/ui/drop.go
++++ b/ui/drop.go
+@@ -71,6 +71,16 @@ func (el Element) OnDataDragOver(fn func(offer transfer.Offer, over bool)) Eleme
+ 	return el
+ }
+ 
++// OnDataDragMove runs fn with the offered metadata and pointer position in the
++// window as data the element takes (OnDataDrop) enters and moves over it, and
++// at the final drop position just before OnDataDrop runs.
++func (el Element) OnDataDragMove(fn func(offer transfer.Offer, at Point)) Element {
++	if t := el.dropTarget(); t != nil {
++		t.dataMove = fn
++	}
++	return el
++}
++
+ // OnDrop makes the element take values of type T dragged within the app
+ // (Element.Drag), in this window or another, and runs fn with the value
+ // dropped on it, and where, in the window:
+@@ -154,6 +164,8 @@ type drops struct {
+ 	scrolling func()
+ 	// fileAt is where files were last told to be over fileOver.
+ 	fileAt Point
++	// dataAt is where external data was last told to be over dataOver.
++	dataAt Point
+ 	// valueAt is where a value was last told to be over valueOver or
+ 	// dataOver (OnDragMove).
+ 	valueAt Point
+@@ -168,6 +180,7 @@ type dropRecord struct {
+ 	data     *transfer.DropOptions
+ 	dataDrop func(transfer.Drop)
+ 	dataOver func(transfer.Offer, bool)
++	dataMove func(transfer.Offer, Point)
+ 	values   []valueTaker
+ }
+ 
+@@ -526,6 +539,12 @@ func (d *drops) dataDrag(ev platform.SurfaceEvent) bool {
+ 	d.setDataOver(id, &in)
+ 	if len(dd.Formats) == 0 && dd.Local != nil && r != nil && r.takesValue(dd.Local) {
+ 		d.moved(r, dd.Local, p, entered)
++	} else if len(dd.Formats) > 0 && r != nil && r.dataMove != nil && (entered || p != d.dataAt) {
++		d.dataAt = p
++		offer := dd.Offer
++		offer.Formats = slices.Clone(dd.Offer.Formats)
++		offer.Files = slices.Clone(dd.Offer.Files)
++		d.e.handle(func() { r.dataMove(offer, p) })
+ 	}
+ 	return id != 0
+ }
+@@ -595,6 +614,13 @@ func (d *drops) dataDrop(ev platform.SurfaceEvent) bool {
+ 		}
+ 		return true
+ 	}
++	if r.dataMove != nil {
++		d.dataAt = p
++		offer := dd.Offer
++		offer.Formats = slices.Clone(dd.Offer.Formats)
++		offer.Files = slices.Clone(dd.Offer.Files)
++		d.e.handle(func() { r.dataMove(offer, p) })
++	}
+ 	data, err := dd.Data.Materialize(dd.Formats)
+ 	if err != nil {
+ 		dd.Operation = transfer.None

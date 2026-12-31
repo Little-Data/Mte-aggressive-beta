@@ -1,0 +1,66 @@
+diff --git a/ui/editor/state.go b/ui/editor/state.go
+index ec87758..a01eea1 100644
+--- a/ui/editor/state.go
++++ b/ui/editor/state.go
+@@ -195,6 +195,10 @@ type State struct {
+ 	// NoDefinitionLink shows no link under the pointer when the definition
+ 	// modifier is held, though clicking still goes to the definition.
+ 	NoDefinitionLink bool
++	// LinkAt resolves the byte range [start, end) of an interactive link at
++	// offset when the definition modifier is held. When non-nil, modifier-hover
++	// underlining and modifier-click only activate where LinkAt returns ok.
++	LinkAt func(offset int) (start, end int, ok bool)
+ 	// OnGutterClick is called for a click on a line's number, as to set a
+ 	// breakpoint.
+ 	OnGutterClick func(line int)
+@@ -388,7 +392,7 @@ func (st *State) options() options {
+ 		placeholder: st.Placeholder, label: st.Label, theme: st.Theme, bindings: st.Bindings, multiCursorModifier: st.MultiCursorModifier, gutterMarks: st.GutterMarks,
+ 		backgrounds: st.LineBackgrounds, textBgs: st.TextBackgrounds, semantic: st.SemanticTokens, diffBase: st.DiffBase, changeColumn: st.ChangeColumn, onCompletion: st.OnCompletion, onHover: st.OnHover, onDefinition: st.OnDefinition,
+ 		hoverDelay: st.HoverDelay, noPointerHover: st.NoPointerHover,
+-		noDefinitionClick: st.NoDefinitionClick, noDefinitionLink: st.NoDefinitionLink,
++		noDefinitionClick: st.NoDefinitionClick, noDefinitionLink: st.NoDefinitionLink, linkAt: st.LinkAt,
+ 		onGutterClick: st.OnGutterClick, markColumn: st.GutterMarkColumn, markHint: st.GutterMarkHint, onMarkClick: st.OnGutterMarkClick, contextMenu: st.ContextMenu, onInput: st.OnInput, noInputMethod: st.NoInputMethod, minDigits: gutterDigits(st.GutterDigits), gutterPad: st.GutterPadding,
+ 		renderFindBar: st.RenderFindBar, renderGoToLine: st.RenderGoToLine,
+ 		renderCompletions: st.RenderCompletions, renderHover: st.RenderHover,
+diff --git a/ui/editor/editor.go b/ui/editor/editor.go
+index 1e6842c..4171f8a 100644
+--- a/ui/editor/editor.go
++++ b/ui/editor/editor.go
+@@ -67,6 +67,7 @@ type options struct {
+ 	onCompletion        func(CompletionRequest)
+ 	onHover             func(HoverRequest)
+ 	onDefinition        func(int)
++	linkAt              func(int) (int, int, bool)
+ 	onGutterClick       func(int)
+ 	markColumn          bool
+ 	markHint            GutterMark
+diff --git a/ui/editor/input.go b/ui/editor/input.go
+index 8a49606..3feb422 100644
+--- a/ui/editor/input.go
++++ b/ui/editor/input.go
+@@ -280,6 +280,11 @@ func (ed *editor) pointerDown(ev InputEvent) bool {
+ 		ed.columnSelect(cx, cy)
+ 		return true
+ 	case ed.clickGoesToDefinition(mods) && ev.Clicks == 1:
++		if ed.o.linkAt != nil {
++			if a, z, ok := ed.o.linkAt(off); !ok || z <= a || a < 0 || z > ed.view.text.Len() {
++				break
++			}
++		}
+ 		ed.gesture.active = false
+ 		ed.setSels([]sel{ed.newSel(off, off)}, revealNone)
+ 		ed.o.onDefinition(off)
+@@ -373,6 +378,13 @@ func (ed *editor) linkAt(mods ui.Modifiers) [2]int {
+ 	if off < 0 {
+ 		return [2]int{}
+ 	}
++	if ed.o.linkAt != nil {
++		a, z, ok := ed.o.linkAt(off)
++		if !ok || z <= a || a < 0 || z > ed.view.text.Len() {
++			return [2]int{}
++		}
++		return [2]int{a, z}
++	}
+ 	extra := ed.wordChars()
+ 	a, z := wordAt(ed.view.text, off, extra)
+ 	if z <= a || classOf(firstRune(ed.view.text.Slice(a, z)), extra) != classWord {

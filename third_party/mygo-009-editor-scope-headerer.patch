@@ -1,0 +1,33 @@
+diff --git a/ui/editor/sticky.go b/ui/editor/sticky.go
+index 1111111..2222222 100644
+--- a/ui/editor/sticky.go
++++ b/ui/editor/sticky.go
+@@ -18,6 +18,9 @@ const stickyRows = 5
+ // innermost first: those whose brackets enclose its start, or, in a
+ // language of IndentScopes, the less indented lines above it.
+ func (ed *editor) scopeHeaders(line int) []int {
++	if sh, ok := ed.view.hl.(ScopeHeaderer); ok {
++		return sh.ScopeHeaders(line)
++	}
+ 	if l := ed.language(); l != nil && l.IndentScopes {
+ 		return ed.indentHeaders(l, line)
+ 	}
+diff --git a/ui/editor/syntax.go b/ui/editor/syntax.go
+index 1111111..2222222 100644
+--- a/ui/editor/syntax.go
++++ b/ui/editor/syntax.go
+@@ -152,6 +152,14 @@ type Folder interface {
+ 	FoldEnd(line int) (end int, ok bool)
+ }
+ 
++// ScopeHeaderer is a Highlighter knowing which heading or section lines
++// enclose a line, innermost first, for sticky scroll in heading- and
++// section-based languages where brackets and indentation do not express
++// document structure.
++type ScopeHeaderer interface {
++	ScopeHeaders(line int) []int
++}
++
+ // BracketMatcher is a Highlighter matching brackets, as do and end:
+ // EnclosingBrackets returns the innermost pair around bytes start to
+ // end, which editors highlight around the caret and move between. As in
