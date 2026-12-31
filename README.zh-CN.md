@@ -14,7 +14,7 @@
 <p align="center">一款轻量、响应迅速的原生代码编辑器，支持 macOS、Windows 和 Linux。</p>
 
 <p align="center">
-  <a href="https://github.com/Little-Data/Mte-aggressive-beta/releases/latest"><img src="https://img.shields.io/github/v/release/Little-Data/Mte-aggressive-beta?label=MTE%20(pre%20beta)&color=4F6EF7" alt="MTE(pre beta) 最新版本"></a>
+  <a href="https://github.com/Little-Data/Mte-aggressive-beta/releases/latest"><img src="https://img.shields.io/github/v/release/Little-Data/Mte-aggressive-beta?sort=semver&label=MTE%20(pre%20beta)&color=4F6EF7" alt="MTE(pre beta) 最新版本"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3%2B-00ADD8" alt="Go 1.27.3 或更高版本"></a>
   <a href="https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.16"><img src="https://img.shields.io/badge/MyGo-v1.0.0--beta.16%2B-6E40C9" alt="MyGo v1.0.0-beta.16 或更高版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GNU GPL v3.0"></a>
