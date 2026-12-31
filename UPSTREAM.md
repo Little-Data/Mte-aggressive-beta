@@ -1,0 +1,91 @@
+# 与上游的差异记录（UPSTREAM.md）
+
+本文件记录本分支相对上游 **Open-Mte/Mte**（基线：V0.1.8，提交 `4c98567`「chore(release): prepare 0.1.8」）所做的全部修改，供合并上游更改时逐项评估，避免上游更新覆盖或破坏本分支的改动。**本文件随分支修改同步更新。**
+
+## 合并上游的约定（必读）
+
+1. **合并上游前先读本文件**，把上游改动与下方差异清单逐项对照，决定每一项的处理方式：
+   - 上游未触及 → 直接合并；
+   - 上游改动与本分支重叠 → 按本文件记录的本分支值重新套用；
+   - 无法判断 → **立即向用户提问，不要自行猜测**。
+2. 合并后按文末「合并后检查清单」验证，并回写本文件（修订过时条目、补充新差异）。
+
+## 一、名称与身份（上游改动极易冲突）
+
+| 项 | 上游值 | 本分支值 | 涉及位置 |
+|---|---|---|---|
+| 应用名称 | `MTE` | `MTE(pre beta)` | mygo.json `name`；窗口/欢迎页/辅助窗口标题（windows.go、aux_window.go、workbench.go）；标题栏图标 label（titlebar_menu.go）；输出面板通道（output.go）；Profile 对话框（profiles.go）；CLI 版本前缀（cli.go）；若干错误文案（cli_run.go、context_menu_windows.go、file_associations_windows.go） |
+| 应用标识 | `com.example.mte` | `com.example.mte.prebeta` | mygo.json `identifier`；文件关联 ProgID 前缀常量（file_associations.go）。Windows 卸载项、macOS Bundle ID、ProgID 均由它派生，无须另改 |
+| slug | `mte` | `mte-prebeta` | mygo.json `slug`（deb/rpm 包名、`/opt` 目录、`.desktop`、二进制、安装器 `mte-prebeta-setup-*` 均派生）；dev.yml/pr-check 中的 slug 校验与产物通配符 |
+| CLI 命令 | `mte` | `mte-prebeta` | cli.go `cliCommandName`；mygo.json `linux.command`；`resources/{windows,darwin,linux}/bin/mte(.cmd)` **文件已改名** `mte-prebeta*`（安装时按 `bin/<cliCommandName>` 查找）；loc 中 `cmdInstallCLI`、`cliInstalled` 等 10 个键的**值**；installer.nsh 的 PATH 文案；README；cli_install.go 的 `isMTESymlink` 归属判断（识别 `mte(pre beta).app/`、`/bin/mte-prebeta`、`/mte-prebeta`） |
+| 中英文案 | 值含 `MTE` | 值含 `MTE(pre beta)` | internal/loc/zh-Hans.json、en.json——**只改值，键（如 contextMenuOpenWithMTE）未动**；小写命令名 `mte` 的值除外（上一行）；`catalog_gen.go` 是生成物，合并后重新生成，勿手工合并 |
+| Windows 右键菜单键 | `shell\MTE` | `shell\MTE(pre beta)` | context_menu.go 三个 keyPath。注意：上游/原版的 `shell\MTE` 键**不可清理**（属于原版） |
+| Linux 上下文菜单 | `mte-open.desktop`、`Open with MTE`、`# Managed by MTE`、`Icon=mte` | `mte-prebeta-open.desktop`、`Open with MTE(pre beta)`、`# Managed by MTE(pre beta)`、`Icon=mte-prebeta` | context_menu.go 常量与 KDE 模板（含 zh_CN 行）；fallback 标签在 context_menu_windows.go |
+| 安装向导 | 文案含 `MTE`/`mte`、路径 `MTE.exe` | `MTE(pre beta)`/`mte-prebeta`、`MTE(pre beta).exe` | packaging/windows/installer.nsh 的 LangString 值与 ExecWait 路径；**NSIS 宏/变量名（MTE_EXT_*、Mte*）未改**；该文件必须保持 UTF-8 BOM |
+| README/文档 | 标题 `MTE`、徽章与 Release 链接指向 Open-Mte/Mte | 标题与正文改为 `MTE(pre beta)`、链接指向 Little-Data/Mte-aggressive-beta、CLI 写 `mte-prebeta`；**顶部「原版说明」段保留 Open-Mte/Mte** | README.md、README.zh-CN.md、benchmarks/README.md |
+| 欢迎页标题布局 | 列宽 285、单字号 39 | 列宽 340 + NoWrap（常规 39 号）、紧凑模式隐藏图标用 22 号——为容纳更长的应用名 | workbench.go `welcomeActions` |
+
+## 二、用户数据隔离
+
+- `settings.Default()`：上游硬编码 `Join(UserConfigDir, "MTE")` → 改为 `Join(dir, mygo.App.Name())`（internal/settings/settings.go）。设置、键位、历史、会话存于 `AppData\Roaming\MTE(pre beta)`。
+- CLI 临时目录：`UserCacheDir/MTE/cli-tmp` → `UserCacheDir/<App.Name()>/cli-tmp`（internal/app/cli_temp.go）。
+- MyGo 的 PathUserData/PathCache/日志/单实例锁本就按 `App.Name()` 隔离，改名后自动独立，无须改动。
+- 早期 prebeta 写入 `Roaming\MTE` 的数据与原版混杂，**有意不迁移**。
+
+## 三、发布与 CI（整体替换上游体系）
+
+上游形态：`release.yml`（vX.Y.Z 标签触发发布）、`release-preflight.yml`、`pages.yml` + `.github/scripts/websiterelease/`（站点发布）。
+
+本分支：
+
+- **删除**：`.github/workflows/release.yml`、`release-preflight.yml`、`pages.yml`、`.github/scripts/websiterelease/`（站点发布整体移除，README 截图同步删除）。
+- **新增** `.github/workflows/dev.yml`：
+  - 手动触发、可选分支；标签 `dev.YYYYMMDD.<7位提交>`，**sha 一律取自被构建的提交**；仓库 version 手写部分值 `dev.YYYYMMDD` 时由工作流补全为 `dev.YYYYMMDD.<sha7>` 并写回。
+  - 四平台并行构建（macOS arm64/x64、Windows、Linux），发布 GitHub Prerelease；构建任务不重复跑测试以避免超时。
+  - Release 说明与更新 manifest 的 notes 选择链：**本次 tag 章节 → 仓库 version 章节 → 最新 `## dev.*` → 最新 semver 章节**（均支持部分标题前缀探测，`section_of` 函数）。
+  - 发布成功后把完整 dev 版本**写回** mygo.json 的 version（只改该行，提交者 github-actions[bot]；分支保护会拒绝时需放行）。
+- **重写** `.github/workflows/pr-check.yml`：校验 name/slug/tagPrefix/updates.github/publicKey/CHANGELOG 章节，版本接受 semver 或 dev 格式，notes 选择逻辑与 dev.yml 一致 + 三平台 check-release。
+- `.github/scripts/releasecheck`：下载基址对已带 tagPrefix 的版本不再重复拼接（配合补丁 013），fixture 仓库改为新仓库并新增 dev 标签用例。
+- `.github/scripts/releasenotes` 未改（仍按 `## <version>` 提取 CHANGELOG.md）。
+
+## 四、MyGo 本地补丁（third_party/，升级 MyGo 时的雷区）
+
+机制：`mygo-patches.json` → `go run ./cmd/prepare-mygo` 把 `third_party/mygo-*.patch` 应用到 MyGo 源码副本（`.mygo/deps/`，go.work 指向它）。基线自带 001-012；**本分支新增**：
+
+| 补丁 | 作用 | 改动文件 |
+|---|---|---|
+| 013-dev-tag-urls | 已带 tagPrefix 的版本不再重复拼接（dev 下载/上传地址正确） | cmd/mygo/updates.go、publish.go |
+| 014-version-mismatch-update | 更新判定：版本字符串**不一致即有更新**，一致即最新（不比较大小） | updater.go `checkUpdate` |
+| 015-deb-dev-version | deb 版本号非数字开头自动补 `0~`（如 `0~dev.2026…`） | cmd/mygo/deb.go |
+| 016-no-install-ps1 | Windows 构建不再生成 install.ps1 | cmd/mygo/build.go |
+
+**升级 MyGo 版本时**：更新 mygo-patches.json 的 `version`/`sum`；001-012 若上游同名文件更新则合并；013-016 需按新版源码重新套用（对照上表改动点），然后 `go run ./cmd/prepare-mygo -rebuild` 并跑一次构建冒烟。
+
+## 五、更新器与更新仓库
+
+- mygo.json `updates`：`github` → `Little-Data/Mte-aggressive-beta`；新增 `tagPrefix: "dev."`；`publicKey` 已更换为本仓库自有密钥（上游密钥作废：旧公钥构建的安装不会接受本仓库签名的更新）。
+- internal/app/updater.go：启动时 `mygo.Updater.SetPrereleases(true)`（dev Release 为 Prerelease，否则更新器看不到）；`formatUpdateVersion` 对 `dev.*` 不加 `v` 前缀。
+- 更新规则见补丁 014（不等即更新）；签名私钥 `MYGO_UPDATER_PRIVATE_KEY` 为仓库 secret（`mygo keygen` 生成，勿入库、勿丢失）。
+
+## 六、版本与 CHANGELOG 约定
+
+- mygo.json `version` 可为 `MAJOR.MINOR.PATCH`、手工 `dev.YYYYMMDD` 或完整 `dev.YYYYMMDD.<7位>`；构建时仅在 CI 临时检出中改为本次标签，发布后写回完整值——仓库 version 记录最近一次 dev 构建。
+- CHANGELOG.md：新章节在前，`## <version> - YYYY-MM-DD`，正文只用 `### 新增/变更/修复` 三级标题；手工 dev 章节（如 `## dev.20261231`）是 Release 说明的来源之一。
+- 校验命令：`go run ./.github/scripts/releasenotes -version <version>`。
+
+## 七、有意保持与上游一致的部分（合并时勿"顺手修改"）
+
+- `--mte-*` CLI/安装参数、编辑器 ID `mte.*`、transfer 格式 `application/x-mte-*`、`mte-view://`、LSP ClientInfo、Go 模块路径 `mte`、`%TEMP%/mte-cli` 临时目录名。
+- 工作区配置目录 `.mte/`（与上游共享项目级设置，**有意不隔离**；若改名会在用户项目里产生未被 gitignore 的新目录）。
+- NSIS 宏与变量名（`MTE_EXT_*`、`Mte*`）、loc 的键名、测试夹具中的 `Open-Mte/Mte`、`C:\Apps\MTE\...` 等任意路径。
+- README 顶部指向原版 Open-Mte/Mte 的说明段。
+
+## 合并后检查清单
+
+1. `go tool mygo generate` + `go tool mygo i18n check -generated`（loc 值变动后必须重新生成 catalog_gen.go）。
+2. 核对 mygo.json 身份值：`name`、`identifier`、`slug`、`updates.github`、`updates.tagPrefix`、`linux.command`。
+3. grep 上游是否带回硬编码：`"MTE"`、`shell\MTE`、`com.example.mte.`、`bin/mte`、`mte-open.desktop`、`Join(dir, "MTE")`。
+4. 核对 `resources/*/bin` 文件名仍为 `mte-prebeta*`；installer.nsh 含 `MTE(pre beta).exe` 且保持 UTF-8 BOM。
+5. `CGO_ENABLED=0 go test ./...`、`go tool mygo vet .`；工作流有改动时跑 actionlint。
+6. 触发一次 dev.yml 构建冒烟，确认标签补全与 Release 说明来源符合预期。
+7. 按差异变化更新本文件。

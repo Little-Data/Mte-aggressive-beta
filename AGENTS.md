@@ -24,6 +24,12 @@
 - 每个版本使用二级标题 `## <version> - YYYY-MM-DD`（与 `mygo.json` 的 `version` 一致），正文不能为空；版本内按需使用三级标题 `### 新增`、`### 变更`、`### 修复`（不要使用 `##`，避免截断 MyGo 解析）。
 - 发版补写时按上次发版标签到当前提交的改动整理用户可感知条目，过滤纯重构、测试和开发调试记录；修改后运行 `go run ./.github/scripts/releasenotes -version <version>` 校验提取结果。
 
+## 上游合并
+
+- 合并上游（Open-Mte/Mte）更改前，**先阅读根目录的 `UPSTREAM.md`**：它是本分支相对上游的差异清单与合并约定。
+- 将上游改动与清单逐项对照决定处理方式；对任何一项该怎样合并有疑问时，**立即向用户提问，不要自行猜测**，也不要默默改动。
+- 合并后按 `UPSTREAM.md` 末尾的「合并后检查清单」验证，并同步更新 `UPSTREAM.md` 中过时或新增的条目。
+
 ## 开发约定
 
 - MTE 是 Go 与 MyGo 原生桌面应用。以 `go.mod`、`mygo.json` 和现有代码为准。涉及 MyGo 时，先读 [项目技能](.agents/skills/mygo-skills/SKILL.md)，再用 `go tool mygo skills` 查找对应指南。
