@@ -1,6 +1,6 @@
 # Changelog
 
-## dev.20261231.bcc21d2 - 2026-12-31
+## dev.20261231 - 2026-12-31
 
 ### 新增
 - 新增 dev.yml 构建工作流：手动触发、可选分支，以 dev.YYYYMMDD.<7位提交> 为标签并行构建 macOS（arm64/x64）、Windows、Linux 平台，发布为 GitHub Prerelease；Release 说明与更新清单的变更日志均读取自 CHANGELOG.md，发布成功后将 dev 版本写回仓库的 version 字段。
