@@ -330,6 +330,10 @@ func TestProfileMultiWindowIsolationAndSync(t *testing.T) {
 	th.mgr.runOnWindow(wGo1, func() {
 		wGo1.deleteProfile(goMeta.ID)
 	})
-	until(t, th.testers[wGo1], func() bool { return wGo1.peekActiveProfileID() == settings.DefaultProfileID && wGo1.pref(fontSize) == "14" })
-	until(t, th.testers[wGo2], func() bool { return wGo2.peekActiveProfileID() == settings.DefaultProfileID && wGo2.pref(fontSize) == "14" })
+	until(t, th.testers[wGo1], func() bool {
+		return wGo1.peekActiveProfileID() == settings.DefaultProfileID && wGo1.pref(fontSize) == "14"
+	})
+	until(t, th.testers[wGo2], func() bool {
+		return wGo2.peekActiveProfileID() == settings.DefaultProfileID && wGo2.pref(fontSize) == "14"
+	})
 }

@@ -651,7 +651,7 @@ func TestAuxWindowHidesMenuBarOnWindowsAndLinux(t *testing.T) {
 					t.Fatalf("%s aux window should not show menu %q", goos, label)
 				}
 			}
-			if _, ok := auxTT.AccessByRole(ui.RoleImage, "MTE"); !ok {
+			if _, ok := auxTT.AccessByRole(ui.RoleImage, "MTE(pre beta)"); !ok {
 				t.Fatalf("%s aux window missing brand icon", goos)
 			}
 			if _, ok := auxTT.Find(loc.QuickOpen()); !ok {
@@ -669,4 +669,3 @@ func TestAuxWindowHidesMenuBarOnWindowsAndLinux(t *testing.T) {
 		})
 	}
 }
-

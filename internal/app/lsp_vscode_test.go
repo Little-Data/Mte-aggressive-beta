@@ -163,7 +163,9 @@ func TestLSPVSCodeFeaturesEndToEnd(t *testing.T) {
 
 	// 4. Semantic Tokens populate d.edit.SemanticTokens.
 	a.requestLSPSemanticTokens(d)
-	pump(func() bool { return len(d.edit.SemanticTokens) == 1 && d.edit.SemanticTokens[0].Kind == editor.TokenFunction })
+	pump(func() bool {
+		return len(d.edit.SemanticTokens) == 1 && d.edit.SemanticTokens[0].Kind == editor.TokenFunction
+	})
 
 	// 5. workspace/symbol returns semantic symbols via LSP.
 	sessions := a.lsp.snapshotWorkspaceSymbolServers()
@@ -192,7 +194,9 @@ func TestLSPVSCodeFeaturesEndToEnd(t *testing.T) {
 
 	// 7. Cmd+Click / F12 on a symbol's own definition automatically opens Peek References (VS Code behavior).
 	a.goToLSPDefinition(d, addOffset, false)
-	pump(func() bool { return d.lspPeek != nil && d.lspPeek.kind == lspPeekReferences && len(d.lspPeek.locations) == 2 })
+	pump(func() bool {
+		return d.lspPeek != nil && d.lspPeek.kind == lspPeekReferences && len(d.lspPeek.locations) == 2
+	})
 }
 
 func TestVSCodeLSPHelperProcess(t *testing.T) {

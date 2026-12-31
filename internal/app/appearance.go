@@ -56,48 +56,48 @@ type themePalette struct {
 	semanticHighlighting bool
 
 	// Paired colors (resolve via s.LightDark when mode==ThemeSystem, concrete otherwise).
-	panelBG                 s.Color
-	activityBarBG           s.Color
-	activityBarFG           s.Color
-	activityBarInactiveFG   s.Color
-	activityBarActiveBorder s.Color
-	activityBadgeBG         s.Color
-	activityBadgeFG         s.Color
-	titleBarBG               s.Color
-	titleBarFG               s.Color
-	commandCenterBG          s.Color
-	commandCenterHoverBG     s.Color
-	commandCenterFG          s.Color
-	commandCenterBorder      s.Color
-	commandCenterHoverBorder s.Color
-	statusBarBG              s.Color
-	statusBarFG             s.Color
-	statusBarHover          s.Color
-	tabBarBG                s.Color
-	tabActiveBG             s.Color
-	tabActiveFG             s.Color
-	tabInactiveBG           s.Color
-	tabInactiveFG           s.Color
-	tabHoverBG              s.Color
-	tabDragDropBorder       s.Color
-	line                  s.Color
-	borderStrong          s.Color
-	hover                 s.Color
+	panelBG                   s.Color
+	activityBarBG             s.Color
+	activityBarFG             s.Color
+	activityBarInactiveFG     s.Color
+	activityBarActiveBorder   s.Color
+	activityBadgeBG           s.Color
+	activityBadgeFG           s.Color
+	titleBarBG                s.Color
+	titleBarFG                s.Color
+	commandCenterBG           s.Color
+	commandCenterHoverBG      s.Color
+	commandCenterFG           s.Color
+	commandCenterBorder       s.Color
+	commandCenterHoverBorder  s.Color
+	statusBarBG               s.Color
+	statusBarFG               s.Color
+	statusBarHover            s.Color
+	tabBarBG                  s.Color
+	tabActiveBG               s.Color
+	tabActiveFG               s.Color
+	tabInactiveBG             s.Color
+	tabInactiveFG             s.Color
+	tabHoverBG                s.Color
+	tabDragDropBorder         s.Color
+	line                      s.Color
+	borderStrong              s.Color
+	hover                     s.Color
 	actionHover               s.Color
 	actionPressed             s.Color
 	rowHover                  s.Color
 	settingsModifiedIndicator s.Color
-	chosen                s.Color
-	listSelectionFG       s.Color
-	listInactiveSelection s.Color
-	bright                s.Color
-	disabled              s.Color
-	link                  s.Color
-	warning               s.Color
-	amber                 s.Color
-	info                  s.Color
-	purple                s.Color
-	errorBG               s.Color
+	chosen                    s.Color
+	listSelectionFG           s.Color
+	listInactiveSelection     s.Color
+	bright                    s.Color
+	disabled                  s.Color
+	link                      s.Color
+	warning                   s.Color
+	amber                     s.Color
+	info                      s.Color
+	purple                    s.Color
+	errorBG                   s.Color
 
 	elevatedBG            s.Color
 	elevatedBorder        s.Color
@@ -111,16 +111,16 @@ type themePalette struct {
 	notificationWarningFG s.Color
 	notificationInfoFG    s.Color
 	hoverCardBG           s.Color
-	hoverCardFooter      s.Color
-	hoverCardDivider     s.Color
-	tooltipBG            s.Color
-	tooltipBorder        s.Color
-	inputBG              s.Color
-	inputBorder          s.Color
-	inputBorderHover     s.Color
-	inputPlaceholder     s.Color
-	secondaryButtonBG    s.Color
-	secondaryButtonHover s.Color
+	hoverCardFooter       s.Color
+	hoverCardDivider      s.Color
+	tooltipBG             s.Color
+	tooltipBorder         s.Color
+	inputBG               s.Color
+	inputBorder           s.Color
+	inputBorderHover      s.Color
+	inputPlaceholder      s.Color
+	secondaryButtonBG     s.Color
+	secondaryButtonHover  s.Color
 
 	badgeBG            s.Color
 	badgeFG            s.Color
@@ -129,11 +129,11 @@ type themePalette struct {
 	searchMatchBG      s.Color
 	searchMatchOtherBG s.Color
 	searchRemovedBG    s.Color
-	searchRemovedFG s.Color
-	searchAddedBG   s.Color
-	searchAddedFG   s.Color
-	codeInlineBG    s.Color
-	shadow          s.Color
+	searchRemovedFG    s.Color
+	searchAddedBG      s.Color
+	searchAddedFG      s.Color
+	codeInlineBG       s.Color
+	shadow             s.Color
 
 	lspInlay            s.Color
 	blameInlay          s.Color
@@ -149,43 +149,43 @@ type themePalette struct {
 	gitGraph        [6]s.Color
 
 	// Pre-built reusable style bundles (interned once by MyGo).
-	tooltipStyle     s.Attr
-	pickRow          s.Attr
-	crumbStyle       s.Attr
-	crumbPanel       s.Attr
+	tooltipStyle      s.Attr
+	pickRow           s.Attr
+	crumbStyle        s.Attr
+	crumbPanel        s.Attr
 	settingsRowHover  s.Attr
 	settingsModified  s.Attr
 	settingsTOCActive s.Attr
-	textHitStyle     s.Attr
-	resultRemoved    s.Attr
-	resultAdded      s.Attr
+	textHitStyle      s.Attr
+	resultRemoved     s.Attr
+	resultAdded       s.Attr
 	toastPanel        s.Attr
 	notifSecondaryBtn s.Attr
 	hoverBG           s.Attr
-	hoverFocusBG     s.Attr
-	toolbarHover     s.Attr
-	hoverBright      s.Attr
-	searchBtnStyle   s.Attr
-	tabBaseStyle     s.Attr
-	tabActiveStyle   s.Attr
-	titleMenuOpen    s.Attr
-	inputStyle       s.Attr
-	placeholderStyle s.Attr
-	pickInputStyle   s.Attr
-	dockHeaderHover  s.Attr
-	fgBright         s.Attr
-	fgDisabled       s.Attr
-	bgChosen         s.Attr
-	bgMatch          s.Attr
-	chosenBright     s.Attr
-	chosenLink       s.Attr
-	selectedTermRow  s.Attr
-	activityItem     s.Attr
-	activityActive   s.Attr
-	statusAction     s.Attr
-	listActiveSel    s.Attr
-	listActiveFocus  s.Attr
-	listInactiveSel  s.Attr
+	hoverFocusBG      s.Attr
+	toolbarHover      s.Attr
+	hoverBright       s.Attr
+	searchBtnStyle    s.Attr
+	tabBaseStyle      s.Attr
+	tabActiveStyle    s.Attr
+	titleMenuOpen     s.Attr
+	inputStyle        s.Attr
+	placeholderStyle  s.Attr
+	pickInputStyle    s.Attr
+	dockHeaderHover   s.Attr
+	fgBright          s.Attr
+	fgDisabled        s.Attr
+	bgChosen          s.Attr
+	bgMatch           s.Attr
+	chosenBright      s.Attr
+	chosenLink        s.Attr
+	selectedTermRow   s.Attr
+	activityItem      s.Attr
+	activityActive    s.Attr
+	statusAction      s.Attr
+	listActiveSel     s.Attr
+	listActiveFocus   s.Attr
+	listInactiveSel   s.Attr
 }
 
 func pairColor(l, d s.Color) s.Color {
@@ -226,48 +226,48 @@ func buildThemePalette(mode mygo.ThemeSource, light, dark *theme.Resolved) *them
 		termDark:             dark.TerminalTheme(),
 		semanticHighlighting: light.SemanticHighlighting && dark.SemanticHighlighting,
 
-		panelBG:                 pairColor(light.PanelBG, dark.PanelBG),
-		activityBarBG:           pairColor(light.ActivityBarBG, dark.ActivityBarBG),
-		activityBarFG:           pairColor(light.ActivityBarFG, dark.ActivityBarFG),
-		activityBarInactiveFG:   pairColor(light.ActivityBarInactiveFG, dark.ActivityBarInactiveFG),
-		activityBarActiveBorder: pairColor(light.ActivityBarActiveBorder, dark.ActivityBarActiveBorder),
-		activityBadgeBG:         pairColor(light.ActivityBarBadgeBG, dark.ActivityBarBadgeBG),
-		activityBadgeFG:         pairColor(light.ActivityBarBadgeFG, dark.ActivityBarBadgeFG),
-		titleBarBG:               pairColor(light.TitleBarBG, dark.TitleBarBG),
-		titleBarFG:               pairColor(light.TitleBarFG, dark.TitleBarFG),
-		commandCenterBG:          pairColor(light.CommandCenterBG, dark.CommandCenterBG),
-		commandCenterHoverBG:     pairColor(light.CommandCenterHoverBG, dark.CommandCenterHoverBG),
-		commandCenterFG:          pairColor(light.CommandCenterFG, dark.CommandCenterFG),
-		commandCenterBorder:      pairColor(light.CommandCenterBorder, dark.CommandCenterBorder),
-		commandCenterHoverBorder: pairColor(light.CommandCenterHoverBorder, dark.CommandCenterHoverBorder),
-		statusBarBG:              pairColor(light.StatusBarBG, dark.StatusBarBG),
-		statusBarFG:             pairColor(light.StatusBarFG, dark.StatusBarFG),
-		statusBarHover:          pairColor(light.StatusBarHover, dark.StatusBarHover),
-		tabBarBG:                pairColor(light.TabBarBG, dark.TabBarBG),
-		tabActiveBG:             pairColor(light.TabActiveBG, dark.TabActiveBG),
-		tabActiveFG:             pairColor(light.TabActiveFG, dark.TabActiveFG),
-		tabInactiveBG:           pairColor(light.TabInactiveBG, dark.TabInactiveBG),
-		tabInactiveFG:           pairColor(light.TabInactiveFG, dark.TabInactiveFG),
-		tabHoverBG:              pairColor(light.TabHoverBG, dark.TabHoverBG),
-		tabDragDropBorder:       pairColor(light.TabDragDropBorder, dark.TabDragDropBorder),
-		line:                  pairColor(light.Border, dark.Border),
-		borderStrong:          pairColor(light.BorderStrong, dark.BorderStrong),
-		hover:                 pairColor(light.Hover, dark.Hover),
+		panelBG:                   pairColor(light.PanelBG, dark.PanelBG),
+		activityBarBG:             pairColor(light.ActivityBarBG, dark.ActivityBarBG),
+		activityBarFG:             pairColor(light.ActivityBarFG, dark.ActivityBarFG),
+		activityBarInactiveFG:     pairColor(light.ActivityBarInactiveFG, dark.ActivityBarInactiveFG),
+		activityBarActiveBorder:   pairColor(light.ActivityBarActiveBorder, dark.ActivityBarActiveBorder),
+		activityBadgeBG:           pairColor(light.ActivityBarBadgeBG, dark.ActivityBarBadgeBG),
+		activityBadgeFG:           pairColor(light.ActivityBarBadgeFG, dark.ActivityBarBadgeFG),
+		titleBarBG:                pairColor(light.TitleBarBG, dark.TitleBarBG),
+		titleBarFG:                pairColor(light.TitleBarFG, dark.TitleBarFG),
+		commandCenterBG:           pairColor(light.CommandCenterBG, dark.CommandCenterBG),
+		commandCenterHoverBG:      pairColor(light.CommandCenterHoverBG, dark.CommandCenterHoverBG),
+		commandCenterFG:           pairColor(light.CommandCenterFG, dark.CommandCenterFG),
+		commandCenterBorder:       pairColor(light.CommandCenterBorder, dark.CommandCenterBorder),
+		commandCenterHoverBorder:  pairColor(light.CommandCenterHoverBorder, dark.CommandCenterHoverBorder),
+		statusBarBG:               pairColor(light.StatusBarBG, dark.StatusBarBG),
+		statusBarFG:               pairColor(light.StatusBarFG, dark.StatusBarFG),
+		statusBarHover:            pairColor(light.StatusBarHover, dark.StatusBarHover),
+		tabBarBG:                  pairColor(light.TabBarBG, dark.TabBarBG),
+		tabActiveBG:               pairColor(light.TabActiveBG, dark.TabActiveBG),
+		tabActiveFG:               pairColor(light.TabActiveFG, dark.TabActiveFG),
+		tabInactiveBG:             pairColor(light.TabInactiveBG, dark.TabInactiveBG),
+		tabInactiveFG:             pairColor(light.TabInactiveFG, dark.TabInactiveFG),
+		tabHoverBG:                pairColor(light.TabHoverBG, dark.TabHoverBG),
+		tabDragDropBorder:         pairColor(light.TabDragDropBorder, dark.TabDragDropBorder),
+		line:                      pairColor(light.Border, dark.Border),
+		borderStrong:              pairColor(light.BorderStrong, dark.BorderStrong),
+		hover:                     pairColor(light.Hover, dark.Hover),
 		actionHover:               pairColor(light.ActionHover, dark.ActionHover),
 		actionPressed:             pairColor(light.ActionPressed, dark.ActionPressed),
 		rowHover:                  pairColor(light.RowHover, dark.RowHover),
 		settingsModifiedIndicator: pairColor(light.SettingsModifiedIndicator, dark.SettingsModifiedIndicator),
-		chosen:                pairColor(light.ListSelection, dark.ListSelection),
-		listSelectionFG:       pairColor(light.ListSelectionFG, dark.ListSelectionFG),
-		listInactiveSelection: pairColor(light.ListInactiveSelection, dark.ListInactiveSelection),
-		bright:                pairColor(light.ForegroundBright, dark.ForegroundBright),
-		disabled:              pairColor(light.ForegroundDisabled, dark.ForegroundDisabled),
-		link:                  pairColor(light.Link, dark.Link),
-		warning:               pairColor(light.Warning, dark.Warning),
-		amber:                 pairColor(light.WarningAmber, dark.WarningAmber),
-		info:                  pairColor(light.Info, dark.Info),
-		purple:                pairColor(light.Purple, dark.Purple),
-		errorBG:               pairColor(light.ErrorBG, dark.ErrorBG),
+		chosen:                    pairColor(light.ListSelection, dark.ListSelection),
+		listSelectionFG:           pairColor(light.ListSelectionFG, dark.ListSelectionFG),
+		listInactiveSelection:     pairColor(light.ListInactiveSelection, dark.ListInactiveSelection),
+		bright:                    pairColor(light.ForegroundBright, dark.ForegroundBright),
+		disabled:                  pairColor(light.ForegroundDisabled, dark.ForegroundDisabled),
+		link:                      pairColor(light.Link, dark.Link),
+		warning:                   pairColor(light.Warning, dark.Warning),
+		amber:                     pairColor(light.WarningAmber, dark.WarningAmber),
+		info:                      pairColor(light.Info, dark.Info),
+		purple:                    pairColor(light.Purple, dark.Purple),
+		errorBG:                   pairColor(light.ErrorBG, dark.ErrorBG),
 
 		elevatedBG:            pairColor(light.ElevatedBG, dark.ElevatedBG),
 		elevatedBorder:        pairColor(light.ElevatedBorder, dark.ElevatedBorder),
@@ -281,16 +281,16 @@ func buildThemePalette(mode mygo.ThemeSource, light, dark *theme.Resolved) *them
 		notificationWarningFG: pairColor(light.NotificationWarningFG, dark.NotificationWarningFG),
 		notificationInfoFG:    pairColor(light.NotificationInfoFG, dark.NotificationInfoFG),
 		hoverCardBG:           pairColor(light.HoverCardBG, dark.HoverCardBG),
-		hoverCardFooter:      pairColor(light.HoverCardFooter, dark.HoverCardFooter),
-		hoverCardDivider:     pairColor(light.HoverCardDivider, dark.HoverCardDivider),
-		tooltipBG:            pairColor(light.TooltipBG, dark.TooltipBG),
-		tooltipBorder:        pairColor(light.TooltipBorder, dark.TooltipBorder),
-		inputBG:              pairColor(light.InputBG, dark.InputBG),
-		inputBorder:          pairColor(light.InputBorder, dark.InputBorder),
-		inputBorderHover:     pairColor(light.InputBorderHover, dark.InputBorderHover),
-		inputPlaceholder:     pairColor(light.InputPlaceholder, dark.InputPlaceholder),
-		secondaryButtonBG:    pairColor(light.SecondaryButtonBG, dark.SecondaryButtonBG),
-		secondaryButtonHover: pairColor(light.SecondaryButtonHover, dark.SecondaryButtonHover),
+		hoverCardFooter:       pairColor(light.HoverCardFooter, dark.HoverCardFooter),
+		hoverCardDivider:      pairColor(light.HoverCardDivider, dark.HoverCardDivider),
+		tooltipBG:             pairColor(light.TooltipBG, dark.TooltipBG),
+		tooltipBorder:         pairColor(light.TooltipBorder, dark.TooltipBorder),
+		inputBG:               pairColor(light.InputBG, dark.InputBG),
+		inputBorder:           pairColor(light.InputBorder, dark.InputBorder),
+		inputBorderHover:      pairColor(light.InputBorderHover, dark.InputBorderHover),
+		inputPlaceholder:      pairColor(light.InputPlaceholder, dark.InputPlaceholder),
+		secondaryButtonBG:     pairColor(light.SecondaryButtonBG, dark.SecondaryButtonBG),
+		secondaryButtonHover:  pairColor(light.SecondaryButtonHover, dark.SecondaryButtonHover),
 
 		badgeBG:            pairColor(light.BadgeBG, dark.BadgeBG),
 		badgeFG:            pairColor(light.BadgeFG, dark.BadgeFG),
@@ -299,11 +299,11 @@ func buildThemePalette(mode mygo.ThemeSource, light, dark *theme.Resolved) *them
 		searchMatchBG:      pairColor(lightCurrent, darkCurrent),
 		searchMatchOtherBG: pairColor(lightMatch, darkMatch),
 		searchRemovedBG:    pairColor(light.SearchRemovedBG, dark.SearchRemovedBG),
-		searchRemovedFG: pairColor(light.SearchRemovedFG, dark.SearchRemovedFG),
-		searchAddedBG:   pairColor(light.SearchAddedBG, dark.SearchAddedBG),
-		searchAddedFG:   pairColor(light.SearchAddedFG, dark.SearchAddedFG),
-		codeInlineBG:    pairColor(light.CodeInlineBG, dark.CodeInlineBG),
-		shadow:          pairColor(light.Shadow, dark.Shadow),
+		searchRemovedFG:    pairColor(light.SearchRemovedFG, dark.SearchRemovedFG),
+		searchAddedBG:      pairColor(light.SearchAddedBG, dark.SearchAddedBG),
+		searchAddedFG:      pairColor(light.SearchAddedFG, dark.SearchAddedFG),
+		codeInlineBG:       pairColor(light.CodeInlineBG, dark.CodeInlineBG),
+		shadow:             pairColor(light.Shadow, dark.Shadow),
 
 		lspInlay:            pairColor(light.LSPInlay, dark.LSPInlay),
 		blameInlay:          pairColor(light.GitBlame, dark.GitBlame),
@@ -598,25 +598,25 @@ func (a *app) treeRowStyle(selected func() bool) s.Attr {
 	})
 }
 
-func tpPanelBG(p *themePalette) s.Color          { return p.panelBG }
-func tpActivityBarBG(p *themePalette) s.Color    { return p.activityBarBG }
-func tpActivityBadgeBG(p *themePalette) s.Color  { return p.activityBadgeBG }
-func tpActivityBadgeFG(p *themePalette) s.Color  { return p.activityBadgeFG }
-func tpTitleBarBG(p *themePalette) s.Color       { return p.titleBarBG }
-func tpTitleBarFG(p *themePalette) s.Color       { return p.titleBarFG }
-func tpStatusBarBG(p *themePalette) s.Color      { return p.statusBarBG }
-func tpStatusBarFG(p *themePalette) s.Color      { return p.statusBarFG }
-func tpTabBarBG(p *themePalette) s.Color         { return p.tabBarBG }
-func tpTabInactiveBG(p *themePalette) s.Color    { return p.tabInactiveBG }
-func tpLine(p *themePalette) s.Color             { return p.line }
-func tpHover(p *themePalette) s.Color            { return p.hover }
-func tpBright(p *themePalette) s.Color           { return p.bright }
-func tpDisabled(p *themePalette) s.Color         { return p.disabled }
-func tpLink(p *themePalette) s.Color             { return p.link }
-func tpAmber(p *themePalette) s.Color            { return p.amber }
-func tpInfo(p *themePalette) s.Color             { return p.info }
-func tpPurple(p *themePalette) s.Color           { return p.purple }
-func tpErrorBG(p *themePalette) s.Color          { return p.errorBG }
+func tpPanelBG(p *themePalette) s.Color               { return p.panelBG }
+func tpActivityBarBG(p *themePalette) s.Color         { return p.activityBarBG }
+func tpActivityBadgeBG(p *themePalette) s.Color       { return p.activityBadgeBG }
+func tpActivityBadgeFG(p *themePalette) s.Color       { return p.activityBadgeFG }
+func tpTitleBarBG(p *themePalette) s.Color            { return p.titleBarBG }
+func tpTitleBarFG(p *themePalette) s.Color            { return p.titleBarFG }
+func tpStatusBarBG(p *themePalette) s.Color           { return p.statusBarBG }
+func tpStatusBarFG(p *themePalette) s.Color           { return p.statusBarFG }
+func tpTabBarBG(p *themePalette) s.Color              { return p.tabBarBG }
+func tpTabInactiveBG(p *themePalette) s.Color         { return p.tabInactiveBG }
+func tpLine(p *themePalette) s.Color                  { return p.line }
+func tpHover(p *themePalette) s.Color                 { return p.hover }
+func tpBright(p *themePalette) s.Color                { return p.bright }
+func tpDisabled(p *themePalette) s.Color              { return p.disabled }
+func tpLink(p *themePalette) s.Color                  { return p.link }
+func tpAmber(p *themePalette) s.Color                 { return p.amber }
+func tpInfo(p *themePalette) s.Color                  { return p.info }
+func tpPurple(p *themePalette) s.Color                { return p.purple }
+func tpErrorBG(p *themePalette) s.Color               { return p.errorBG }
 func tpElevatedBG(p *themePalette) s.Color            { return p.elevatedBG }
 func tpElevatedBorder(p *themePalette) s.Color        { return p.elevatedBorder }
 func tpNotificationBG(p *themePalette) s.Color        { return p.notificationBG }
@@ -630,45 +630,45 @@ func tpNotificationWarningFG(p *themePalette) s.Color { return p.notificationWar
 func tpNotificationInfoFG(p *themePalette) s.Color    { return p.notificationInfoFG }
 func tpSecondaryButtonBG(p *themePalette) s.Color     { return p.secondaryButtonBG }
 func tpSecondaryButtonHover(p *themePalette) s.Color  { return p.secondaryButtonHover }
-func tpHoverCardBG(p *themePalette) s.Color      { return p.hoverCardBG }
-func tpHoverCardFooter(p *themePalette) s.Color  { return p.hoverCardFooter }
-func tpHoverCardDivider(p *themePalette) s.Color { return p.hoverCardDivider }
-func tpBadgeBG(p *themePalette) s.Color          { return p.badgeBG }
-func tpBadgeFG(p *themePalette) s.Color          { return p.badgeFG }
-func tpLSPPeekHeaderBG(p *themePalette) s.Color  { return p.lspPeekHeaderBG }
-func tpInputPlaceholder(p *themePalette) s.Color { return p.inputPlaceholder }
+func tpHoverCardBG(p *themePalette) s.Color           { return p.hoverCardBG }
+func tpHoverCardFooter(p *themePalette) s.Color       { return p.hoverCardFooter }
+func tpHoverCardDivider(p *themePalette) s.Color      { return p.hoverCardDivider }
+func tpBadgeBG(p *themePalette) s.Color               { return p.badgeBG }
+func tpBadgeFG(p *themePalette) s.Color               { return p.badgeFG }
+func tpLSPPeekHeaderBG(p *themePalette) s.Color       { return p.lspPeekHeaderBG }
+func tpInputPlaceholder(p *themePalette) s.Color      { return p.inputPlaceholder }
 
-func tpHoverBG(p *themePalette) s.Attr          { return p.hoverBG }
-func tpHoverFocusBG(p *themePalette) s.Attr     { return p.hoverFocusBG }
-func tpToolbarHover(p *themePalette) s.Attr     { return p.toolbarHover }
-func tpHoverBright(p *themePalette) s.Attr      { return p.hoverBright }
-func tpSearchBtn(p *themePalette) s.Attr        { return p.searchBtnStyle }
-func tpTabBase(p *themePalette) s.Attr          { return p.tabBaseStyle }
-func tpTabActive(p *themePalette) s.Attr        { return p.tabActiveStyle }
-func tpCrumbStyle(p *themePalette) s.Attr       { return p.crumbStyle }
-func tpCrumbPanel(p *themePalette) s.Attr       { return p.crumbPanel }
-func tpPickRow(p *themePalette) s.Attr          { return p.pickRow }
+func tpHoverBG(p *themePalette) s.Attr           { return p.hoverBG }
+func tpHoverFocusBG(p *themePalette) s.Attr      { return p.hoverFocusBG }
+func tpToolbarHover(p *themePalette) s.Attr      { return p.toolbarHover }
+func tpHoverBright(p *themePalette) s.Attr       { return p.hoverBright }
+func tpSearchBtn(p *themePalette) s.Attr         { return p.searchBtnStyle }
+func tpTabBase(p *themePalette) s.Attr           { return p.tabBaseStyle }
+func tpTabActive(p *themePalette) s.Attr         { return p.tabActiveStyle }
+func tpCrumbStyle(p *themePalette) s.Attr        { return p.crumbStyle }
+func tpCrumbPanel(p *themePalette) s.Attr        { return p.crumbPanel }
+func tpPickRow(p *themePalette) s.Attr           { return p.pickRow }
 func tpSettingsRowHover(p *themePalette) s.Attr  { return p.settingsRowHover }
 func tpSettingsModified(p *themePalette) s.Attr  { return p.settingsModified }
 func tpSettingsTOCActive(p *themePalette) s.Attr { return p.settingsTOCActive }
 func tpToastPanel(p *themePalette) s.Attr        { return p.toastPanel }
 func tpNotifSecondaryBtn(p *themePalette) s.Attr { return p.notifSecondaryBtn }
-func tpTitleMenuOpen(p *themePalette) s.Attr    { return p.titleMenuOpen }
-func tpInputStyle(p *themePalette) s.Attr       { return p.inputStyle }
-func tpPlaceholder(p *themePalette) s.Attr      { return p.placeholderStyle }
-func tpPickInput(p *themePalette) s.Attr        { return p.pickInputStyle }
-func tpDockHeaderHover(p *themePalette) s.Attr  { return p.dockHeaderHover }
-func tpFGBright(p *themePalette) s.Attr         { return p.fgBright }
-func tpFGDisabled(p *themePalette) s.Attr       { return p.fgDisabled }
-func tpBGChosen(p *themePalette) s.Attr         { return p.bgChosen }
-func tpBGMatch(p *themePalette) s.Attr          { return p.bgMatch }
-func tpChosenBright(p *themePalette) s.Attr     { return p.chosenBright }
-func tpChosenLink(p *themePalette) s.Attr       { return p.chosenLink }
-func tpSelectedTermRow(p *themePalette) s.Attr  { return p.selectedTermRow }
-func tpActivityItem(p *themePalette) s.Attr     { return p.activityItem }
-func tpActivityActive(p *themePalette) s.Attr   { return p.activityActive }
-func tpStatusAction(p *themePalette) s.Attr     { return p.statusAction }
-func tpListActiveSel(p *themePalette) s.Attr    { return p.listActiveSel }
+func tpTitleMenuOpen(p *themePalette) s.Attr     { return p.titleMenuOpen }
+func tpInputStyle(p *themePalette) s.Attr        { return p.inputStyle }
+func tpPlaceholder(p *themePalette) s.Attr       { return p.placeholderStyle }
+func tpPickInput(p *themePalette) s.Attr         { return p.pickInputStyle }
+func tpDockHeaderHover(p *themePalette) s.Attr   { return p.dockHeaderHover }
+func tpFGBright(p *themePalette) s.Attr          { return p.fgBright }
+func tpFGDisabled(p *themePalette) s.Attr        { return p.fgDisabled }
+func tpBGChosen(p *themePalette) s.Attr          { return p.bgChosen }
+func tpBGMatch(p *themePalette) s.Attr           { return p.bgMatch }
+func tpChosenBright(p *themePalette) s.Attr      { return p.chosenBright }
+func tpChosenLink(p *themePalette) s.Attr        { return p.chosenLink }
+func tpSelectedTermRow(p *themePalette) s.Attr   { return p.selectedTermRow }
+func tpActivityItem(p *themePalette) s.Attr      { return p.activityItem }
+func tpActivityActive(p *themePalette) s.Attr    { return p.activityActive }
+func tpStatusAction(p *themePalette) s.Attr      { return p.statusAction }
+func tpListActiveSel(p *themePalette) s.Attr     { return p.listActiveSel }
 
 func (a *app) codeTheme() *editor.Theme {
 	return a.palette().codeTheme

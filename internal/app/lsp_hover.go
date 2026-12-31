@@ -395,8 +395,8 @@ func (d *document) ensureHoverController() *editorHoverController {
 	}
 	if d.hover == nil {
 		d.hover = &editorHoverController{
-			rev:     ui.NewSignal(0),
-			lastOff: -1,
+			rev:      ui.NewSignal(0),
+			lastOff:  -1,
 			rearmOff: -1,
 		}
 	}

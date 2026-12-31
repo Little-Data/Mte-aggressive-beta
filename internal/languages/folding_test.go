@@ -407,29 +407,28 @@ func TestNonSectionLanguagesDoNotOverrideMyGoFolder(t *testing.T) {
 	}
 }
 
-
 func TestScopeHeadersMarkdownHierarchyAndExclusions(t *testing.T) {
 	lang := Default().For("guide.md")
 	fn := lang.Tokenizer.(editor.HighlighterFunc)
 	src := strings.Join([]string{
-		"# Top",          // 0
-		"intro",          // 1
-		"## Sub A",       // 2
-		"```go",          // 3 (fenced code block must not become a sticky header)
-		"# not heading",  // 4
-		"func f() {}",    // 5
-		"```",            // 6
-		"- list item",    // 7 (list must not become a sticky header)
-		"  - nested",     // 8
-		"### Deep",       // 9
-		"body",           // 10
-		"",               // 11 (trailing blank line stays inside ### Deep, no flicker)
-		"## Sub B",       // 12
-		"Setext Title",   // 13
-		"------------",   // 14
-		"after setext",   // 15
-		"# Second Top",   // 16
-		"end",            // 17
+		"# Top",         // 0
+		"intro",         // 1
+		"## Sub A",      // 2
+		"```go",         // 3 (fenced code block must not become a sticky header)
+		"# not heading", // 4
+		"func f() {}",   // 5
+		"```",           // 6
+		"- list item",   // 7 (list must not become a sticky header)
+		"  - nested",    // 8
+		"### Deep",      // 9
+		"body",          // 10
+		"",              // 11 (trailing blank line stays inside ### Deep, no flicker)
+		"## Sub B",      // 12
+		"Setext Title",  // 13
+		"------------",  // 14
+		"after setext",  // 15
+		"# Second Top",  // 16
+		"end",           // 17
 	}, "\n")
 	buf := editor.NewBuffer(src)
 	hl := fn(buf.Snapshot(), func() {})

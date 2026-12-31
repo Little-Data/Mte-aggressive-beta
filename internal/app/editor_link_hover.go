@@ -415,16 +415,16 @@ const (
 )
 
 type editorStickyTracker struct {
-	langs       *languages.Registry
-	version     uint64
-	lang        *editor.Language
-	opens       string
-	closes      string
-	starts      []int
-	lows        []int
-	indentTab   int
-	indents     []int32
-	tokenBuf    []editor.Token
+	langs     *languages.Registry
+	version   uint64
+	lang      *editor.Language
+	opens     string
+	closes    string
+	starts    []int
+	lows      []int
+	indentTab int
+	indents   []int32
+	tokenBuf  []editor.Token
 }
 
 func (st *editorStickyTracker) reset(version uint64, lang *editor.Language) {

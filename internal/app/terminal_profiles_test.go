@@ -15,11 +15,11 @@ import (
 func TestDetectTerminalProfiles(t *testing.T) {
 	t.Run("darwin prefers $SHELL path and adds login flag", func(t *testing.T) {
 		files := map[string]bool{
-			"/bin/bash":             true,
-			"/opt/homebrew/bin/zsh": true,
-			"/bin/zsh":              true,
+			"/bin/bash":              true,
+			"/opt/homebrew/bin/zsh":  true,
+			"/bin/zsh":               true,
 			"/opt/homebrew/bin/fish": true,
-			"/bin/sh":               true,
+			"/bin/sh":                true,
 		}
 		got := detectTerminalProfiles("darwin", "/opt/homebrew/bin/zsh", "", func(string) string { return "" },
 			func(string) (string, error) { return "", errors.New("not found") },

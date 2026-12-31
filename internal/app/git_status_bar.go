@@ -31,10 +31,10 @@ type statusGitSnapshot struct {
 }
 
 // Keep the status bar Git indicator aligned with VS Code:
-// - Opening/switching/focusing an editor file follows that file's repository.
-// - Explicitly selecting a repository in Source Control follows that selection
-//   until the user opens or clicks back into an editor file.
-// - Never clears the status bar mid-transition so switching repos never flickers.
+//   - Opening/switching/focusing an editor file follows that file's repository.
+//   - Explicitly selecting a repository in Source Control follows that selection
+//     until the user opens or clicks back into an editor file.
+//   - Never clears the status bar mid-transition so switching repos never flickers.
 func (a *app) watchStatusGit() {
 	c := ui.Current()
 	var lastDocPath, lastDocRepo string

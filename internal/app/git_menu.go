@@ -174,8 +174,12 @@ func (a *app) gitMenuFor(m *ui.Menu, root string, g *gitview.Status) {
 
 	m.Submenu(loc.GitSubmenuBranch(), func(sub *ui.Menu) {
 		a.stylePopupMenu(sub)
-		sub.Item(loc.GitMergeBranch()).Disabled(busy).OnClick(action(func() { a.pickBranchActionAt(root, loc.GitMergeBranchTitle(), loc.GitMergeBranch(), true, gitview.MergeBranch) }))
-		sub.Item(loc.GitRebaseBranch()).Disabled(busy).OnClick(action(func() { a.pickBranchActionAt(root, loc.GitRebaseBranchTitle(), loc.GitRebaseBranch(), true, gitview.RebaseBranch) }))
+		sub.Item(loc.GitMergeBranch()).Disabled(busy).OnClick(action(func() {
+			a.pickBranchActionAt(root, loc.GitMergeBranchTitle(), loc.GitMergeBranch(), true, gitview.MergeBranch)
+		}))
+		sub.Item(loc.GitRebaseBranch()).Disabled(busy).OnClick(action(func() {
+			a.pickBranchActionAt(root, loc.GitRebaseBranchTitle(), loc.GitRebaseBranch(), true, gitview.RebaseBranch)
+		}))
 		sub.Separator()
 		sub.Item(loc.GitCreateMenu()).Disabled(busy).OnClick(action(func() { a.promptCreateBranchAt(root) }))
 		sub.Item(loc.GitCreateNewBranchFrom()).Disabled(busy).OnClick(action(func() { a.createBranchFromAt(root) }))

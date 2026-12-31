@@ -15,19 +15,19 @@ const (
 // ServerCapabilities is the normalized subset of LSP server capabilities used
 // by MTE to route editor requests and negotiate encoding and sync behavior.
 type ServerCapabilities struct {
-	PositionEncoding       PositionEncoding
-	SyncOpenClose          bool
-	SyncChange             int
-	SyncSave               bool
-	SyncSaveIncludeText    bool
-	Completion             bool
-	CompletionTriggerChars []string
-	CompletionResolve      bool
-	Hover                  bool
-	Definition             bool
-	TypeDefinition         bool
-	Formatting             bool
-	RangeFormatting        bool
+	PositionEncoding            PositionEncoding
+	SyncOpenClose               bool
+	SyncChange                  int
+	SyncSave                    bool
+	SyncSaveIncludeText         bool
+	Completion                  bool
+	CompletionTriggerChars      []string
+	CompletionResolve           bool
+	Hover                       bool
+	Definition                  bool
+	TypeDefinition              bool
+	Formatting                  bool
+	RangeFormatting             bool
 	References                  bool
 	Rename                      bool
 	RenamePrepare               bool

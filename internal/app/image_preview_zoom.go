@@ -26,10 +26,10 @@ const (
 )
 
 var (
-	imageCheckerOnce  sync.Once
-	darkCheckerTile   *ui.Bitmap
-	lightCheckerTile  *ui.Bitmap
-	imageZoomPresets  = []int{1000, 500, 200, 100, 50, 20}
+	imageCheckerOnce sync.Once
+	darkCheckerTile  *ui.Bitmap
+	lightCheckerTile *ui.Bitmap
+	imageZoomPresets = []int{1000, 500, 200, 100, 50, 20}
 	imageZoomSteps   = []float32{
 		0.10, 0.20, 0.25, 0.33, 0.50, 0.67, 0.75, 1.00,
 		1.25, 1.50, 2.00, 3.00, 4.00, 5.00, 8.00, 10.00, 15.00, 20.00,

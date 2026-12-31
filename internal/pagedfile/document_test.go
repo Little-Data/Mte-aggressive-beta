@@ -87,8 +87,8 @@ func TestDocumentIncrementalEditsUndoRedoSaveAndCheckpoints(t *testing.T) {
 
 	// Tiny checkpoint stride (8) to stress cross-checkpoint edits, collapses, and shifts.
 	doc, err := OpenDocument(path, DocumentOptions{
-		Store: Options{PageSize: 128, MaxPages: 8},
-		Index: IndexOptions{CheckpointStride: 8, InitialRecords: -1, ScanChunkSize: 256},
+		Store:       Options{PageSize: 128, MaxPages: 8},
+		Index:       IndexOptions{CheckpointStride: 8, InitialRecords: -1, ScanChunkSize: 256},
 		NewSplitter: NewLineSplitter,
 	})
 	if err != nil {

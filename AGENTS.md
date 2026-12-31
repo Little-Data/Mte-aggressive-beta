@@ -34,6 +34,7 @@
 
 - MTE 是 Go 与 MyGo 原生桌面应用。以 `go.mod`、`mygo.json` 和现有代码为准。涉及 MyGo 时，先读 [项目技能](.agents/skills/mygo-skills/SKILL.md)，再用 `go tool mygo skills` 查找对应指南。
 - 根目录的 Go 代码仅保留启动入口 `main.go`，通过 `app.Run()` 启动应用。界面、交互及相关测试放在 `internal/app/`，编译时嵌入的图标资源放在 `internal/app/assets/`。
+- UI 图标优先按需直接引入微软官方 Codicons（`@vscode/codicons`，放在 `internal/app/assets/codicons/` 并在 `internal/app/icons.go` 中引用），不要自行绘制近似图标；仅当 Codicons 确实没有对应图标时，才在 `internal/app/assets/icons/` 中添加自定义 SVG。
 - 工作区、文本读写、Git、设置和符号解析逻辑分别放在 `internal/` 下的 `workspace`、`textfile`、`gitview`、`settings` 和 `symbols` 包中。
 - 避免在界面线程执行耗时操作。后台结果回到界面时，检查工作区和文档是否仍匹配。编辑与保存应保护未保存内容、撤销历史和磁盘上的外部修改。
 - 修改界面文案时，同步 `internal/loc/zh-Hans.json` 和 `internal/loc/en.json`，运行 `go tool mygo generate` 和 `go tool mygo i18n check -generated`。不要手改 `catalog_gen.go`。

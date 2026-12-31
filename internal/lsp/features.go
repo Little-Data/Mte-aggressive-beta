@@ -20,9 +20,9 @@ type TextDocumentIdentifier struct {
 }
 
 const (
-	CompletionTriggerInvoked                         = 1
-	CompletionTriggerCharacter                       = 2
-	CompletionTriggerForIncompleteCompletions        = 3
+	CompletionTriggerInvoked                  = 1
+	CompletionTriggerCharacter                = 2
+	CompletionTriggerForIncompleteCompletions = 3
 )
 
 type CompletionContext struct {
@@ -487,9 +487,9 @@ type CodeActionParams struct {
 }
 
 type CodeAction struct {
-	Title       string          `json:"title"`
-	Kind        string          `json:"kind,omitempty"`
-	IsPreferred bool            `json:"isPreferred,omitempty"`
+	Title       string `json:"title"`
+	Kind        string `json:"kind,omitempty"`
+	IsPreferred bool   `json:"isPreferred,omitempty"`
 	Disabled    *struct {
 		Reason string `json:"reason"`
 	} `json:"disabled,omitempty"`

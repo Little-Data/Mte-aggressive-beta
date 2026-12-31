@@ -68,13 +68,13 @@ type Meta struct {
 // In JSON it accepts either a color string ("#569cd6") or an object
 // ({"foreground": "#569cd6", "fontStyle": "bold italic"}).
 type TokenStyleSpec struct {
-	Foreground    string `json:"foreground,omitempty"`
-	Color         string `json:"color,omitempty"` // alias for foreground
+	Foreground    string  `json:"foreground,omitempty"`
+	Color         string  `json:"color,omitempty"` // alias for foreground
 	FontStyle     *string `json:"fontStyle,omitempty"`
-	Bold          *bool  `json:"bold,omitempty"`
-	Italic        *bool  `json:"italic,omitempty"`
-	Underline     *bool  `json:"underline,omitempty"`
-	Strikethrough *bool  `json:"strikethrough,omitempty"`
+	Bold          *bool   `json:"bold,omitempty"`
+	Italic        *bool   `json:"italic,omitempty"`
+	Underline     *bool   `json:"underline,omitempty"`
+	Strikethrough *bool   `json:"strikethrough,omitempty"`
 }
 
 func (ts *TokenStyleSpec) colorHex() string {

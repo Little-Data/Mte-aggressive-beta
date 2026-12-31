@@ -34,11 +34,11 @@ type textModel struct {
 
 type document struct {
 	*textModel
-	path     string
-	edit       *editor.State
-	gitEdit    *gitEditor // Mounted text view only.
-	lspPeek     *lspPeek               // Mounted text view inline peek (definitions/references).
-	hover       *editorHoverController // Mounted text view hover lifecycle controller.
+	path             string
+	edit             *editor.State
+	gitEdit          *gitEditor             // Mounted text view only.
+	lspPeek          *lspPeek               // Mounted text view inline peek (definitions/references).
+	hover            *editorHoverController // Mounted text view hover lifecycle controller.
 	hasBlocks        bool
 	blameInlays      []editor.Inlay
 	lspInlays        []editor.Inlay
@@ -46,32 +46,32 @@ type document struct {
 	lspHighlights    []editor.TextBackground
 	searchHighlights []editor.TextBackground
 	blame            *ui.Signal[*gitBlameData]
-	blameOwner *gitBlameOwner
-	merge      *ui.Signal[*mergeEditor]
-	indent   *ui.Signal[editor.Indentation]
-	preview         *ui.Signal[bool]     // Temporary tab, independent of its content.
-	pinned          *ui.Signal[bool]     // Each view can be pinned independently.
-	editorKind      *ui.Signal[editorID] // Active Layer 1 editor pane ID for this tab.
-	rendered        *ui.Signal[bool]     // Kept synced with preview modes for compatibility.
-	image           *imagePreview        // Raster images have no text buffer.
-	imageZoom       *imagePreviewZoom    // Per-view zoom and scroll state for image preview.
-	csv             *csvEditorState      // Per-view virtualized table state for CSV editor.
-	video           *videoPreview        // Native video preview player and playback state.
-	audio           *audioPreview        // Native audio preview player and playback state.
-	custom          any                  // Opaque payload owned by custom non-text editors.
-	binaryNotice    *binaryNoticeInfo    // Non-nil when displaying the binary file warning pane.
-	forcedBinary    bool                 // True when a binary file was forcibly opened as read-only text.
-	change          gitview.Change
-	status      *gitview.Status
-	commit      *gitview.Commit
-	parent      string
-	repoRoot    string
-	comparePath string
-	diff            *editor.DiffState
-	multiDiff       *multiDiffDoc
-	revealFirstHunk bool
-	panelView       workbenchViewID // Non-empty when hosting a docked workbench view.
-	workspaceTrust  bool            // True when hosting the Workspace Trust management tab.
+	blameOwner       *gitBlameOwner
+	merge            *ui.Signal[*mergeEditor]
+	indent           *ui.Signal[editor.Indentation]
+	preview          *ui.Signal[bool]     // Temporary tab, independent of its content.
+	pinned           *ui.Signal[bool]     // Each view can be pinned independently.
+	editorKind       *ui.Signal[editorID] // Active Layer 1 editor pane ID for this tab.
+	rendered         *ui.Signal[bool]     // Kept synced with preview modes for compatibility.
+	image            *imagePreview        // Raster images have no text buffer.
+	imageZoom        *imagePreviewZoom    // Per-view zoom and scroll state for image preview.
+	csv              *csvEditorState      // Per-view virtualized table state for CSV editor.
+	video            *videoPreview        // Native video preview player and playback state.
+	audio            *audioPreview        // Native audio preview player and playback state.
+	custom           any                  // Opaque payload owned by custom non-text editors.
+	binaryNotice     *binaryNoticeInfo    // Non-nil when displaying the binary file warning pane.
+	forcedBinary     bool                 // True when a binary file was forcibly opened as read-only text.
+	change           gitview.Change
+	status           *gitview.Status
+	commit           *gitview.Commit
+	parent           string
+	repoRoot         string
+	comparePath      string
+	diff             *editor.DiffState
+	multiDiff        *multiDiffDoc
+	revealFirstHunk  bool
+	panelView        workbenchViewID // Non-empty when hosting a docked workbench view.
+	workspaceTrust   bool            // True when hosting the Workspace Trust management tab.
 }
 
 func (d *document) isFileCompare() bool { return d.diff != nil && d.comparePath != "" }

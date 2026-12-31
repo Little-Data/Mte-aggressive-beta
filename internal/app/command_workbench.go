@@ -155,7 +155,7 @@ func (a *app) desktopActions() desktopActionState {
 		merging:    a.currentView().merge != nil,
 		navActions: a.nav.actions(), auto: a.prefs.get(autoSave, workspaceScope) != "off",
 		alwaysOnTop: a.alwaysOnTop != nil && a.alwaysOnTop.Get(),
-		hasTab: d != nil, hasFolder: a.root.Get() != "", pinned: d.isPinned(),
+		hasTab:      d != nil, hasFolder: a.root.Get() != "", pinned: d.isPinned(),
 		save: d.canSave(), saveAs: d.canSaveAs(), saveAll: a.canSaveAll(),
 		others: d != nil && a.canCloseOthers(d), right: d != nil && a.canCloseRight(d),
 		saved: d != nil && a.canCloseSaved(d), closeAll: d != nil && a.canCloseAll(d),

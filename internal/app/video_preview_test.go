@@ -481,7 +481,9 @@ func TestVideoPreviewRegistryAndSession(t *testing.T) {
 	click(t, tt, loc.EditorOpenAnyway())
 	until(t, tt, func() bool { return tt.HasText(loc.EditorVideoPreviewName()) })
 	click(t, tt, loc.EditorVideoPreviewName())
-	until(t, tt, func() bool { return a.current().peekKind() == editorVideoPreview && a.current().video.player.Peek() != nil })
+	until(t, tt, func() bool {
+		return a.current().peekKind() == editorVideoPreview && a.current().video.player.Peek() != nil
+	})
 
 	// 4. Session save & restore preserves editorVideoPreview.
 	snap := a.captureSession(false)

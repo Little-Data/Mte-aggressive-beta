@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	winHWND_BROADCAST    = 0xffff
-	winWM_SETTINGCHANGE  = 0x001a
-	winSMTO_ABORTIFHUNG  = 0x0002
+	winHWND_BROADCAST   = 0xffff
+	winWM_SETTINGCHANGE = 0x001a
+	winSMTO_ABORTIFHUNG = 0x0002
 )
 
 var (

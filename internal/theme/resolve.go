@@ -19,72 +19,72 @@ type Resolved struct {
 	rawColors map[string]s.Color
 
 	// Core workbench & surfaces
-	Background              s.Color
-	PanelBG                 s.Color
-	ActivityBarBG           s.Color
-	ActivityBarFG           s.Color
-	ActivityBarInactiveFG   s.Color
-	ActivityBarActiveBorder s.Color
-	ActivityBarBadgeBG      s.Color
-	ActivityBarBadgeFG      s.Color
-	TitleBarBG              s.Color
-	TitleBarFG              s.Color
-	CommandCenterBG         s.Color
-	CommandCenterHoverBG    s.Color
-	CommandCenterFG         s.Color
-	CommandCenterBorder     s.Color
+	Background               s.Color
+	PanelBG                  s.Color
+	ActivityBarBG            s.Color
+	ActivityBarFG            s.Color
+	ActivityBarInactiveFG    s.Color
+	ActivityBarActiveBorder  s.Color
+	ActivityBarBadgeBG       s.Color
+	ActivityBarBadgeFG       s.Color
+	TitleBarBG               s.Color
+	TitleBarFG               s.Color
+	CommandCenterBG          s.Color
+	CommandCenterHoverBG     s.Color
+	CommandCenterFG          s.Color
+	CommandCenterBorder      s.Color
 	CommandCenterHoverBorder s.Color
-	StatusBarBG             s.Color
-	StatusBarFG             s.Color
-	StatusBarHover          s.Color
-	TabBarBG                s.Color
-	TabActiveBG             s.Color
-	TabActiveFG             s.Color
-	TabInactiveBG           s.Color
-	TabInactiveFG           s.Color
-	TabHoverBG              s.Color
-	TabDragDropBorder       s.Color
-	ElevatedBG              s.Color
-	ElevatedBorder          s.Color
-	NotificationBG          s.Color
-	NotificationFG          s.Color
-	NotificationBorder      s.Color
-	NotificationHeaderBG    s.Color
-	NotificationHeaderFG    s.Color
-	NotificationDivider     s.Color
-	NotificationErrorFG     s.Color
-	NotificationWarningFG   s.Color
-	NotificationInfoFG      s.Color
-	HoverCardBG             s.Color
-	HoverCardFooter      s.Color
-	HoverCardDivider     s.Color
-	TooltipBG            s.Color
-	TooltipBorder        s.Color
-	Surface              s.Color
-	SurfaceHover         s.Color
-	SurfacePressed       s.Color
-	SecondaryButtonBG    s.Color
-	SecondaryButtonHover s.Color
-	InputBG              s.Color
-	InputBorder          s.Color
-	InputBorderHover     s.Color
-	InputPlaceholder     s.Color
+	StatusBarBG              s.Color
+	StatusBarFG              s.Color
+	StatusBarHover           s.Color
+	TabBarBG                 s.Color
+	TabActiveBG              s.Color
+	TabActiveFG              s.Color
+	TabInactiveBG            s.Color
+	TabInactiveFG            s.Color
+	TabHoverBG               s.Color
+	TabDragDropBorder        s.Color
+	ElevatedBG               s.Color
+	ElevatedBorder           s.Color
+	NotificationBG           s.Color
+	NotificationFG           s.Color
+	NotificationBorder       s.Color
+	NotificationHeaderBG     s.Color
+	NotificationHeaderFG     s.Color
+	NotificationDivider      s.Color
+	NotificationErrorFG      s.Color
+	NotificationWarningFG    s.Color
+	NotificationInfoFG       s.Color
+	HoverCardBG              s.Color
+	HoverCardFooter          s.Color
+	HoverCardDivider         s.Color
+	TooltipBG                s.Color
+	TooltipBorder            s.Color
+	Surface                  s.Color
+	SurfaceHover             s.Color
+	SurfacePressed           s.Color
+	SecondaryButtonBG        s.Color
+	SecondaryButtonHover     s.Color
+	InputBG                  s.Color
+	InputBorder              s.Color
+	InputBorderHover         s.Color
+	InputPlaceholder         s.Color
 
 	// Borders & interactive states
-	Border                s.Color
-	BorderStrong          s.Color
-	Hover                 s.Color
+	Border                    s.Color
+	BorderStrong              s.Color
+	Hover                     s.Color
 	ActionHover               s.Color
 	ActionPressed             s.Color
 	RowHover                  s.Color
 	SettingsModifiedIndicator s.Color
-	Selection             s.Color
-	InactiveSelection     s.Color
-	UISelection           s.Color
-	ListSelection         s.Color
-	ListSelectionFG       s.Color
-	ListInactiveSelection s.Color
-	Focus                 s.Color
+	Selection                 s.Color
+	InactiveSelection         s.Color
+	UISelection               s.Color
+	ListSelection             s.Color
+	ListSelectionFG           s.Color
+	ListInactiveSelection     s.Color
+	Focus                     s.Color
 
 	// Text
 	Foreground         s.Color

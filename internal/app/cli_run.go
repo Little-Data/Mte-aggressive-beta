@@ -25,18 +25,18 @@ type cliChildHandle interface {
 }
 
 type cliRuntimeDeps struct {
-	stdin        io.Reader
-	stdout       io.Writer
-	stderr       io.Writer
-	executable   func() (string, error)
-	getwd        func() (string, error)
-	isDev        func() bool
-	isTerminal   func() bool
-	spawn        func(exe string, args []string, workingDir string) (cliChildHandle, error)
-	processAlive func(pid int) bool
-	pollInterval time.Duration
-	unclaimedMax time.Duration
-	signals      <-chan os.Signal
+	stdin                     io.Reader
+	stdout                    io.Writer
+	stderr                    io.Writer
+	executable                func() (string, error)
+	getwd                     func() (string, error)
+	isDev                     func() bool
+	isTerminal                func() bool
+	spawn                     func(exe string, args []string, workingDir string) (cliChildHandle, error)
+	processAlive              func(pid int) bool
+	pollInterval              time.Duration
+	unclaimedMax              time.Duration
+	signals                   <-chan os.Signal
 	installPATH               func() (string, error)
 	uninstallPATH             func() (string, error)
 	installContextMenu        func() (string, error)
@@ -47,17 +47,17 @@ type cliRuntimeDeps struct {
 
 func defaultCLIRuntimeDeps() cliRuntimeDeps {
 	return cliRuntimeDeps{
-		stdin:                os.Stdin,
-		stdout:               os.Stdout,
-		stderr:               os.Stderr,
-		executable:           os.Executable,
-		getwd:                os.Getwd,
-		isDev:                mygo.IsDev,
-		isTerminal:           isInteractiveTerminal,
-		spawn:                spawnDetachedGUI,
-		processAlive:         processAlive,
-		pollInterval:         cliWaitPollInterval,
-		unclaimedMax:         cliWaitUnclaimedTimeout,
+		stdin:                     os.Stdin,
+		stdout:                    os.Stdout,
+		stderr:                    os.Stderr,
+		executable:                os.Executable,
+		getwd:                     os.Getwd,
+		isDev:                     mygo.IsDev,
+		isTerminal:                isInteractiveTerminal,
+		spawn:                     spawnDetachedGUI,
+		processAlive:              processAlive,
+		pollInterval:              cliWaitPollInterval,
+		unclaimedMax:              cliWaitUnclaimedTimeout,
 		installPATH:               installCLICommand,
 		uninstallPATH:             uninstallCLICommand,
 		installContextMenu:        installSystemContextMenu,

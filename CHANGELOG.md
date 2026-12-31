@@ -20,6 +20,7 @@
 - 标题栏品牌统一由 titlebarBrand() 提供 MTE(pre beta)，新代码复用该方法。
 - （上游）将工作区信任管理改为独立编辑器标签页，支持对比受信任与受限模式能力，并支持受信任文件夹及显式受限例外的增删改。
 - （上游）隐藏独立辅助窗口的顶部菜单栏，使辅助窗口界面更紧凑聚焦。
+- （上游）UI 图标优先改用微软官方 Codicons，按需引入，仅在确无对应图标时才自绘。
 
 ### 修复
 - 修复用户数据目录与原版共用 MTE 的问题：设置、键位、历史等改存 AppData\Roaming\MTE(pre beta)，CLI 临时目录同步隔离（旧数据不予迁移）。
@@ -29,8 +30,10 @@
 - （上游）修复 Git 时间线在提交或推送后未及时显示最新提交的问题，并实时监听 Git 元数据变更以自动刷新状态。
 - （上游）修复 Markdown 编辑器中行内代码反引号与三反引号代码块围栏自动配对混淆的问题。
 - （上游）修复标题栏菜单项左缩进不统一的问题，并防止侧向展开的子菜单超出窗口边界被裁切。
+- （上游）升级 golang.org/x/net 至 v0.62.0，修复 HTML 解析与渲染漏洞。
 
 ### 其它
+- （上游）统一使用 gofmt 格式化 Go 代码
 - 新增 dev.yml 构建工作流：手动触发、可选分支，按 dev.YYYYMMDD.<7位提交> 标签构建多平台产物并发布 GitHub Prerelease，Release 说明读取 CHANGELOG.md，发布后写回仓库 version。
 - 新增 CNB 流水线（.cnb.yml、.cnb/web_trigger.yml）：分支页按钮触发，构建 Windows/Linux 并发布到 CNB Releases，不上传 GitHub、不使用 secrets。
 - 新增 UPSTREAM.md：记录与上游的差异清单及合并约定。

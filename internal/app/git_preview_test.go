@@ -56,7 +56,9 @@ func TestGitImageChangesOpenPreviewDirectly(t *testing.T) {
 	a, tt, c := preferenceApp(t, root, settings.Store{})
 	tt.Resize(1280, 900)
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyG)
-	until(t, tt, func() bool { return tt.HasText("提交消息") && tt.HasExactText("icon.png") && tt.HasExactText("old.png") })
+	until(t, tt, func() bool {
+		return tt.HasText("提交消息") && tt.HasExactText("icon.png") && tt.HasExactText("old.png")
+	})
 	// Collapse the timeline so every row in the changes list is clickable without scrolling.
 	click(t, tt, "时间线")
 	run := func(fn func()) {

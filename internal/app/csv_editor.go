@@ -1207,11 +1207,11 @@ type csvGridClient struct {
 	c  *ui.Context
 }
 
-func (g *csvGridClient) InsertText(string, bool, int, int)  {}
+func (g *csvGridClient) InsertText(string, bool, int, int)   {}
 func (g *csvGridClient) Compose(string, int, bool, int, int) {}
-func (g *csvGridClient) EndComposition()                    {}
-func (g *csvGridClient) RefusesComposition() bool           { return true }
-func (g *csvGridClient) TextInputState() ui.TextInputState  { return ui.TextInputState{} }
+func (g *csvGridClient) EndComposition()                     {}
+func (g *csvGridClient) RefusesComposition() bool            { return true }
+func (g *csvGridClient) TextInputState() ui.TextInputState   { return ui.TextInputState{} }
 
 func (g *csvGridClient) PointerCursor(x, y float32) s.CursorShape {
 	st := g.st

@@ -410,8 +410,8 @@ func TestSparseIndexTSVDelimiterProvisionalLocateEditAndCancel(t *testing.T) {
 	// 2. Provisional giant single-line LocateOffset + ApplyEdit inserting '\n' + StartBackground cancel.
 	giant := bytes.Repeat([]byte("Z"), 64*1024)
 	doc, err := OpenDocumentReaderAt(bytes.NewReader(giant), int64(len(giant)), DocumentOptions{
-		Store: Options{PageSize: 4096, MaxPages: 4},
-		Index: IndexOptions{InitialRecords: 100, InitialMaxBytes: 8192, ScanChunkSize: 4096},
+		Store:       Options{PageSize: 4096, MaxPages: 4},
+		Index:       IndexOptions{InitialRecords: 100, InitialMaxBytes: 8192, ScanChunkSize: 4096},
 		NewSplitter: NewLineSplitter,
 	})
 	if err != nil {

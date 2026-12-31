@@ -274,7 +274,7 @@ func (a *app) activityBar() {
 			svg   uiIcon
 			id    string
 		}{
-			{explorer, loc.Explorer(), filesIcon, "workbench.explorer"}, {search, loc.Search(), searchIcon, "workbench.find"}, {source, loc.SourceControl(), gitIcon, "workbench.git"},
+			{explorer, loc.Explorer(), filesIcon, "workbench.explorer"}, {search, loc.Search(), searchActivityIcon, "workbench.find"}, {source, loc.SourceControl(), sourceControlIcon, "workbench.git"},
 		} {
 			on := func() bool { return !a.hidden.Get() && a.panel.Get() == it.p }
 			btn := ui.ButtonBase().Label(it.label).Tooltip(a.keys.hint(it.label, it.id)).TooltipPlacement(tipRight).

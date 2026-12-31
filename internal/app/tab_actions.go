@@ -212,11 +212,11 @@ func (a *app) closeViews(docs []*document) {
 
 type closedTab struct {
 	navLocation
-	index  int
-	pinned bool
-	anchor editor.Pos
-	x      float32
-	y      float64
+	index       int
+	pinned      bool
+	anchor      editor.Pos
+	x           float32
+	y           float64
 	repo        string
 	change      gitview.Change
 	commit      *gitview.Commit
