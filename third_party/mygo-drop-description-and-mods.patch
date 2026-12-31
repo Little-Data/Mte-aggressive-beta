@@ -1,0 +1,204 @@
+diff --git a/internal/platform/drag.go b/internal/platform/drag.go
+index 1111111..2222222 100644
+--- a/internal/platform/drag.go
++++ b/internal/platform/drag.go
+@@ -38,4 +38,7 @@ type DataDragEvent struct {
+ 	// TrackHover asks the backend to keep sending motion and leave to an
+ 	// observer even when there is no negotiated drop operation.
+ 	TrackHover bool
++	// HideSystemBadge asks the backend to suppress default OS drop tooltip
++	// text (such as Windows Explorer's "+ Copy / -> Move" bubble).
++	HideSystemBadge bool
+ }
+diff --git a/internal/windows/surface_drop.go b/internal/windows/surface_drop.go
+index 1111111..2222222 100644
+--- a/internal/windows/surface_drop.go
++++ b/internal/windows/surface_drop.go
+@@ -39,18 +39,27 @@ const (
+ 	dropEffectLink   = 4
+ 	dataGetData      = 3 // IDataObject::GetData
+ 	dataQueryGetData = 5 // IDataObject::QueryGetData
++	dropImageInvalid = -1
++	dropImageNoImage = 8
+ )
+ 
++// dropDescription matches Win32 DROPDESCRIPTION for CFSTR_DROPDESCRIPTION.
++type dropDescription struct {
++	Type    int32
++	Message [260]uint16
++	Insert  [260]uint16
++}
++
+ // dropTarget is the IDropTarget of a surface.
+ type dropTarget struct {
+-	vtbl       *[7]uintptr
+-	refs       int32
+-	s          *surface
+-	data       uintptr
+-	helper     uintptr
+-	drag       *platform.DataDragEvent
+-	formats    map[transfer.Format]uint16
+-	legacyLink bool
++	vtbl        *[7]uintptr
++	refs        int32
++	s           *surface
++	data        uintptr
++	helper      uintptr
++	drag        *platform.DataDragEvent
++	formats     map[transfer.Format]uint16
++	legacyLink  bool
++	badgeHidden bool
+ 	// page is the web view whose page has the drag.
+ 	page *window
+ }
+@@ -250,11 +260,21 @@ func (t *dropTarget) over(keys, pt, effect uintptr) {
+ 	}
+ 	if x, y := t.s.screenDIP(pt); t.s.send(platform.SurfaceEvent{Kind: platform.DataDragOver, X: x, Y: y, Mods: oleMods(keys), Drag: d}) {
+ 		*(*uint32)(native(effect)) = oleEffect(allowed, d.Operation, d.Resolved)
++		if d.HideSystemBadge {
++			if !t.badgeHidden {
++				t.setDropDescription(dropImageNoImage)
++				t.badgeHidden = true
++			}
++		} else if t.badgeHidden {
++			t.setDropDescription(dropImageInvalid)
++			t.badgeHidden = false
++		}
+ 	} else if !d.Refused && d.HasFiles && allowed&dropEffectLink != 0 && allowed&(dropEffectCopy|dropEffectMove) == 0 && t.s.fileDragOver(x, y) {
+ 		// Preserve the pre-existing file-only link fallback. Serialized
+ 		// destinations and new sources continue to negotiate copy/move.
+ 		t.legacyLink = true
+ 		*(*uint32)(native(effect)) = dropEffectLink
++		t.restoreDropDescription()
++	} else {
++		t.restoreDropDescription()
+ 	}
+ }
+ 
+@@ -264,10 +284,42 @@ func (t *dropTarget) enter(data uintptr, allowed uint32, keys uintptr) {
+ 	t.data = data
+ 	t.drag, t.formats = oleOffer(data, allowed, keys)
+ }
+ func (t *dropTarget) leave() {
++	t.restoreDropDescription()
+ 	data := t.data
+ 	t.data, t.drag, t.formats = 0, nil, nil
+ 	release(data)
+ }
++
++func (t *dropTarget) restoreDropDescription() {
++	if !t.badgeHidden {
++		return
++	}
++	t.setDropDescription(dropImageInvalid)
++	t.badgeHidden = false
++}
++
++func (t *dropTarget) setDropDescription(imgType int32) {
++	if t.data == 0 {
++		return
++	}
++	cf := registerClipboardFormat("DropDescription")
++	if cf == 0 {
++		return
++	}
++	const gmemZeroInit = 0x0040
++	size := unsafe.Sizeof(dropDescription{})
++	h, _, _ := procGlobalAlloc.Call(gmemMoveable|gmemZeroInit, size)
++	if h == 0 {
++		return
++	}
++	p, _, _ := procGlobalLock.Call(h)
++	if p == 0 {
++		procGlobalFree.Call(h)
++		return
++	}
++	(*dropDescription)(native(p)).Type = imgType
++	procGlobalUnlock.Call(h)
++	fe := formatEtc{Format: uint16(cf), Aspect: dvaspectContent, Index: -1, Tymed: tymedHGlobal}
++	med := stgMedium{Tymed: tymedHGlobal, Handle: h}
++	if comCall(t.data, dataSetData, uintptr(unsafe.Pointer(&fe)), uintptr(unsafe.Pointer(&med)), 1) != sOK {
++		procGlobalFree.Call(h)
++	}
++}
+ func (t *dropTarget) helperEnter(data, pt, effect uintptr) {
+ 	if t.helper == 0 {
+ 		return
+diff --git a/transfer/drag.go b/transfer/drag.go
+index 1111111..2222222 100644
+--- a/transfer/drag.go
++++ b/transfer/drag.go
+@@ -91,6 +91,9 @@ func (o Offer) Preferred(formats ...Format) (Format, bool) {
+ // match Formats. Empty Formats accepts none; zero Operations permits copy.
+ type DropOptions struct {
+ 	Formats    []Format
+ 	Operations Operation
++	// HideSystemBadge asks the platform to hide default OS copy/move tooltip
++	// badges while hovering this target when the app draws its own drop cue.
++	HideSystemBadge bool
+ }
+ 
+ // Drop is a completed transfer. Its data is independent of the native
+diff --git a/ui/drop.go b/ui/drop.go
+index 1111111..2222222 100644
+--- a/ui/drop.go
++++ b/ui/drop.go
+@@ -166,6 +166,8 @@ type drops struct {
+ 	fileAt Point
+ 	// dataAt is where external data was last told to be over dataOver.
+ 	dataAt Point
++	// dataMods are the modifier keys held when dataMove last ran.
++	dataMods Modifiers
+ 	// valueAt is where a value was last told to be over valueOver or
+ 	// dataOver (OnDragMove).
+ 	valueAt Point
+@@ -479,7 +481,7 @@ func (d *drops) dataTarget(p Point, dd *platform.DataDragEvent) (nodeID, *dropRe
+ // dataTarget returns the innermost element at p taking the data of dd,
+ // setting the operation and formats it takes them in.
+ func (d *drops) dataTarget(p Point, dd *platform.DataDragEvent) (nodeID, *dropRecord) {
+-	dd.Operation, dd.Formats, dd.Refused = transfer.None, nil, false
++	dd.Operation, dd.Formats, dd.Refused, dd.HideSystemBadge = transfer.None, nil, false, false
+ 	if p.X < 0 || p.Y < 0 {
+ 		return 0, nil
+ 	}
+@@ -507,6 +509,7 @@ func (d *drops) dataTarget(p Point, dd *platform.DataDragEvent) (nodeID, *dropRe
+ 			}
+ 			dd.Operation = transfer.Negotiate(dd.Offer.Operations, o.Operations, dd.Offer.Suggested)
+ 			if len(dd.Formats) > 0 && dd.Operation != transfer.None {
++				dd.HideSystemBadge = o.HideSystemBadge
+ 				return id, r
+ 			}
+ 			dd.Formats = nil
+@@ -522,7 +525,8 @@ func (d *drops) dataDrag(ev platform.SurfaceEvent) bool {
+ 	if dd == nil {
+ 		return false
+ 	}
+-	d.e.setMods(Modifiers(ev.Mods))
++	mods := Modifiers(ev.Mods)
++	d.e.setMods(mods)
+ 	p := evPoint(ev)
+ 	id, r := d.dataTarget(p, dd)
+ 	entered := id != d.dataOver
+@@ -532,8 +536,9 @@ func (d *drops) dataDrag(ev platform.SurfaceEvent) bool {
+ 	d.setDataOver(id, &in)
+ 	if len(dd.Formats) == 0 && dd.Local != nil && r != nil && r.takesValue(dd.Local) {
+ 		d.moved(r, dd.Local, p, entered)
+-	} else if len(dd.Formats) > 0 && r != nil && r.dataMove != nil && (entered || p != d.dataAt) {
++	} else if len(dd.Formats) > 0 && r != nil && r.dataMove != nil && (entered || p != d.dataAt || mods != d.dataMods) {
+ 		d.dataAt = p
++		d.dataMods = mods
+ 		offer := dd.Offer
+ 		offer.Formats = slices.Clone(dd.Offer.Formats)
+ 		offer.Files = slices.Clone(dd.Offer.Files)
+@@ -579,7 +584,10 @@ func (d *drops) setDataOver(id nodeID, in *platform.DataDragEvent) {
+ }
+ 
+ // clearData forgets the data dragged over the window.
+-func (d *drops) clearData() { d.setDataOver(0, nil) }
++func (d *drops) clearData() {
++	d.dataMods = 0
++	d.setDataOver(0, nil)
++}
+ 
+ // dataDrop drops data at the event's point, and reports whether an
+ // element took it.

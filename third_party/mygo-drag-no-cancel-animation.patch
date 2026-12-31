@@ -1,0 +1,55 @@
+diff --git a/drag.go b/drag.go
+index 1111111..2222222 100644
+--- a/drag.go
++++ b/drag.go
+@@ -93,6 +93,7 @@ func (w *Window) startDataDragPrepared(data transfer.Data, local any, options Dr
+ 		Data: src.data, Session: src.token, Operations: operations, LocalOperations: localOperations,
+ 		X: x, Y: y, Preview: pix, Width: width, Height: height,
+ 		HotX: options.Hotspot.X, HotY: options.Hotspot.Y, Done: src.finish,
++		NoCancelAnimation: options.NoCancelAnimation,
+ 	}
+ 	// OLE tracks in a nested event loop. Enter it after the input callback
+ 	// returns, so UI input and frames are never suspended halfway through.
+diff --git a/internal/darwin/surface_drag.go b/internal/darwin/surface_drag.go
+index 1111111..2222222 100644
+--- a/internal/darwin/surface_drag.go
++++ b/internal/darwin/surface_drag.go
+@@ -250,7 +250,11 @@ func (s *surface) startDraggingItems(r *platform.DragRequest, promises []id) {
+ 			src.finish(0)
+ 			return
+ 		}
+-		send(src.session, "setAnimatesToStartingPositionsOnCancelOrFail:", 1)
++		anim := uintptr(1)
++		if r.NoCancelAnimation {
++			anim = 0
++		}
++		send(src.session, "setAnimatesToStartingPositionsOnCancelOrFail:", anim)
+ 	})
+ }
+ 
+diff --git a/internal/platform/drag.go b/internal/platform/drag.go
+index 1111111..2222222 100644
+--- a/internal/platform/drag.go
++++ b/internal/platform/drag.go
+@@ -16,6 +16,7 @@ type DragRequest struct {
+ 	Preview                   []byte // premultiplied BGRA, one pixel per DIP
+ 	Width, Height, HotX, HotY int
+ 	Done                      func(transfer.Result)
++	NoCancelAnimation         bool
+ }
+ 
+ // DataDragEvent is a synchronous destination query. The core resolves
+diff --git a/transfer/drag.go b/transfer/drag.go
+index 1111111..2222222 100644
+--- a/transfer/drag.go
++++ b/transfer/drag.go
+@@ -50,6 +50,9 @@ type DragOptions struct {
+ 	// startup failure and source-window destruction. Delete or remove the
+ 	// original only after a successful Move; MyGo never deletes files.
+ 	Done func(Result)
++	// NoCancelAnimation suppresses the platform's snap-back animation when a
++	// drag ends without a drop (such as tearing a tab out into a new window).
++	NoCancelAnimation bool
+ }
+ 
+ // Result reports the destination's final effect. None means no drop.

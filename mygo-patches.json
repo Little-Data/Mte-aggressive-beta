@@ -1,0 +1,19 @@
+{
+  "module": "github.com/egoist/mygo",
+  "version": "v1.0.0-beta.19",
+  "sum": "h1:pbvUFO4UJRTgae76KOo8RegfdG1gupunWFXjqGJJjlE=",
+  "patches": [
+    "third_party/mygo-lineends-uniform.patch",
+    "third_party/mygo-find-stream.patch",
+    "third_party/mygo-metal-ondemand-prefetch.patch",
+    "third_party/mygo-caret-blink-duration.patch",
+    "third_party/mygo-nsis-install-page.patch",
+    "third_party/mygo-minimap-selection.patch",
+    "third_party/mygo-editor-link-at.patch",
+    "third_party/mygo-data-drag-move.patch",
+    "third_party/mygo-editor-scope-headerer.patch",
+    "third_party/mygo-diff-split-resize.patch",
+    "third_party/mygo-drop-description-and-mods.patch",
+    "third_party/mygo-drag-no-cancel-animation.patch"
+  ]
+}
