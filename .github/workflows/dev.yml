@@ -22,7 +22,7 @@ jobs:
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
       sha: ${{ steps.plan.outputs.sha }}
-      base: ${{ steps.plan.outputs.base }}
+      notes: ${{ steps.plan.outputs.notes }}
       branch: ${{ steps.plan.outputs.branch }}
     steps:
       - name: Check out the selected branch
@@ -43,31 +43,30 @@ jobs:
           set -euo pipefail
 
           sha=$(git rev-parse HEAD)
-          tag="dev.$(date -u +%Y%m%d).$(printf '%s' "$sha" | cut -c1-7)"
+          sha7=$(printf '%s' "$sha" | cut -c1-7)
+          version=$(jq -er '.version | strings' mygo.json)
+          semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+
+          # The version is MAJOR.MINOR.PATCH or a dev version, which may be
+          # the partial dev.YYYYMMDD a person wrote: the tag then keeps that
+          # date and the workflow completes it with the commit it builds.
+          if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8}(\.[0-9a-f]{7})?$ ]]; then
+            echo "::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[.<7-digit commit>]; the workflow fills the commit from the build."
+            exit 1
+          fi
+          if [[ "$version" =~ ^dev\.[0-9]{8}$ ]]; then
+            tag="$version.$sha7"
+          else
+            tag="dev.$(date -u +%Y%m%d).$sha7"
+          fi
           if [[ ! "$tag" =~ ^dev\.[0-9]{8}\.[0-9a-f]{7}$ ]]; then
             echo "::error::Dev tags must look like dev.20261231.4150b5, got $tag."
             exit 1
           fi
 
-          # The version is MAJOR.MINOR.PATCH, or the dev tag a previous
-          # build wrote back, which the workflow fills from the commit as
-          # dev.YYYYMMDD.<7-digit commit>; the notes come from the base
-          # version's CHANGELOG.md section either way.
-          version=$(jq -er '.version | strings' mygo.json)
-          semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
-          if [[ "$version" =~ ^$semver$ ]]; then
-            base="$version"
-          elif [[ "$version" =~ ^dev\.[0-9]{8}\.[0-9a-f]{7}$ ]]; then
-            base=$(grep -m1 -E '^## \[?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' CHANGELOG.md \
-              | sed -E 's/^## \[?v?//; s/[^0-9.].*$//')
-            if [[ -z "$base" ]]; then
-              echo '::error::CHANGELOG.md has no MAJOR.MINOR.PATCH section for the notes.'
-              exit 1
-            fi
-          else
-            echo "::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD.<7-digit commit>, which the workflow fills from the build commit."
-            exit 1
-          fi
+          # Fallback notes: the newest MAJOR.MINOR.PATCH section of CHANGELOG.md.
+          base=$(grep -m1 -E '^## \[?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' CHANGELOG.md \
+            | sed -E 's/^## \[?v?//; s/[^0-9.].*$//' || true)
           if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte-prebeta' ]]; then
             echo "::error::The slug in mygo.json must be mte-prebeta."
             exit 1
@@ -89,8 +88,19 @@ jobs:
             exit 1
           fi
 
-          # The release notes and the update manifests read CHANGELOG.md.
-          go run ./.github/scripts/releasenotes -version "$base" > /dev/null
+          # The release notes and the update manifests read CHANGELOG.md:
+          # this tag's own section when present, else the repository
+          # version's section, else the newest MAJOR.MINOR.PATCH section.
+          if go run ./.github/scripts/releasenotes -version "$tag" > /dev/null 2>&1; then
+            notes="$tag"
+          elif go run ./.github/scripts/releasenotes -version "$version" > /dev/null 2>&1; then
+            notes="$version"
+          elif [[ -n "$base" ]] && go run ./.github/scripts/releasenotes -version "$base" > /dev/null 2>&1; then
+            notes="$base"
+          else
+            echo "::error::CHANGELOG.md has no section for the release notes."
+            exit 1
+          fi
 
           # Allow re-running a failed build of the same commit on the same day.
           existing=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" | awk 'NR==1 {print $1}')
@@ -100,9 +110,9 @@ jobs:
           fi
 
           branch="$GITHUB_REF_NAME"
-          printf 'tag=%s\nsha=%s\nbase=%s\nbranch=%s\n' \
-            "$tag" "$sha" "$base" "$branch" >> "$GITHUB_OUTPUT"
-          echo "Planned $tag of $branch ($sha)"
+          printf 'tag=%s\nsha=%s\nnotes=%s\nbranch=%s\n' \
+            "$tag" "$sha" "$notes" "$branch" >> "$GITHUB_OUTPUT"
+          echo "Planned $tag of $branch ($sha), notes from \"## $notes\""
 
   build:
     name: Build (${{ matrix.artifact }})
@@ -136,7 +146,7 @@ jobs:
       CGO_ENABLED: '0'
       BUILD_PLATFORMS: ${{ matrix.platforms }}
       RELEASE_TAG: ${{ needs.plan.outputs.tag }}
-      BASE_VERSION: ${{ needs.plan.outputs.base }}
+      NOTES_VERSION: ${{ needs.plan.outputs.notes }}
     steps:
       - name: Check out the planned commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -156,11 +166,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The notes of the dev version are the CHANGELOG.md section of the
-          # base version, under the dev tag heading.
+          # The notes of the dev version are the CHANGELOG.md section the
+          # plan selected, under the dev tag heading.
           {
             printf '## %s\n\n' "$RELEASE_TAG"
-            go run ./.github/scripts/releasenotes -version "$BASE_VERSION"
+            go run ./.github/scripts/releasenotes -version "$NOTES_VERSION"
           } > dev-notes.md
           jq --arg version "$RELEASE_TAG" \
             '.version = $version | .updates.changelog = "dev-notes.md"' \
@@ -242,7 +252,7 @@ jobs:
       RELEASE_TAG: ${{ needs.plan.outputs.tag }}
       RELEASE_SHA: ${{ needs.plan.outputs.sha }}
       RELEASE_BRANCH: ${{ needs.plan.outputs.branch }}
-      BASE_VERSION: ${{ needs.plan.outputs.base }}
+      NOTES_VERSION: ${{ needs.plan.outputs.notes }}
     steps:
       - name: Check out the planned commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -271,7 +281,7 @@ jobs:
             printf '## MTE(pre beta) %s\n\n' "$RELEASE_TAG"
             printf -- '- Branch: `%s`\n- Commit: `%s`\n\n' \
               "$RELEASE_BRANCH" "$RELEASE_SHA"
-            go run ./.github/scripts/releasenotes -version "$BASE_VERSION"
+            go run ./.github/scripts/releasenotes -version "$NOTES_VERSION"
           } > update-notes/release-notes.md
 
       - name: Verify all platforms and generate checksums
