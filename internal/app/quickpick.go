@@ -17,12 +17,16 @@ type pickItem struct {
 }
 
 type statusPicker struct {
-	title     string
-	items     []pickItem
-	choose    func(string)
-	initial   string
-	onPreview func(string)
-	onCancel  func()
+	title          string
+	items          []pickItem
+	choose         func(string)
+	initial        string
+	onPreview      func(string)
+	onCancel       func()
+	multi          bool
+	selected       []string
+	onToggle       func(id string, checked *ui.Set[string])
+	onConfirmMulti func([]string)
 }
 
 func (a *app) showPicker(p *statusPicker) {
@@ -98,13 +102,24 @@ func (a *app) pickerViewFor(host *auxWindow) {
 			}
 		}
 		quickPickPanel(open, p.title, func() {
-			p.content(a, func(id string) {
+			finish := func() {
 				committed = true
 				open.Set(false)
 				if a.picker.Peek() == p {
 					a.picker.Set(nil)
 				}
-				p.choose(id)
+			}
+			p.content(a, func(id string) {
+				finish()
+				if p.choose != nil {
+					p.choose(id)
+				}
+				restoreFocus()
+			}, func(ids []string) {
+				finish()
+				if p.onConfirmMulti != nil {
+					p.onConfirmMulti(ids)
+				}
 				restoreFocus()
 			})
 		})
@@ -158,10 +173,32 @@ func (p *statusPicker) filter(query string) []pickItem {
 	return append(append(exact, matches...), fuzzy...)
 }
 
-func (p *statusPicker) content(a *app, choose func(string)) {
+func (p *statusPicker) content(a *app, choose func(string), confirmMulti func([]string)) {
 	query := ui.NewSignal("")
 	results := ui.NewMemoFunc(func() []pickItem { return p.filter(query.Get()) }, slices.Equal)
 	chosen := ui.NewSignal("")
+	var checked *ui.Set[string]
+	if p.multi {
+		checked = ui.NewSet(p.selected...)
+	} else {
+		checked = ui.NewSet[string]()
+	}
+	toggle := func(id string) {
+		if p.onToggle != nil {
+			p.onToggle(id, checked)
+			return
+		}
+		checked.Toggle(id)
+	}
+	submitMulti := func() {
+		ids := make([]string, 0, len(p.items))
+		for _, it := range p.items {
+			if checked.PeekHas(it.ID) {
+				ids = append(ids, it.ID)
+			}
+		}
+		confirmMulti(ids)
+	}
 	twoLine := slices.ContainsFunc(p.items, func(it pickItem) bool { return it.Subtitle != "" })
 	const (
 		compactHeight float32 = 24
@@ -172,18 +209,53 @@ func (p *statusPicker) content(a *app, choose func(string)) {
 	var list *ui.ListElement[pickItem, string]
 	var input *ui.TextInputElement
 	ui.Box().Style(pickInputBox).Children(func() {
-		input = ui.TextInputBase(query).Placeholder(p.title).OnSubmit(func() {
-			if id := chosen.Peek(); id != "" {
-				choose(id)
-			}
-		}).OnTextKey(func(k ui.TextKey) bool {
-			return movePick(k, results.Peek(), key, chosen, list)
-		})
-		input.Label(p.title).Role(ui.RoleComboBox).Style(a.themeStyle(tpPickInput)).FocusRing(false).Focus()
-		input.AutoComplete(ui.AutoCompleteList).HasPopup(ui.PopupListBox)
+		makeInput := func(extra ...s.Attr) {
+			input = ui.TextInputBase(query).Placeholder(p.title).OnSubmit(func() {
+				if p.multi {
+					submitMulti()
+					return
+				}
+				if id := chosen.Peek(); id != "" {
+					choose(id)
+				}
+			}).OnTextKey(func(k ui.TextKey) bool {
+				if p.multi && k.Mods == 0 && k.Key == ui.KeySpace && query.Peek() == "" {
+					if id := chosen.Peek(); id != "" {
+						toggle(id)
+					}
+					return true
+				}
+				return movePick(k, results.Peek(), key, chosen, list)
+			})
+			attrs := append([]s.Attr{a.themeStyle(tpPickInput)}, extra...)
+			input.Label(p.title).Role(ui.RoleComboBox).Style(attrs...).FocusRing(false).Focus()
+			input.AutoComplete(ui.AutoCompleteList).HasPopup(ui.PopupListBox)
+		}
+		if p.multi {
+			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(6)).Children(func() {
+				makeInput(flex, s.Width(0))
+				ui.ButtonBase().Label(loc.QuickPickConfirm()).
+					Style(fixedRow, s.Height(26), s.PaddingX(10), s.Radius(3), s.NoShrink(true),
+						s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText),
+						s.Hover(s.Opacity(0.9))).
+					OnClick(submitMulti).
+					Children(func() {
+						ui.Text(loc.QuickPickConfirm()).Style(single, s.FontSize(12.5), s.FontWeight(s.Medium))
+					})
+			})
+		} else {
+			makeInput()
+		}
 	})
 	list = ui.List(results, key, func(it pickItem, row ui.ListRow) {
-		r := row.Element().Style(a.listRowStyle(row.Selected)).OnClick(func() { choose(it.ID) })
+		r := row.Element().Style(a.listRowStyle(row.Selected)).OnClick(func() {
+			if p.multi {
+				chosen.Set(it.ID)
+				toggle(it.ID)
+				return
+			}
+			choose(it.ID)
+		})
 		if twoLine {
 			if it.Subtitle != "" {
 				r.Style(s.Height(richHeight))
@@ -206,6 +278,29 @@ func (p *statusPicker) content(a *app, choose func(string)) {
 		if it.Group != "" {
 			ui.Show(func() bool { return row.Index() > 0 && firstInGroup() }, func() {
 				ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(1), s.Background(pickBorder))
+			})
+		}
+		if p.multi {
+			isChecked := func() bool { return checked.Has(it.ID) }
+			ui.Box().Style(
+				s.Width(15), s.Height(15), s.Radius(3), s.NoShrink(true),
+				s.Align(s.Center), s.Justify(s.Center), s.BorderWidth(1),
+				s.BorderColor(func() s.Color {
+					if isChecked() {
+						return blue
+					}
+					return pickBorder
+				}),
+				s.Background(func() s.Color {
+					if isChecked() {
+						return blue
+					}
+					return s.Palette.Surface
+				}),
+			).Children(func() {
+				ui.Show(isChecked, func() {
+					icon(confirmCheckIcon, 11).Style(s.TextColor(s.Palette.AccentText))
+				})
 			})
 		}
 		renderTitle := func() {

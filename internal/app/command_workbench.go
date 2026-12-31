@@ -45,6 +45,7 @@ func fileAndNavigationKeys() []keySpec {
 	add(loc.CmdNavigation(), "workbench.goForward", loc.GoForward(), "go forward", forward)
 	add(loc.CmdNavigation(), "workbench.lastEdit", loc.GoLastEdit(), "go to last edit location", chord(ui.Cmd, ui.KeyQ))
 	add(loc.View(), "workbench.pin", loc.PinTab(), "pin editor unpin tab 取消固定", chord(ui.Shift, ui.KeyEnter))
+	add(loc.View(), "workbench.alwaysOnTop", loc.ToggleAlwaysOnTop(), "always on top keep window on top 窗口置顶 置顶", hotkey{})
 	add(loc.View(), "workbench.moveTabToNewWindow", loc.MoveIntoNewWindow(), "move editor into new window detach tab 移至新窗口 拖出窗口", hotkey{})
 	add(loc.View(), "workbench.moveTabToMainWindow", loc.MoveToMainWindow(), "move editor to main window merge window 移回主窗口 合并回主窗口", hotkey{})
 	add(loc.View(), "workbench.closeOthers", loc.CloseOthers(), "close other editors", others)
@@ -97,6 +98,8 @@ func (a *app) fileAndNavigationAction(id string, d *document) func() {
 		if d != nil {
 			return func() { a.togglePin(d) }
 		}
+	case "workbench.alwaysOnTop":
+		return a.toggleActiveWindowAlwaysOnTop
 	case "workbench.moveTabToNewWindow":
 		if d != nil && a.canMoveTabToNewWindow(d) {
 			return func() { a.moveTabToNewWindow(d) }
@@ -143,7 +146,7 @@ func (a *app) fileAndNavigationCommands(cmds *commandList, d *document) {
 type desktopActionState struct {
 	merging bool
 	navActions
-	auto, hasTab, hasFolder, pinned, save, saveAs, saveAll, others, right, saved, closeAll bool
+	auto, alwaysOnTop, hasTab, hasFolder, pinned, save, saveAs, saveAll, others, right, saved, closeAll bool
 }
 
 func (a *app) desktopActions() desktopActionState {
@@ -151,6 +154,7 @@ func (a *app) desktopActions() desktopActionState {
 	return desktopActionState{
 		merging:    a.currentView().merge != nil,
 		navActions: a.nav.actions(), auto: a.prefs.get(autoSave, workspaceScope) != "off",
+		alwaysOnTop: a.alwaysOnTop != nil && a.alwaysOnTop.Get(),
 		hasTab: d != nil, hasFolder: a.root.Get() != "", pinned: d.isPinned(),
 		save: d.canSave(), saveAs: d.canSaveAs(), saveAll: a.canSaveAll(),
 		others: d != nil && a.canCloseOthers(d), right: d != nil && a.canCloseRight(d),

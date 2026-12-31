@@ -80,6 +80,99 @@ func TestTabDropAt(t *testing.T) {
 	}
 }
 
+func TestTabDropIndicatorAt(t *testing.T) {
+	docs := []*document{{}, {}, {}}
+	tabs := make(map[*document]ui.Element)
+	tt := ui.NewTester(func() {
+		ui.Row().Style(s.PaddingLeft(20)).Children(func() {
+			for i, width := range []int{100, 60, 80} {
+				tabs[docs[i]] = ui.Box().Style(s.Width(width), s.Height(36))
+			}
+		})
+	}, 320, 100)
+	defer tt.Close()
+	other := &document{}
+	// Tabs span [20,120], [120,180], [180,260].
+	for _, tc := range []struct {
+		name string
+		x    float32
+		docs []*document
+		d    *document
+		edge float32
+		ok   bool
+	}{
+		{"over self hides indicator", 60, docs, docs[0], 0, false},
+		{"over adjacent tab left half shows boundary", 130, docs, docs[0], 120, true},
+		{"over adjacent tab right half shows next boundary", 160, docs, docs[0], 180, true},
+		{"past last tab shows trailing boundary", 300, docs, docs[0], 260, true},
+		{"dragging middle tab over left tab right half shows boundary", 90, docs, docs[1], 120, true},
+		{"dragging middle tab over self hides indicator", 150, docs, docs[1], 0, false},
+		{"single tab strip hides indicator for self", 200, docs[:1], docs[0], 0, false},
+		{"external tab over single tab strip shows indicator", 50, docs[:1], other, 20, true},
+	} {
+		edge, ok := tabDropIndicatorAt(tc.x, tc.docs, tabs, tc.d)
+		if ok != tc.ok || edge != tc.edge {
+			t.Errorf("%s (x=%v): got (%v, %v), want (%v, %v)", tc.name, tc.x, edge, ok, tc.edge, tc.ok)
+		}
+	}
+}
+
+func TestTabDropTargetFeedback(t *testing.T) {
+	a := new(app)
+	d0, d1, d2 := &document{}, &document{}, &document{}
+	g := newEditorGroup([]*document{d0, d1, d2})
+	tabs := make(map[*document]ui.Element)
+	tt := ui.NewTester(func() {
+		list := ui.Row().Style(s.Width(s.Fill), s.Height(36), s.Background(canvas))
+		a.tabDropTarget(list, g, tabs)
+		list.Children(func() {
+			for _, d := range []*document{d0, d1, d2} {
+				el := ui.Box().Style(s.Width(100), s.Height(36)).Drag(d)
+				tabs[d] = el
+			}
+		})
+	}, 400, 60)
+	defer tt.Close()
+
+	// Tab boundaries are at x=100, x=200, x=300; full height y=[0,36).
+	baseTop100 := tt.Image().RGBAAt(100, 1)
+	baseBot100 := tt.Image().RGBAAt(100, 34)
+	baseTop200 := tt.Image().RGBAAt(200, 1)
+	baseTop300 := tt.Image().RGBAAt(300, 1)
+
+	// Drag d0 onto d1's left half -> full-height indicator at x=100.
+	tt.PressButton(ui.Point{X: 50, Y: 18}, 0, 1)
+	tt.MoveTo(ui.Point{X: 120, Y: 18})
+	img := tt.Image()
+	if img.RGBAAt(100, 1) == baseTop100 || img.RGBAAt(100, 34) == baseBot100 {
+		t.Fatal("expected full-height tab insertion indicator at boundary x=100 when hovering adjacent tab left half")
+	}
+
+	// Move onto d1's right half -> indicator moves to x=200.
+	tt.MoveTo(ui.Point{X: 175, Y: 18})
+	img = tt.Image()
+	if img.RGBAAt(200, 1) == baseTop200 {
+		t.Fatal("expected tab insertion indicator at x=200")
+	}
+	if img.RGBAAt(100, 1) != baseTop100 {
+		t.Fatal("stale indicator remained at x=100")
+	}
+
+	// Move into blank space after d2 -> indicator moves to x=300.
+	tt.MoveTo(ui.Point{X: 350, Y: 18})
+	img = tt.Image()
+	if img.RGBAAt(300, 1) == baseTop300 {
+		t.Fatal("expected tab insertion indicator at trailing edge x=300")
+	}
+
+	// Cancel drag -> indicator disappears.
+	tt.Key(0, ui.KeyEscape)
+	img = tt.Image()
+	if img.RGBAAt(300, 1) != baseTop300 || img.RGBAAt(200, 1) != baseTop200 || img.RGBAAt(100, 1) != baseTop100 {
+		t.Fatal("tab insertion indicator did not clear after canceling drag")
+	}
+}
+
 func TestEditorDropFeedback(t *testing.T) {
 	a := new(app)
 	d := &document{}

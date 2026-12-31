@@ -30,6 +30,7 @@ const (
 
 	// Dedicated built-in editor panes (not listed in single-file Open With).
 	editorDiff           editorID = "mte.diff"
+	editorMultiDiff      editorID = "mte.multiDiff"
 	editorMerge          editorID = "mte.merge"
 	editorPanelView      editorID = "mte.panelView"
 	editorWorkspaceTrust editorID = "mte.workspaceTrust"
@@ -71,7 +72,7 @@ type fileEditorSpec struct {
 // isPreviewEditorKind reports whether id is a non-source preview/notice pane
 // (any pane other than the text editor, diff, merge, or docked panel views).
 func isPreviewEditorKind(id editorID) bool {
-	return id != "" && id != editorText && id != editorDiff && id != editorMerge && id != editorPanelView && id != editorWorkspaceTrust
+	return id != "" && id != editorText && id != editorDiff && id != editorMultiDiff && id != editorMerge && id != editorPanelView && id != editorWorkspaceTrust
 }
 
 func (s fileEditorSpec) supportsPath(path string) bool {
@@ -105,6 +106,7 @@ func newEditorRegistry() *editorRegistry {
 	r.registerPane(audioPreviewPane{})
 	r.registerPane(binaryNoticePane{})
 	r.registerPane(diffEditorPane{})
+	r.registerPane(multiDiffEditorPane{})
 	r.registerPane(mergeEditorPane{})
 	r.registerPane(panelViewPane{})
 	r.registerPane(workspaceTrustPane{})

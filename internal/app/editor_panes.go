@@ -92,6 +92,13 @@ func (textEditorPane) RenderStatus(a *app, d *document) {
 		})
 		return
 	}
+	if d.isGitPreview() {
+		ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+			icon(lockIcon, 13)
+			ui.Text(loc.FilesReadOnly())
+		})
+		return
+	}
 	a.statusActions(d)
 }
 

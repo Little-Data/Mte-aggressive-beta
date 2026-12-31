@@ -5,11 +5,13 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"mte/internal/gitview"
 	"mte/internal/workspace"
 )
 
@@ -30,6 +32,7 @@ type workspaceWatchScope struct {
 }
 
 func (a *app) watchWorkspace() {
+	a.watchGitMetadata()
 	c := ui.Current()
 	ui.Watch(func() workspaceWatchScope {
 		return workspaceWatchScope{root: a.root.Get(), exclusions: a.prefs.exclusions.Get()}
@@ -153,4 +156,103 @@ func (m *diskMonitor) affectsOpenFiles(root string, events []mygo.FileEvent) boo
 		}
 	}
 	return false
+}
+
+type gitMetadataWatchScope struct {
+	workspaceRoot string
+	gitRoot       string
+	hasGit        bool
+	autoRefresh   bool
+}
+
+func ignoreGitMetadataPath(rel string, isDir bool) bool {
+	if rel == "" || rel == "." {
+		return false
+	}
+	if isDir {
+		return rel != "refs" && !strings.HasPrefix(rel, "refs/") && rel != "rebase-merge" && rel != "rebase-apply"
+	}
+	if strings.HasSuffix(rel, ".lock") {
+		return true
+	}
+	if strings.HasPrefix(rel, "refs/") || strings.HasPrefix(rel, "rebase-merge/") || strings.HasPrefix(rel, "rebase-apply/") {
+		return false
+	}
+	switch rel {
+	case "HEAD", "index", "packed-refs", "config", "MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD":
+		return false
+	default:
+		return true
+	}
+}
+
+// Watch the active repository's Git metadata (HEAD, index, refs, packed-refs)
+// separately from workspace exclusions so commits, pushes, pulls, and branch
+// switches performed in the integrated or external terminal refresh the Git
+// status and timeline without waiting for window refocus or manual refresh.
+func (a *app) watchGitMetadata() {
+	c := ui.Current()
+	ui.Watch(func() gitMetadataWatchScope {
+		return gitMetadataWatchScope{
+			workspaceRoot: a.root.Get(),
+			gitRoot:       a.activeGitRoot(),
+			hasGit:        a.git.Get() != nil,
+			autoRefresh:   a.prefs.get(gitAutorefresh, workspaceScope) == "true",
+		}
+	}, func(scope, _ gitMetadataWatchScope) {
+		if scope.workspaceRoot == "" || scope.gitRoot == "" || !scope.hasGit || !scope.autoRefresh {
+			return
+		}
+		watch := a.watchFiles
+		if watch == nil {
+			watch = defaultWatchFiles
+		}
+		if watch == nil {
+			return
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		ui.OnCleanup(cancel)
+		gitCtx := a.gitContext(ctx)
+		if scope.gitRoot != scope.workspaceRoot {
+			gitCtx = gitview.AtRoot(gitCtx)
+		}
+		go func() {
+			dirs, err := gitview.GitDirs(gitCtx, scope.gitRoot)
+			if err != nil || ctx.Err() != nil || len(dirs) == 0 {
+				return
+			}
+			opts := mygo.FileWatchOptions{
+				Recursive: true,
+				Debounce:  workspaceWatchDebounce,
+				MaxDelay:  workspaceWatchMaxDelay,
+				Ignore:    ignoreGitMetadataPath,
+			}
+			for _, dir := range dirs {
+				go func(path string) {
+					w, err := watch(ctx, path, opts)
+					if err != nil {
+						return
+					}
+					defer w.Close()
+					for {
+						events, err := w.Next(ctx)
+						if err != nil {
+							return
+						}
+						if len(events) == 0 {
+							continue
+						}
+						c.Post(func() {
+							if ctx.Err() != nil || a.root.Peek() != scope.workspaceRoot || a.gitRoot() != scope.gitRoot {
+								return
+							}
+							if a.pref(gitAutorefresh) == "true" && (a.git.Peek() != nil || a.hasVisibleGitView()) && !a.scm.dialogOpen() && a.scm.running.Peek() == "" {
+								a.readGit()
+							}
+						})
+					}
+				}(dir)
+			}
+		}()
+	})
 }

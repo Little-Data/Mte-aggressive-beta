@@ -225,7 +225,7 @@ type closedTab struct {
 }
 
 func (a *app) rememberClosed(g *editorGroup, index int, d *document) {
-	if d.workspaceTrust {
+	if d.workspaceTrust || d.multiDiff != nil || (d.isGitPreview() && d.edit != nil) {
 		return
 	}
 	if d.isUntitled() && len(a.tabs.viewsOf(d)) == 1 {

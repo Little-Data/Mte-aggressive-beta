@@ -336,6 +336,36 @@ func tabDropAt(x float32, docs []*document, tabs map[*document]ui.Element, d *do
 	return before, lineX
 }
 
+// Return the visual insertion edge while dragging a tab over a tab strip.
+// Unlike tabDropAt (which suppresses no-op drops adjacent to the source tab),
+// the indicator still appears on neighboring tabs' edges like VS Code and only
+// hides while the pointer stays inside the dragged tab itself (or in a 1-tab strip).
+func tabDropIndicatorAt(x float32, docs []*document, tabs map[*document]ui.Element, d *document) (float32, bool) {
+	if len(docs) == 0 {
+		return 0, false
+	}
+	if d != nil && slices.Contains(docs, d) {
+		if len(docs) == 1 {
+			return 0, false
+		}
+		if el, ok := tabs[d]; ok {
+			sr := el.Bounds()
+			if sr.W > 0 && x >= sr.X && x <= sr.X+sr.W {
+				return 0, false
+			}
+		}
+	}
+	var lineX float32
+	for _, doc := range docs {
+		r := tabs[doc].Bounds()
+		if x < r.Center().X {
+			return r.X, true
+		}
+		lineX = r.X + r.W
+	}
+	return lineX, true
+}
+
 func (a *app) tabDropTarget(list ui.Element, g *editorGroup, tabs map[*document]ui.Element) {
 	drag := trackTabDrag(a, list, g)
 	inAux := a.tabs.windowOf(g) != nil
@@ -352,20 +382,23 @@ func (a *app) tabDropTarget(list ui.Element, g *editorGroup, tabs map[*document]
 		return nil
 	}
 	list.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		indicatorColor := a.palette().tabDragDropBorder
 		if drag.doc != nil {
 			// An overflowing tab strip can scroll under a stationary pointer.
-			if before, edge := tabDropAt(drag.at.X, g.tabs.Peek(), tabs, drag.doc); before >= 0 {
+			if edge, ok := tabDropIndicatorAt(drag.at.X, g.tabs.Peek(), tabs, drag.doc); ok {
 				left := max(r.X, min(r.X+r.W-2, edge-1))
-				p.Fill(ui.Rect{X: left, Y: r.Y + 3, W: 2, H: r.H - 6}, a.palette().link, 1)
-				drag.markCopy(p, ui.Point{X: max(r.X+8, min(r.X+r.W-8, edge)), Y: r.Y + 10})
+				p.Fill(ui.Rect{X: left, Y: r.Y, W: 2, H: r.H}, indicatorColor, 0)
+				if drag.copying {
+					drag.markCopy(p, ui.Point{X: max(r.X+8, min(r.X+r.W-8, edge)), Y: r.Y + 10})
+				}
 			}
 			return
 		}
 		if vdrag != nil && vdrag.view != "" {
 			docs := g.tabs.Peek()
-			if before, edge := tabDropAt(vdrag.at.X, docs, tabs, viewDoc(docs, vdrag.view)); before >= 0 {
+			if edge, ok := tabDropIndicatorAt(vdrag.at.X, docs, tabs, viewDoc(docs, vdrag.view)); ok {
 				left := max(r.X, min(r.X+r.W-2, edge-1))
-				p.Fill(ui.Rect{X: left, Y: r.Y + 3, W: 2, H: r.H - 6}, a.palette().link, 1)
+				p.Fill(ui.Rect{X: left, Y: r.Y, W: 2, H: r.H}, indicatorColor, 0)
 			}
 		}
 	})

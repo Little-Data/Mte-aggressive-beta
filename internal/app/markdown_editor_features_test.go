@@ -489,3 +489,133 @@ func TestMarkdownFileDropLiveCaretAndEmptyLineOffset(t *testing.T) {
 	want := "# Title\n\n### Short\n![alt text](pic.png)\nTail\n"
 	until(t, tt, func() bool { return d.buffer.String() == want })
 }
+
+func TestMarkdownEditorBacktickFenceAutoPair(t *testing.T) {
+	runCase := func(t *testing.T, initText string, steps func(tt *ui.Tester)) string {
+		t.Helper()
+		caret := strings.IndexByte(initText, '|')
+		if caret < 0 {
+			t.Fatalf("missing caret marker '|' in %q", initText)
+		}
+		raw := initText[:caret] + initText[caret+1:]
+		root := t.TempDir()
+		write(t, root, "note.md", raw)
+
+		a, tt := testApp(t, root)
+		until(t, tt, func() bool { return tt.HasExactText("note.md") })
+		click(t, tt, "note.md")
+		until(t, tt, func() bool { return a.current() != nil && a.current().title() == "note.md" })
+		d := a.current()
+		d.preview.Set(false)
+		tt.Frame()
+
+		if lang := d.language.Peek(); lang == nil || lang.Name != "Markdown" {
+			t.Fatalf("expected Markdown language for note.md, got %v", lang)
+		}
+		a.activeEditor().Focus()
+		d.edit.SetSelections(editor.Selection{Anchor: caret, Head: caret})
+		tt.Frame()
+
+		steps(tt)
+		tt.Frame()
+
+		got := d.buffer.String()
+		pos := d.edit.Cursor()
+		return got[:pos] + "|" + got[pos:]
+	}
+
+	typeStr := func(tt *ui.Tester, text string) {
+		for _, r := range text {
+			tt.Type(string(r))
+		}
+	}
+
+	t.Run("inline code pairs and steps over normally", func(t *testing.T) {
+		got := runCase(t, "Hello |", func(tt *ui.Tester) {
+			typeStr(tt, "`code`")
+		})
+		if got != "Hello `code`|" {
+			t.Fatalf("got %q, want %q", got, "Hello `code`|")
+		}
+	})
+
+	t.Run("triple backtick at line start opens complete fenced block", func(t *testing.T) {
+		got := runCase(t, "|", func(tt *ui.Tester) {
+			typeStr(tt, "```")
+		})
+		if got != "```|\n```" {
+			t.Fatalf("got %q, want %q", got, "```|\n```")
+		}
+	})
+
+	t.Run("triple backtick then language and enter places caret inside fence", func(t *testing.T) {
+		got := runCase(t, "|", func(tt *ui.Tester) {
+			typeStr(tt, "```go")
+			tt.Key(0, ui.KeyEnter)
+		})
+		if got != "```go\n|\n```" {
+			t.Fatalf("got %q, want %q", got, "```go\n|\n```")
+		}
+	})
+
+	t.Run("closing an unclosed fence does not append extra backtick or fence", func(t *testing.T) {
+		got := runCase(t, "```go\nfmt.Println(1)\n|", func(tt *ui.Tester) {
+			typeStr(tt, "```")
+		})
+		want := "```go\nfmt.Println(1)\n```|"
+		if got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	})
+
+	t.Run("opening a new fence after a closed fence still auto-pairs", func(t *testing.T) {
+		got := runCase(t, "```go\nfmt.Println(1)\n```\n\n|", func(tt *ui.Tester) {
+			typeStr(tt, "```")
+		})
+		want := "```go\nfmt.Println(1)\n```\n\n```|\n```"
+		if got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	})
+
+	t.Run("indented and blockquote fences preserve prefix", func(t *testing.T) {
+		gotIndent := runCase(t, "  |", func(tt *ui.Tester) {
+			typeStr(tt, "```")
+		})
+		if gotIndent != "  ```|\n  ```" {
+			t.Fatalf("indented got %q, want %q", gotIndent, "  ```|\n  ```")
+		}
+		gotQuote := runCase(t, "> |", func(tt *ui.Tester) {
+			typeStr(tt, "```go")
+			tt.Key(0, ui.KeyEnter)
+		})
+		if gotQuote != "> ```go\n> |\n> ```" {
+			t.Fatalf("blockquote got %q, want %q", gotQuote, "> ```go\n> |\n> ```")
+		}
+	})
+
+	t.Run("fourth backtick extends paired fence and backspace undoes paired fence", func(t *testing.T) {
+		gotFour := runCase(t, "|", func(tt *ui.Tester) {
+			typeStr(tt, "````")
+		})
+		if gotFour != "````|\n````" {
+			t.Fatalf("four backticks got %q, want %q", gotFour, "````|\n````")
+		}
+		gotBack := runCase(t, "|", func(tt *ui.Tester) {
+			typeStr(tt, "```")
+			tt.Key(0, ui.KeyBackspace)
+		})
+		if gotBack != "``|" {
+			t.Fatalf("backspace got %q, want %q", gotBack, "``|")
+		}
+	})
+
+	t.Run("mid-line triple backticks do not append extra backtick", func(t *testing.T) {
+		got := runCase(t, "Use |", func(tt *ui.Tester) {
+			typeStr(tt, "```")
+		})
+		if got != "Use ```|" {
+			t.Fatalf("got %q, want %q", got, "Use ```|")
+		}
+	})
+}

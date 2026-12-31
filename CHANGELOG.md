@@ -1,21 +1,43 @@
 # Changelog
 
-## dev.20261231 - 2026-12-31
+## dev.202612312213 - 2026-12-31
 
 ### 新增
-- 新增 dev.yml 构建工作流：手动触发、可选分支，以 dev.YYYYMMDD.<7位提交> 为标签并行构建 macOS（arm64/x64）、Windows、Linux 平台，发布为 GitHub Prerelease；Release 说明与更新清单的变更日志均读取自 CHANGELOG.md，发布成功后将 dev 版本写回仓库的 version 字段。
-- 新增 MyGo 本地补丁：dev 标签的更新下载地址不再重复拼接 tagPrefix；更新判定改为版本字符串不一致即提示更新；deb 版本号自动补齐数字前缀；Windows 构建不再生成 install.ps1。
+- 新增 MyGo 本地补丁：更新判定改为版本不一致即提示更新，修正 dev 更新地址与 deb 版本号，Windows 构建不再产出 install.ps1。
+- （上游）新增统一通知中心与状态栏通知入口，支持查看通知列表、展开/折叠详情、复制文本、免打扰模式、按来源静默及一键清除通知。
+- （上游）新增多文件差异编辑器（Multi-Diff），支持在单个标签页内集中审阅提交或分支对比的全部文件变更，并提供吸顶文件头、全部展开/折叠及直接打开提交文件。
+- （上游）增强 Git 提交时间线：支持按分支、标记等引用筛选并持久化记录，新增分支与标记图标胶囊展示，提交详情卡片补充共同创作者（Co-Author）信息。
+- （上游）完善 Git 时间线提交右键菜单，支持签出（含分离 HEAD）、挑拣（Cherry-pick）、删除分支/标记、复制提交哈希/消息，以及与远程、合并基础或任意引用的差异比较。
+- （上游）源代码管理更改列表右键菜单新增「添加到 `.gitignore`」操作。
+- （上游）主窗口视图菜单新增「窗口置顶」开关。
+- （上游）以管理员或 root 权限运行时，在标题栏显示权限提示标识（`MTE(pre beta)[管理员]`）。
 
 ### 变更
-- 软件名称改为 MTE(pre beta)：界面文案、窗口与欢迎页标题、CLI 版本信息、安装向导、README 以及应用 Bundle 与可执行文件名同步更新。
+- 软件名称改为 MTE(pre beta)：界面文案、窗口标题、CLI、安装向导、README 及 Bundle/可执行文件名同步更新。
 - 更新与发布仓库迁移到 Little-Data/Mte-aggressive-beta，更新标签前缀设为 dev.。
-- 与原版 MTE 共存互不干扰：应用标识改为 com.example.mte.prebeta（macOS Bundle ID、Windows 卸载项、文件关联 ProgID），slug 与命令行命令改为 mte-prebeta（deb/rpm 包名、安装目录、桌面项、PATH 命令及包装脚本），Windows 右键菜单键与 Linux 上下文菜单文件独立命名。
-- PR Check 重写：校验应用名、slug、tagPrefix、更新仓库、公钥与 CHANGELOG 章节，并在三平台运行检查。
-- 移除旧的 release.yml、Release preflight 与站点发布工作流（pages.yml、websiterelease）。
+- 与原版 MTE 共存互不干扰：应用标识、slug、命令行命令、右键菜单键与桌面项独立命名（com.example.mte.prebeta、mte-prebeta）。
+- 更新器启用 Prerelease 检查、dev.* 版本不再加 v 前缀；更新签名公钥更换为本仓库自有密钥。
+- 标题栏品牌统一由 titlebarBrand() 提供 MTE(pre beta)，新代码复用该方法。
+- （上游）将工作区信任管理改为独立编辑器标签页，支持对比受信任与受限模式能力，并支持受信任文件夹及显式受限例外的增删改。
+- （上游）隐藏独立辅助窗口的顶部菜单栏，使辅助窗口界面更紧凑聚焦。
 
 ### 修复
-- 用户数据目录不再硬编码为 MTE：设置、键位、历史等改存 AppData\Roaming\MTE(pre beta)，CLI 临时目录同步隔离，与原版数据互不影响（此前 prebeta 写入 MTE 目录的旧数据与原版混杂，不予迁移）。
-- 修复改名后欢迎页标题换行：调整标题列宽与字号策略，MTE(pre beta) 单行完整显示。
+- 修复用户数据目录与原版共用 MTE 的问题：设置、键位、历史等改存 AppData\Roaming\MTE(pre beta)，CLI 临时目录同步隔离（旧数据不予迁移）。
+- 修复改名后欢迎页标题换行，MTE(pre beta) 单行完整显示。
+- 修复拖拽传输期间光标被置为“不可用”样式的问题。
+- （上游）修复 Windows 端拖拽标签页时预览虚影异常的问题，并补齐标签栏拖拽时的插入位置指示线。
+- （上游）修复 Git 时间线在提交或推送后未及时显示最新提交的问题，并实时监听 Git 元数据变更以自动刷新状态。
+- （上游）修复 Markdown 编辑器中行内代码反引号与三反引号代码块围栏自动配对混淆的问题。
+- （上游）修复标题栏菜单项左缩进不统一的问题，并防止侧向展开的子菜单超出窗口边界被裁切。
+
+### 其它
+- 新增 dev.yml 构建工作流：手动触发、可选分支，按 dev.YYYYMMDD.<7位提交> 标签构建多平台产物并发布 GitHub Prerelease，Release 说明读取 CHANGELOG.md，发布后写回仓库 version。
+- 新增 CNB 流水线（.cnb.yml、.cnb/web_trigger.yml）：分支页按钮触发，构建 Windows/Linux 并发布到 CNB Releases，不上传 GitHub、不使用 secrets。
+- 新增 UPSTREAM.md：记录与上游的差异清单及合并约定。
+- PR Check 重写：校验应用名、slug、tagPrefix、更新仓库、公钥与 CHANGELOG 章节。
+- 移除旧的 release.yml、Release preflight 与站点发布工作流。
+- 合并上游 a10d2af..af54936（28 个提交、111 个文件），上游条目以「（上游）」标记。
+- 本地补丁与上游同号补丁（013-015）合并，文件不同名、按清单顺序套用。
 
 ## 0.1.8 - 2026-12-30
 

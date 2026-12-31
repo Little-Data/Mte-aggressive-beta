@@ -292,9 +292,10 @@ func (a *app) renderBlameHover(d *document, c *gitview.BlameCommit, root, fallba
 		viewCommit = func() { a.openBlameCommit(c, root, fallbackPath) }
 	}
 	a.renderCommitHoverCardBody(commitHoverCardSpec{
-		hash:   c.Hash,
-		author: c.Author,
-		date:   c.Date,
+		hash:        c.Hash,
+		author:      c.Author,
+		authorEmail: c.Email,
+		date:        c.Date,
 		title: func() string {
 			return cmp.Or(strings.TrimSpace(c.Subject), loc.GitNoSubject())
 		},
@@ -423,9 +424,10 @@ func (a *app) statusBlame(d *document) {
 			detailSig, remoteSig := a.loadCommitHoverData(sc.root, c.Hash, "", nil)
 			renderCommitHoverCardPanel(panel, btn, func() {
 				a.renderCommitHoverCardBody(commitHoverCardSpec{
-					hash:   c.Hash,
-					author: c.Author,
-					date:   c.Date,
+					hash:        c.Hash,
+					author:      c.Author,
+					authorEmail: c.Email,
+					date:        c.Date,
 					title: func() string {
 						return cmp.Or(strings.TrimSpace(c.Subject), loc.GitNoSubject())
 					},

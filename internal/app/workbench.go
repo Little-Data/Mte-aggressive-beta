@@ -24,9 +24,9 @@ func (a *app) view() {
 	a.output.bind(c)
 	a.lsp.bind(c)
 	a.formatter.bind(c)
+	a.ensureNotifications().bind(c)
 	language := c.Locale()
 	a.applyTheme()
-	a.toastViewport()
 	a.watchNavigation()
 	a.shortcuts()
 	ui.Watch(a.root.Get, func(root, _ string) {
@@ -79,6 +79,8 @@ func (a *app) view() {
 		a.formatter.reset()
 		a.formatter.bind(nil)
 		a.output.bind(nil)
+		a.notifications.dispose()
+		a.notifications.waitSave()
 		a.trust.wait()
 		a.lsp.waitPolicy()
 		a.formatter.wait()
@@ -126,6 +128,7 @@ func (a *app) view() {
 	a.formatApprovalDialog()
 	a.gitDialogs()
 	a.localHistoryDialog()
+	a.notificationsToastsOverlay()
 	a.watchDiskAndAutoSave()
 	a.watchWorkspace()
 	a.watchRepositories()
@@ -133,6 +136,13 @@ func (a *app) view() {
 	a.watchStatusGit()
 	a.sessionView()
 	a.watchDockPersistence()
+}
+
+func (a *app) titlebarBrand() string {
+	if a.isAdmin {
+		return loc.TitlebarAdminBrand()
+	}
+	return "MTE(pre beta)"
 }
 
 func (a *app) titlebar() {
@@ -184,10 +194,11 @@ func (a *app) titlebar() {
 			Label(loc.QuickOpen()).Tooltip(a.keys.hint(loc.FindByName(), "workbench.quickOpen")).KeepFocus().OnClick(a.quickOpen).Children(func() {
 			icon(searchIcon, 14).Style(s.Opacity(0.75))
 			ui.Text(func() string {
+				brand := a.titlebarBrand()
 				if root := a.root.Get(); root != "" {
-					return filepath.Base(root) + "  —  MTE(pre beta)"
+					return filepath.Base(root) + "  —  " + brand
 				}
-				return "MTE(pre beta)"
+				return brand
 			}).Style(single, s.FontSize(12))
 		})
 		ui.Row().Style(rightStyle).Children(func() {
@@ -522,7 +533,7 @@ func (a *app) tabbar(g *editorGroup) {
 						icon(dockViewIcon(d.panelView), 15).Style(s.TextColor(muted))
 					} else if d.workspaceTrust {
 						icon(shieldIcon, 15).Style(s.TextColor(muted))
-					} else if d.diff != nil {
+					} else if d.diff != nil || d.multiDiff != nil {
 						icon(diffIcon, 15).Style(a.fg(tpLink))
 					} else {
 						fileMark(d.path)
@@ -723,7 +734,7 @@ func (a *app) recentList() {
 }
 
 func (a *app) statusbar() {
-	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 13, 0, 10), s.Gap(14), s.FontSize(12),
+	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 10, 0, 10), s.Gap(14), s.FontSize(12),
 		a.bg(tpStatusBarBG), a.fg(tpStatusBarFG), s.BorderWidth(1, 0, 0, 0), a.border(tpLine)).Children(func() {
 		a.statusWorkspaceTrust()
 		a.statusGitView()
@@ -743,10 +754,12 @@ func (a *app) statusbar() {
 				diffEditorPane{}.RenderStatus(a, nil)
 				return
 			}
-			if view.doc == nil {
+			if view.doc == nil || view.kind == editorPanelView {
+				ui.Box().Style(flex)
 				return
 			}
 			a.editorRegistry().paneFor(view.kind).RenderStatus(a, view.doc)
 		})
+		a.statusNotifications()
 	})
 }

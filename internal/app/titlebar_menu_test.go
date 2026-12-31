@@ -1,12 +1,17 @@
 package app
 
 import (
+	"math"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
+	"mte/internal/settings"
 )
 
 func TestTitlebarMenuVisibilityByPlatform(t *testing.T) {
@@ -390,4 +395,257 @@ func TestTitlebarSmallWindowCollapsesMenusAndLayoutControls(t *testing.T) {
 			t.Fatal("wide macOS titlebar should hide collapsed layout controls button")
 		}
 	})
+}
+
+func TestMainWindowAlwaysOnTopInViewMenu(t *testing.T) {
+	a := newApp(t.TempDir())
+	a.goos = "windows"
+	var recorded []bool
+	a.manager = &windowManager{
+		goos:              "windows",
+		history:           a.history,
+		updateTitle:       func(*app, string) {},
+		setWinMenu:        func(*app, *mygo.Menu) {},
+		setWinTheme:       func(*app, mygo.ThemeSource) {},
+		setWinAlwaysOnTop: func(_ *app, on bool) { recorded = append(recorded, on) },
+		runOnWindow:       func(_ *app, fn func()) { fn() },
+	}
+	tt := ui.NewTester(a.view, 1180, 760)
+	t.Cleanup(func() {
+		if u := tt.Untracked(); len(u) > 0 {
+			t.Errorf("untracked reads: %v", u)
+		}
+		if u := tt.StaticEffects(); len(u) > 0 {
+			t.Errorf("static effects: %v", u)
+		}
+		tt.Close()
+	})
+	tt.SetTitleBar(ui.TitleBar{Height: 38, Right: 138, Bottom: 38})
+
+	click(t, tt, loc.View()+"(V)")
+	if !tt.HasExactText(loc.ToggleAlwaysOnTop()) {
+		t.Fatalf("View menu missing %q: %q", loc.ToggleAlwaysOnTop(), tt.Texts())
+	}
+	click(t, tt, loc.ToggleAlwaysOnTop())
+	if !a.alwaysOnTop.Peek() || len(recorded) != 1 || !recorded[0] {
+		t.Fatalf("enabling always-on-top failed: state=%v recorded=%v", a.alwaysOnTop.Peek(), recorded)
+	}
+
+	// Desktop menu reflects checked state too.
+	findAlwaysOnTop := func(goos string) (found, checked bool) {
+		for _, top := range a.menu(goos).Items() {
+			if top.Label == loc.View() {
+				for _, it := range top.Submenu {
+					if it.Label == loc.ToggleAlwaysOnTop() {
+						return true, it.Checked
+					}
+				}
+			}
+		}
+		return false, false
+	}
+	if found, checked := findAlwaysOnTop("darwin"); !found || !checked {
+		t.Fatalf("desktop View menu always-on-top = (found=%v, checked=%v), want (true, true)", found, checked)
+	}
+
+	click(t, tt, loc.View()+"(V)")
+	click(t, tt, loc.ToggleAlwaysOnTop())
+	if a.alwaysOnTop.Peek() || len(recorded) != 2 || recorded[1] {
+		t.Fatalf("disabling always-on-top failed: state=%v recorded=%v", a.alwaysOnTop.Peek(), recorded)
+	}
+	if found, checked := findAlwaysOnTop("darwin"); !found || checked {
+		t.Fatalf("desktop View menu always-on-top after toggle = (found=%v, checked=%v), want (true, false)", found, checked)
+	}
+}
+
+func menuItemLabelOffset(t *testing.T, tt *ui.Tester, itemLabel string) float32 {
+	t.Helper()
+	var item ui.AccessInfo
+	foundItem := false
+	for _, info := range tt.AccessAll() {
+		if info.Name == itemLabel && (info.Role == ui.RoleMenuItem || info.Role == ui.RoleMenuItemCheckBox || info.Role == ui.RoleMenuItemRadio) {
+			item = info
+			foundItem = true
+			break
+		}
+	}
+	if !foundItem {
+		t.Fatalf("menu item %q not found in accessibility tree", itemLabel)
+	}
+	img := tt.Image()
+	b := item.Bounds
+	x0 := int(math.Round(float64(b.X)))
+	y0 := int(math.Round(float64(b.Y)))
+	x1 := int(math.Round(float64(b.X + b.W)))
+	y1 := int(math.Round(float64(b.Y + b.H)))
+	bg := img.RGBAAt(x0+2, y0+2)
+	diff := func(a, c uint8) int {
+		if a > c {
+			return int(a - c)
+		}
+		return int(c - a)
+	}
+	for x := x0 + 2; x < x1-2; x++ {
+		for y := y0 + 3; y < y1-3; y++ {
+			px := img.RGBAAt(x, y)
+			if diff(px.R, bg.R)+diff(px.G, bg.G)+diff(px.B, bg.B) > 24 {
+				return float32(x - x0)
+			}
+		}
+	}
+	t.Fatalf("no rendered label pixels found in menu item %q bounds %+v", itemLabel, b)
+	return 0
+}
+
+func TestTitlebarMenusUniformLeftIndentation(t *testing.T) {
+	_, tt := testAppOnPlatform(t, t.TempDir(), "windows", 1180, 760)
+	tt.SetTitleBar(ui.TitleBar{Height: 38, Right: 138, Bottom: 38})
+
+	cases := []struct {
+		menu string
+		item string
+	}{
+		{loc.File() + "(F)", loc.NewUntitled()},
+		{loc.CmdEdit() + "(E)", loc.FindInFiles()},
+		{loc.CmdSelection() + "(S)", loc.CmdSelectAll()},
+		{loc.View() + "(V)", loc.ToggleSidebar()},
+		{loc.CmdGo() + "(G)", loc.QuickFiles()},
+		{loc.Terminal() + "(T)", loc.NewTerminal()},
+	}
+
+	var baseline float32
+	for i, tc := range cases {
+		click(t, tt, tc.menu)
+		offset := menuItemLabelOffset(t, tt, tc.item)
+		if math.Abs(float64(offset-popupMenuAlignedPadLeft)) > 2 {
+			t.Fatalf("menu %q item %q rendered label offset = %.1f, want ~%.1f", tc.menu, tc.item, offset, float32(popupMenuAlignedPadLeft))
+		}
+		if i == 0 {
+			baseline = offset
+		} else if math.Abs(float64(offset-baseline)) > 2 {
+			t.Fatalf("menu %q item %q rendered label offset = %.1f differs from %q baseline %.1f", tc.menu, tc.item, offset, cases[0].menu, baseline)
+		}
+		tt.Key(0, ui.KeyEscape)
+	}
+}
+
+func TestTitlebarRecentSubmenuStaysWithinWindowBounds(t *testing.T) {
+	root := t.TempDir()
+	deepDir := filepath.Join(root, "workspace-project-alpha", "packages", "desktop-editor-shell", "src", "components", "navigation", "very-long-nested-folder-name")
+	longFile := filepath.Join(deepDir, "extremely_long_recent_document_filename_for_submenu_clipping_regression_test.txt")
+	write(t, root, strings.TrimPrefix(longFile, root+string(filepath.Separator)), "hello recent\n")
+
+	for _, locale := range []string{"zh-Hans", "en"} {
+		t.Run(locale, func(t *testing.T) {
+			for _, tc := range []struct {
+				name      string
+				w, h      float32
+				collapsed bool
+			}{
+				{name: "wide-1180", w: 1180, h: 760, collapsed: false},
+				{name: "medium-960", w: 960, h: 500, collapsed: false},
+				{name: "compact-800", w: 800, h: 500, collapsed: true},
+				{name: "min-740", w: 740, h: 430, collapsed: true},
+				{name: "narrow-600", w: 600, h: 430, collapsed: true},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					a, tt := testAppOnPlatform(t, root, "windows", tc.w, tc.h)
+					tt.SetLocale(locale)
+					tt.SetTitleBar(ui.TitleBar{Height: 38, Right: 138, Bottom: 38})
+					a.history.recent.Set([]settings.RecentPath{
+						{Path: longFile},
+						{Path: filepath.Join(deepDir, "second_long_recent_workspace_directory"), Dir: true},
+					})
+					tt.Frame()
+
+					fileMenuLabel := (titleMenuEntry{label: loc.File(), mnemonic: 'F'}).displayLabel()
+					if tc.collapsed {
+						click(t, tt, loc.MoreMenus())
+						if err := tt.Hover(fileMenuLabel); err != nil {
+							t.Fatalf("hover %q in collapsed menu: %v", fileMenuLabel, err)
+						}
+					} else {
+						click(t, tt, fileMenuLabel)
+					}
+					if err := tt.Hover(loc.OpenRecent()); err != nil {
+						t.Fatalf("hover %q: %v", loc.OpenRecent(), err)
+					}
+
+					menuInfo, ok := tt.AccessByRole(ui.RoleMenu, loc.OpenRecent())
+					if !ok {
+						t.Fatalf("Open Recent submenu did not open: %q", tt.Texts())
+					}
+					panel := menuInfo.UnclippedBounds
+					if panel.X < submenuLayerMargin-0.5 || panel.X+panel.W > tc.w-submenuLayerMargin+0.5 {
+						t.Fatalf("Open Recent submenu overflows window %.0f: panel=%+v", tc.w, panel)
+					}
+
+					clearItem, ok := tt.AccessByRole(ui.RoleMenuItem, loc.ClearHistory())
+					if !ok {
+						t.Fatalf("Clear History item missing in Open Recent submenu: %q", tt.Texts())
+					}
+					if clearItem.UnclippedBounds.X < 0 || clearItem.UnclippedBounds.X+clearItem.UnclippedBounds.W > tc.w {
+						t.Fatalf("Clear History item clipped outside window %.0f: %+v", tc.w, clearItem.UnclippedBounds)
+					}
+
+					var recentItem ui.AccessInfo
+					foundRecent := false
+					for _, info := range tt.AccessAll() {
+						if info.Role == ui.RoleMenuItem && info.ParentID == menuInfo.ID && strings.Contains(info.Name, filepath.Base(longFile)) {
+							recentItem = info
+							foundRecent = true
+							break
+						}
+					}
+					if !foundRecent {
+						t.Fatalf("recent file item not found in Open Recent submenu")
+					}
+					if recentItem.UnclippedBounds.X < 0 || recentItem.UnclippedBounds.X+recentItem.UnclippedBounds.W > tc.w {
+						t.Fatalf("recent item clipped outside window %.0f: %+v", tc.w, recentItem.UnclippedBounds)
+					}
+					if !strings.Contains(recentItem.Description, longFile) {
+						t.Fatalf("recent item tooltip/description %q missing full path %q", recentItem.Description, longFile)
+					}
+					if tc.name == "min-740" && locale == "zh-Hans" {
+						tt.ClickAt(ui.Point{
+							X: recentItem.Bounds.X + min(recentItem.Bounds.W/2, 40),
+							Y: recentItem.Bounds.Y + recentItem.Bounds.H/2,
+						})
+						until(t, tt, func() bool {
+							return a.current() != nil && a.current().path == longFile
+						})
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestSideAnchoredSubmenuClampedWithinWindow(t *testing.T) {
+	longItem := "extremely_long_unbroken_submenu_entry_that_exceeds_both_left_and_right_available_window_space_for_clamping_test"
+	tt := ui.NewTester(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingLeft(220)).Children(func() {
+			ui.ButtonBase().Label("Trigger").PopoverMenuButton(func(m *ui.Menu) {
+				m.Submenu("More", func(sub *ui.Menu) {
+					sub.Item(longItem)
+				})
+			}).Children(func() {
+				ui.Text("Trigger")
+			})
+		})
+	}, 480, 320)
+	t.Cleanup(tt.Close)
+
+	click(t, tt, "Trigger")
+	if err := tt.Hover("More"); err != nil {
+		t.Fatalf("hover submenu trigger: %v", err)
+	}
+	sub, ok := tt.AccessByRole(ui.RoleMenu, "More")
+	if !ok {
+		t.Fatalf("submenu did not open: %q", tt.Texts())
+	}
+	b := sub.UnclippedBounds
+	if b.X < submenuLayerMargin-0.5 || b.X+b.W > 480-submenuLayerMargin+0.5 {
+		t.Fatalf("side-anchored submenu overflows 480px window: %+v", b)
+	}
 }

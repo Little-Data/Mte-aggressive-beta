@@ -1,6 +1,10 @@
 # 与上游的差异记录（UPSTREAM.md）
 
-本文件记录本分支相对上游 **Open-Mte/Mte**（基线：V0.1.8，提交 `4c98567`「chore(release): prepare 0.1.8」）所做的全部修改，供合并上游更改时逐项评估，避免上游更新覆盖或破坏本分支的改动。**本文件随分支修改同步更新。**
+本文件记录本分支相对上游 **Open-Mte/Mte** 所做的全部修改，供合并上游更改时逐项评估，避免上游更新覆盖或破坏本分支的改动。**本文件随分支修改同步更新。**
+
+**基线**：本分支的导入点是上游 `a10d2af`「chore: update minimum Go version」。**生成合并补丁时用 `a10d2af` 作为 diff 左端**。
+
+> **合并记录**：2026-12-31 已合并上游 `a10d2af..af54936`（28 个提交，止于 `chore(release): prepare 0.1.9`），111 个文件经 `git apply --3way` 合入、5 处冲突按本文件解决。该次合并中：上游 `3569d58`（开发模式独立配置目录 MTE-Dev）**未合入**；`.github/` 下全部上游改动（含新增的 PR Dependency Review 检查）**未合入**——工作流不跟随上游。
 
 ## 合并上游的约定（必读）
 
@@ -15,6 +19,7 @@
 | 项 | 上游值 | 本分支值 | 涉及位置 |
 |---|---|---|---|
 | 应用名称 | `MTE` | `MTE(pre beta)` | mygo.json `name`；窗口/欢迎页/辅助窗口标题（windows.go、aux_window.go、workbench.go）；标题栏图标 label（titlebar_menu.go）；输出面板通道（output.go）；Profile 对话框（profiles.go）；CLI 版本前缀（cli.go）；若干错误文案（cli_run.go、context_menu_windows.go、file_associations_windows.go） |
+| 标题栏品牌方法 | `titlebarBrand()` 返回 `MTE` | 返回 `MTE(pre beta)` | workbench.go `titlebarBrand()`——上游0.1.9 起把标题栏品牌统一收到该方法（`brand` 变量），**合并上游新代码时优先复用它，不要再写品牌字面量** |
 | 应用标识 | `com.example.mte` | `com.example.mte.prebeta` | mygo.json `identifier`；文件关联 ProgID 前缀常量（file_associations.go）。Windows 卸载项、macOS Bundle ID、ProgID 均由它派生，无须另改 |
 | slug | `mte` | `mte-prebeta` | mygo.json `slug`（deb/rpm 包名、`/opt` 目录、`.desktop`、二进制、安装器 `mte-prebeta-setup-*` 均派生）；dev.yml/pr-check 中的 slug 校验与产物通配符 |
 | CLI 命令 | `mte` | `mte-prebeta` | cli.go `cliCommandName`；mygo.json `linux.command`；`resources/{windows,darwin,linux}/bin/mte(.cmd)` **文件已改名** `mte-prebeta*`（安装时按 `bin/<cliCommandName>` 查找）；loc 中 `cmdInstallCLI`、`cliInstalled` 等 10 个键的**值**；installer.nsh 的 PATH 文案；README；cli_install.go 的 `isMTESymlink` 归属判断（识别 `mte(pre beta).app/`、`/bin/mte-prebeta`、`/mte-prebeta`） |
@@ -31,6 +36,7 @@
 - CLI 临时目录：`UserCacheDir/MTE/cli-tmp` → `UserCacheDir/<App.Name()>/cli-tmp`（internal/app/cli_temp.go）。
 - MyGo 的 PathUserData/PathCache/日志/单实例锁本就按 `App.Name()` 隔离，改名后自动独立，无须改动。
 - 早期 prebeta 写入 `Roaming\MTE` 的数据与原版混杂，**有意不迁移**。
+- 上游 `3569d58 feat(app): 开发模式下使用独立配置目录 MTE-Dev` **不采纳**（与本分支基于 `App.Name()` 的隔离等价）；后续上游若再次带来该改动，同样跳过。
 
 ## 三、发布与 CI（整体替换上游体系）
 
@@ -47,10 +53,12 @@
 - **重写** `.github/workflows/pr-check.yml`：校验 name/slug/tagPrefix/updates.github/publicKey/CHANGELOG 章节，版本接受 semver 或 dev 格式，notes 选择逻辑与 dev.yml 一致 + 三平台 check-release。
 - `.github/scripts/releasecheck`：下载基址对已带 tagPrefix 的版本不再重复拼接（配合补丁 013），fixture 仓库改为新仓库并新增 dev 标签用例。
 - `.github/scripts/releasenotes` 未改（仍按 `## <version>` 提取 CHANGELOG.md）。
+- **工作流不跟随上游**：合并时 `.github/` 下的任何上游改动一律不合入（含上游新增的 PR 检查项，如 Dependency Review）；`.cnb.yml`、`.cnb/web_trigger.yml` 同理只维护本分支版本。
+- **CNB 流水线**（`.cnb.yml` + `.cnb/web_trigger.yml`）：分支详情页按钮触发 `web_trigger_dev_build`（构建并发布）与 `main: pull_request`（PR 检查）；Releases **发布到 CNB Releases**（内置 `git:release` + `cnbcool/attachments` 传附件），不上传 GitHub；**不使用任何 secrets**——构建不签名、不产出 `update-*.json`，releasecheck 在无清单时跳过签名校验只验安装包；SaaS 节点仅 Linux，Windows/Linux 交叉编译，macOS 暂缓（.cnb.yml 内有接自托管 Mac 节点的注释）。**遗留问题：mygo.json 的 updates.github 仍指向 GitHub，CNB 侧不签名且 Release 不发 GitHub，应用内更新当前不可用，待改程序配置。**
 
 ## 四、MyGo 本地补丁（third_party/，升级 MyGo 时的雷区）
 
-机制：`mygo-patches.json` → `go run ./cmd/prepare-mygo` 把 `third_party/mygo-*.patch` 应用到 MyGo 源码副本（`.mygo/deps/`，go.work 指向它）。基线自带 001-012；**本分支新增**：
+机制：`mygo-patches.json` → `go run ./cmd/prepare-mygo` 把 `third_party/mygo-*.patch` 应用到 MyGo 源码副本（`.mygo/deps/`，go.work 指向它）。基线自带 001-012；**上游后来新增了同号的 013-015**（`windows-drag-image`、`layer-side-clamp`、`markdown-fence-autopair`，已随合并合入，清单中排在本分支补丁**之前**）——本分支与上游存在**同号不同文件**的补丁（两个 013/014/015），文件名不同、以清单顺序为准；其中**上游 013 与本分支 017 同改 `internal/windows/surface_drag.go`**，调整顺序或修改任一补丁时必须整体 `go run ./cmd/prepare-mygo -rebuild` 验证。**本分支新增**：
 
 | 补丁 | 作用 | 改动文件 |
 |---|---|---|
@@ -58,8 +66,9 @@
 | 014-version-mismatch-update | 更新判定：版本字符串**不一致即有更新**，一致即最新（不比较大小） | updater.go `checkUpdate` |
 | 015-deb-dev-version | deb 版本号非数字开头自动补 `0~`（如 `0~dev.2026…`） | cmd/mygo/deb.go |
 | 016-no-install-ps1 | Windows 构建不再生成 install.ps1 | cmd/mygo/build.go |
+| 017-drag-normal-cursor | 拖拽 Data 传输期间光标保持普通样式（修复被置为"不可用"） | internal/windows/surface_drag.go、surface_cursor_test.go |
 
-**升级 MyGo 版本时**：更新 mygo-patches.json 的 `version`/`sum`；001-012 若上游同名文件更新则合并；013-016 需按新版源码重新套用（对照上表改动点），然后 `go run ./cmd/prepare-mygo -rebuild` 并跑一次构建冒烟。
+**升级 MyGo 版本时**：更新 mygo-patches.json 的 `version`/`sum`；001-012 及上游 013-015 若上游同名文件更新则合并；本分支 013-017 需按新版源码重新套用（对照上表改动点），然后 `go run ./cmd/prepare-mygo -rebuild` 并跑一次构建冒烟。
 
 ## 五、更新器与更新仓库
 
@@ -70,7 +79,7 @@
 ## 六、版本与 CHANGELOG 约定
 
 - mygo.json `version` 可为 `MAJOR.MINOR.PATCH`、手工 `dev.YYYYMMDD` 或完整 `dev.YYYYMMDD.<7位>`；构建时仅在 CI 临时检出中改为本次标签，发布后写回完整值——仓库 version 记录最近一次 dev 构建。
-- CHANGELOG.md：新章节在前，`## <version> - YYYY-MM-DD`，正文只用 `### 新增/变更/修复` 三级标题；手工 dev 章节（如 `## dev.20261231`）是 Release 说明的来源之一。
+- CHANGELOG.md：新章节在前，`## <version> - YYYY-MM-DD`，正文只用三级标题 `### 新增`、`### 变更`、`### 修复`、`### 其它`；**非软件代码的更改（工作流、文档、流程、补丁管理等）归入 `### 其它`**；手工 dev 章节是 Release 说明的来源之一。**合并上游时：新建手写 dev 章节（如 `dev.202612312213`）置于文件最前，上游带来的条目收录其中并以「（上游）」前缀标记（例：`- （上游）以管理员权限运行时在标题栏显示提示`），本分支独有改动也全部写入该章节，不再单列上游版本章节**。
 - 校验命令：`go run ./.github/scripts/releasenotes -version <version>`。
 
 ## 七、有意保持与上游一致的部分（合并时勿"顺手修改"）

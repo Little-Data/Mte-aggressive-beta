@@ -310,6 +310,14 @@ func TestNativeTabDragDataTearOutAndReposition(t *testing.T) {
 	if !dd.Options.NoCancelAnimation {
 		t.Fatal("expected native tab drag to disable cancel snap-back animation")
 	}
+	if dd.Options.Preview == nil {
+		t.Fatal("expected native tab drag to provide a tab preview image")
+	}
+	if b := dd.Options.Preview.Bounds(); b.Dx() <= 0 || b.Dy() <= 0 {
+		t.Fatalf("expected non-empty tab drag preview bounds, got %v", b)
+	} else if !dd.Options.Hotspot.In(b) {
+		t.Fatalf("expected tab drag hotspot %v within preview bounds %v", dd.Options.Hotspot, b)
+	}
 	// Escape cancels without detaching.
 	tt.FinishDataDrag(transfer.Result{Canceled: true, Escaped: true, Point: image.Point{X: 1600, Y: 400}})
 	tt.ReleaseButton(ui.Point{X: tabCenter.X + 20, Y: tabCenter.Y + 20}, 0)
@@ -611,6 +619,54 @@ func TestAuxWindowTitlebarQuickOpenAndAlwaysOnTop(t *testing.T) {
 	}
 	if se := auxTT.StaticEffects(); len(se) != 0 {
 		t.Fatalf("aux window static effects: %v", se)
+	}
+}
+
+func TestAuxWindowHidesMenuBarOnWindowsAndLinux(t *testing.T) {
+	for _, goos := range []string{"windows", "linux"} {
+		t.Run(goos, func(t *testing.T) {
+			root := t.TempDir()
+			write(t, root, "a.txt", "alpha")
+			write(t, root, "b.txt", "beta")
+			a, tt := testAppOnPlatform(t, root, goos, 1180, 680)
+			tt.SetTitleBar(ui.TitleBar{Height: 38, Right: 138, Bottom: 38})
+			h := attachAuxHarness(t, a)
+
+			openPreferenceFile(t, a, tt, "a.txt")
+			tt.Key(ui.Cmd, ui.KeyS)
+			second := openPreferenceFile(t, a, tt, "b.txt")
+			w := a.moveTabToNewWindow(second)
+			auxTT := h.testers[w]
+			if auxTT == nil {
+				t.Fatal("missing auxiliary window tester")
+			}
+			auxTT.SetTitleBar(ui.TitleBar{Height: 38, Right: 138, Bottom: 38})
+			auxTT.Frame()
+
+			if _, ok := auxTT.AccessByRole(ui.RoleMenuBar, loc.MenuBar()); ok {
+				t.Fatalf("%s aux window should hide titlebar menu bar", goos)
+			}
+			for _, label := range []string{loc.File() + "(F)", loc.CmdEdit() + "(E)", loc.View() + "(V)"} {
+				if _, ok := auxTT.Find(label); ok {
+					t.Fatalf("%s aux window should not show menu %q", goos, label)
+				}
+			}
+			if _, ok := auxTT.AccessByRole(ui.RoleImage, "MTE"); !ok {
+				t.Fatalf("%s aux window missing brand icon", goos)
+			}
+			if _, ok := auxTT.Find(loc.QuickOpen()); !ok {
+				t.Fatalf("%s aux window missing Quick Open pill", goos)
+			}
+			if _, ok := auxTT.Find(loc.MergeWindowIntoMain()); !ok {
+				t.Fatalf("%s aux window missing merge button", goos)
+			}
+			if u := auxTT.Untracked(); len(u) != 0 {
+				t.Fatalf("aux window untracked signal reads: %v", u)
+			}
+			if se := auxTT.StaticEffects(); len(se) != 0 {
+				t.Fatalf("aux window static effects: %v", se)
+			}
+		})
 	}
 }
 

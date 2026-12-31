@@ -2,12 +2,20 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"net/http"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 
 	"mte/internal/gitview"
 	"mte/internal/loc"
@@ -178,51 +186,449 @@ func (t *gitTimeline) headerIn(els map[workbenchViewID]ui.Element) {
 	})
 }
 
-func (a *app) gitTimelineActions(current func() *gitTimeline, status func() *gitview.Status, widthFn func() float32) {
-	all := a.scm.allBranches
-	ui.ButtonBase().Label(loc.GitFilterBranches()).Tooltip(loc.GitHistoryScope()).Style(action, s.Height(23), s.PaddingX(4), s.Gap(3)).
-		Menu(func(m *ui.Menu) {
-			for _, option := range []struct {
-				name string
-				all  bool
-			}{{loc.GitAllBranches(), true}, {loc.GitCurrentBranch(), false}} {
-				m.Item(option.name).Checked(option.all == all.Peek()).OnClick(func() {
-					all.Set(option.all)
-					if t := current(); t != nil {
-						t.limit.Set(historyPage)
+const (
+	historyScopeAllID  = "scope/all"
+	historyScopeAutoID = "scope/auto"
+)
+
+func historyRefDisplayName(fullRef string) string {
+	switch {
+	case strings.HasPrefix(fullRef, "refs/heads/"):
+		return strings.TrimPrefix(fullRef, "refs/heads/")
+	case strings.HasPrefix(fullRef, "refs/remotes/"):
+		return strings.TrimPrefix(fullRef, "refs/remotes/")
+	case strings.HasPrefix(fullRef, "refs/tags/"):
+		return strings.TrimPrefix(fullRef, "refs/tags/")
+	default:
+		return fullRef
+	}
+}
+
+func historyRefPickID(fullRef string) string {
+	switch {
+	case strings.HasPrefix(fullRef, "refs/heads/"):
+		return "branch/" + strings.TrimPrefix(fullRef, "refs/heads/")
+	case strings.HasPrefix(fullRef, "refs/remotes/"):
+		return "remote/" + strings.TrimPrefix(fullRef, "refs/remotes/")
+	case strings.HasPrefix(fullRef, "refs/tags/"):
+		return "tag/" + strings.TrimPrefix(fullRef, "refs/tags/")
+	default:
+		return ""
+	}
+}
+
+func historyScopeLabel(scope gitview.HistoryScope) string {
+	switch scope.Mode {
+	case gitview.HistoryAll:
+		return loc.GitAll()
+	case gitview.HistoryRefs:
+		if len(scope.Refs) == 0 {
+			return loc.GitAuto()
+		}
+		first := historyRefDisplayName(scope.Refs[0])
+		if len(scope.Refs) == 1 {
+			return first
+		}
+		return fmt.Sprintf("%s +%d", first, len(scope.Refs)-1)
+	default:
+		return loc.GitAuto()
+	}
+}
+
+func historyScopeTooltip(scope gitview.HistoryScope) string {
+	switch scope.Mode {
+	case gitview.HistoryAll:
+		return loc.GitHistoryScope() + " · " + loc.GitAll()
+	case gitview.HistoryRefs:
+		if len(scope.Refs) == 0 {
+			return loc.GitHistoryScope() + " · " + loc.GitAuto()
+		}
+		names := make([]string, len(scope.Refs))
+		for i, ref := range scope.Refs {
+			names[i] = historyRefDisplayName(ref)
+		}
+		return loc.GitHistoryScope() + " · " + strings.Join(names, ", ")
+	default:
+		return loc.GitHistoryScope() + " · " + loc.GitAuto()
+	}
+}
+
+type commitRefBadgeKind int
+
+const (
+	refBadgeHead commitRefBadgeKind = iota
+	refBadgeLocal
+	refBadgeRemote
+	refBadgeTag
+)
+
+type commitRefBadge struct {
+	kind  commitRefBadgeKind
+	label string
+	color int
+}
+
+func refBadgeIcon(kind commitRefBadgeKind) uiIcon {
+	switch kind {
+	case refBadgeHead:
+		return headIcon
+	case refBadgeRemote:
+		return remoteIcon
+	case refBadgeTag:
+		return repoTagIcon
+	default:
+		return gitIcon
+	}
+}
+
+func remoteBranchShortName(remoteRef string) string {
+	if _, short, ok := strings.Cut(remoteRef, "/"); ok {
+		return short
+	}
+	return remoteRef
+}
+
+func buildCommitRefBadges(c *gitview.Commit, g *gitview.Status, laneColor int, includeHead bool, locals, remotes, tags []string) []commitRefBadge {
+	var badges []commitRefBadge
+	primaryLocal := ""
+	if includeHead && c.Head {
+		label := "HEAD"
+		if g != nil && !g.Detached && g.Branch != "" {
+			label = g.Branch
+			primaryLocal = g.Branch
+		}
+		badges = append(badges, commitRefBadge{kind: refBadgeHead, label: label, color: laneColor})
+	}
+	var extraLocals []string
+	for _, b := range locals {
+		if primaryLocal != "" && b == primaryLocal {
+			continue
+		}
+		if len(badges) == 0 {
+			primaryLocal = b
+			badges = append(badges, commitRefBadge{kind: refBadgeLocal, label: b, color: laneColor})
+			continue
+		}
+		extraLocals = append(extraLocals, b)
+	}
+	hasPrimaryLocal := len(badges) > 0
+	var matchingRemotes, otherRemotes []string
+	for _, r := range remotes {
+		isUpstream := includeHead && c.Head && g != nil && g.Upstream == r
+		isSameBranch := primaryLocal != "" && remoteBranchShortName(r) == primaryLocal
+		if isUpstream || isSameBranch {
+			matchingRemotes = append(matchingRemotes, r)
+		} else {
+			otherRemotes = append(otherRemotes, r)
+		}
+	}
+	for _, r := range matchingRemotes {
+		badges = append(badges, commitRefBadge{kind: refBadgeRemote, label: r, color: laneColor})
+	}
+	secondaryColor := (laneColor + 1) % graphColorCount
+	for _, r := range otherRemotes {
+		col := laneColor
+		if hasPrimaryLocal {
+			col = secondaryColor
+		}
+		badges = append(badges, commitRefBadge{kind: refBadgeRemote, label: r, color: col})
+	}
+	for _, b := range extraLocals {
+		badges = append(badges, commitRefBadge{kind: refBadgeLocal, label: b, color: laneColor})
+	}
+	for _, tag := range tags {
+		badges = append(badges, commitRefBadge{kind: refBadgeTag, label: tag, color: laneColor})
+	}
+	return badges
+}
+
+func commitRefBadges(c *gitview.Commit, g *gitview.Status, scope gitview.HistoryScope, laneColor int) []commitRefBadge {
+	switch scope.Mode {
+	case gitview.HistoryAll:
+		return buildCommitRefBadges(c, g, laneColor, true, c.LocalBranches, c.RemoteBranches, c.Tags)
+	case gitview.HistoryRefs:
+		wantLocal := make(map[string]bool)
+		wantRemote := make(map[string]bool)
+		wantTag := make(map[string]bool)
+		for _, ref := range scope.Refs {
+			switch {
+			case strings.HasPrefix(ref, "refs/heads/"):
+				wantLocal[strings.TrimPrefix(ref, "refs/heads/")] = true
+			case strings.HasPrefix(ref, "refs/remotes/"):
+				wantRemote[strings.TrimPrefix(ref, "refs/remotes/")] = true
+			case strings.HasPrefix(ref, "refs/tags/"):
+				wantTag[strings.TrimPrefix(ref, "refs/tags/")] = true
+			}
+		}
+		var locals, remotes, tags []string
+		for _, b := range c.LocalBranches {
+			if wantLocal[b] {
+				locals = append(locals, b)
+			}
+		}
+		for _, r := range c.RemoteBranches {
+			if wantRemote[r] {
+				remotes = append(remotes, r)
+			}
+		}
+		for _, tag := range c.Tags {
+			if wantTag[tag] {
+				tags = append(tags, tag)
+			}
+		}
+		includeHead := c.Head && g != nil && !g.Detached && wantLocal[g.Branch]
+		return buildCommitRefBadges(c, g, laneColor, includeHead, locals, remotes, tags)
+	default: // HistoryAuto
+		var locals, remotes []string
+		if c.Head && g != nil && !g.Detached && g.Branch != "" {
+			locals = []string{g.Branch}
+		}
+		if g != nil && g.Upstream != "" && slices.Contains(c.RemoteBranches, g.Upstream) {
+			remotes = []string{g.Upstream}
+		}
+		return buildCommitRefBadges(c, g, laneColor, c.Head, locals, remotes, nil)
+	}
+}
+
+func allCommitRefBadges(c *gitview.Commit, g *gitview.Status, laneColor int) []commitRefBadge {
+	return buildCommitRefBadges(c, g, laneColor, true, c.LocalBranches, c.RemoteBranches, c.Tags)
+}
+
+func (a *app) openTimelineRefPicker(current func() *gitTimeline) {
+	show := func(refs []gitview.RefInfo) {
+		if a.picker.Peek() != nil || a.quick.open.Peek() || a.prefs.open.Peek() {
+			return
+		}
+		items := make([]pickItem, 0, len(refs)+2)
+		items = append(items,
+			pickItem{
+				ID:       historyScopeAllID,
+				Title:    loc.GitAll(),
+				Detail:   loc.GitHistoryRefsAllDescription(),
+				Keywords: "all 全部",
+			},
+			pickItem{
+				ID:       historyScopeAutoID,
+				Title:    loc.GitAuto(),
+				Detail:   loc.GitHistoryRefsAutoDescription(),
+				Keywords: "auto 自动 current 当前",
+			},
+		)
+		var headBranches, otherBranches, remotes, tags []gitview.RefInfo
+		for _, ref := range refs {
+			switch ref.Kind {
+			case gitview.RefLocalBranch:
+				if ref.Head {
+					headBranches = append(headBranches, ref)
+				} else {
+					otherBranches = append(otherBranches, ref)
+				}
+			case gitview.RefRemoteBranch:
+				remotes = append(remotes, ref)
+			case gitview.RefTag:
+				tags = append(tags, ref)
+			}
+		}
+		for _, ref := range append(headBranches, otherBranches...) {
+			items = append(items, pickItem{
+				ID:     "branch/" + ref.Name,
+				Title:  ref.Name,
+				Detail: ref.Hash,
+				Group:  loc.GitSubmenuBranch(),
+				Icon:   gitIcon,
+			})
+		}
+		for _, ref := range remotes {
+			items = append(items, pickItem{
+				ID:     "remote/" + ref.Name,
+				Title:  ref.Name,
+				Detail: ref.Hash,
+				Group:  loc.GitRemoteBranches(),
+				Icon:   remoteIcon,
+			})
+		}
+		for _, ref := range tags {
+			detail := ref.Hash
+			if ref.Hash != "" {
+				detail = loc.GitHistoryRefTagAt(ref.Hash)
+			}
+			items = append(items, pickItem{
+				ID:     "tag/" + ref.Name,
+				Title:  ref.Name,
+				Detail: detail,
+				Group:  loc.GitSubmenuTags(),
+				Icon:   repoTagIcon,
+			})
+		}
+		cur := a.scm.historyScope.Peek()
+		var selected []string
+		initial := historyScopeAutoID
+		switch cur.Mode {
+		case gitview.HistoryAll:
+			selected = []string{historyScopeAllID}
+			initial = historyScopeAllID
+		case gitview.HistoryRefs:
+			present := make(map[string]bool, len(items))
+			for _, it := range items {
+				present[it.ID] = true
+			}
+			for _, ref := range cur.Refs {
+				if id := historyRefPickID(ref); id != "" && present[id] {
+					selected = append(selected, id)
+				}
+			}
+			if len(selected) > 0 {
+				initial = selected[0]
+			} else {
+				selected = []string{historyScopeAutoID}
+			}
+		default:
+			selected = []string{historyScopeAutoID}
+		}
+		a.showPicker(&statusPicker{
+			title:    loc.GitHistoryRefsPlaceholder(),
+			items:    items,
+			initial:  initial,
+			multi:    true,
+			selected: selected,
+			onToggle: func(id string, checked *ui.Set[string]) {
+				switch id {
+				case historyScopeAllID:
+					if checked.PeekHas(historyScopeAllID) {
+						checked.Replace(historyScopeAutoID)
+					} else {
+						checked.Replace(historyScopeAllID)
 					}
-				})
-			}
-		}).Children(func() {
-		icon(gitIcon, 14)
-		ui.Text(func() string {
-			if all.Get() {
-				return loc.GitAll()
-			}
-			return loc.GitCurrent()
-		}).Style(small).Hidden(func() bool { return widthFn() < 215 })
+				case historyScopeAutoID:
+					checked.Replace(historyScopeAutoID)
+				default:
+					checked.Delete(historyScopeAllID)
+					checked.Delete(historyScopeAutoID)
+					checked.Toggle(id)
+					if checked.PeekLen() == 0 {
+						checked.Replace(historyScopeAutoID)
+					}
+				}
+			},
+			onConfirmMulti: func(ids []string) {
+				next := gitview.HistoryScope{Mode: gitview.HistoryAuto}
+				switch {
+				case slices.Contains(ids, historyScopeAllID):
+					next = gitview.HistoryScope{Mode: gitview.HistoryAll}
+				case len(ids) == 0 || slices.Contains(ids, historyScopeAutoID):
+					next = gitview.HistoryScope{Mode: gitview.HistoryAuto}
+				default:
+					refs := make([]string, 0, len(ids))
+					for _, id := range ids {
+						if full := refFullSpec(id); full != "" {
+							refs = append(refs, full)
+						}
+					}
+					if len(refs) > 0 {
+						next = gitview.HistoryScope{Mode: gitview.HistoryRefs, Refs: refs}
+					}
+				}
+				a.setHistoryScope(next)
+				if t := current(); t != nil {
+					t.limit.Set(historyPage)
+				}
+			},
+		})
+	}
+	root := a.activeGitRoot()
+	if root == "" {
+		show(nil)
+		return
+	}
+	var refs []gitview.RefInfo
+	a.readGitOp(root, loc.GitReadBranches(), func(ctx context.Context, dir string) error {
+		var err error
+		refs, err = gitview.CheckoutRefs(ctx, dir)
+		return err
+	}, func() {
+		show(refs)
 	})
+}
+
+func (a *app) gitTimelineActions(current func() *gitTimeline, status func() *gitview.Status, widthFn func() float32) {
+	scope := a.scm.historyScope
+	ui.ButtonBase().Label(loc.GitFilterBranches()).
+		Tooltip(func() string { return historyScopeTooltip(scope.Get()) }).
+		Style(action, s.Height(22), s.PaddingX(4), s.Gap(3)).
+		OnClick(func() { a.openTimelineRefPicker(current) }).
+		Children(func() {
+			icon(gitIcon, 14)
+			ui.Text(func() string { return historyScopeLabel(scope.Get()) }).
+				Style(small, single, s.MaxWidth(func() float32 { return max(36, min(120, widthFn()-200)) })).
+				Hidden(func() bool { return widthFn() < 230 })
+		})
 	iconButton(headIcon, loc.GitLocateHead(), func() {
 		if t := current(); t != nil {
 			t.locateHead()
 		}
-	}).Style(s.Width(23), s.Height(23))
+	}).Style(s.Width(22), s.Height(22))
 	ui.Show(func() bool {
-		g := status()
-		return g != nil && g.Upstream != "" && widthFn() >= 305
+		return status() != nil && widthFn() >= 210
 	}, func() {
-		iconButton(fetchIcon, loc.GitFetch(), a.fetchGit).Disabled(a.scm.busy)
-		iconButton(pullIcon, loc.GitPull(), a.pullGit).Disabled(a.scm.busy)
-		iconButton(pushIcon, loc.GitPush(), a.pushGit).Disabled(a.scm.busy)
+		iconButton(fetchIcon, loc.GitFetch(), a.fetchGit).Disabled(a.scm.busy).Style(s.Width(22), s.Height(22))
+		iconButton(pullIcon, loc.GitPull(), a.pullGit).Disabled(a.scm.busy).Style(s.Width(22), s.Height(22))
+		ui.Show(func() bool {
+			g := status()
+			return g != nil && g.Upstream != ""
+		}, func() {
+			iconButton(pushIcon, loc.GitPush(), a.pushGit).Disabled(a.scm.busy).Style(s.Width(22), s.Height(22))
+		}, func() {
+			ui.Show(func() bool {
+				g := status()
+				return g != nil && !g.Detached && !g.Unborn
+			}, func() {
+				iconButton(publishIcon, loc.GitPublishBranch(), func() {
+					a.publishGitAt(a.gitRoot(), status())
+				}).Disabled(a.scm.busy).Style(s.Width(22), s.Height(22))
+			})
+		})
 	})
-	iconButton(refreshIcon, loc.GitRefreshHistory(), a.readGit).Style(s.Width(23), s.Height(23))
-	ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).Label(loc.GitMoreTimelineActions()).Tooltip(loc.GitMore()).Menu(func(m *ui.Menu) {
+	iconButton(refreshIcon, loc.GitRefreshHistory(), func() {
+		if t := current(); t != nil {
+			t.refresh()
+		} else {
+			a.refreshGitInteractive()
+		}
+	}).Disabled(a.scm.busy).Style(s.Width(22), s.Height(22))
+	ui.ButtonBase().Style(tool, s.Width(22), s.Height(22)).Label(loc.GitMoreTimelineActions()).Tooltip(loc.GitMore()).Menu(func(m *ui.Menu) {
 		a.stylePopupMenu(m)
+		g := status()
+		root := a.activeGitRoot()
+		busy := a.scm.running.Peek() != ""
+		hasUpstream := g != nil && g.Upstream != ""
+		canPublish := g != nil && g.Upstream == "" && !g.Detached && !g.Unborn
+		m.Item(loc.GitFilterBranches()).OnClick(func() { a.openTimelineRefPicker(current) })
+		m.Item(loc.GitLocateHead()).OnClick(func() {
+			if t := current(); t != nil {
+				t.locateHead()
+			}
+		})
 		m.Item(loc.GitCollapseCommits()).OnClick(func() {
 			if t := current(); t != nil {
 				t.expanded.Clear()
 			}
 		})
+		if root != "" && g != nil {
+			action := func(run func()) func() { return a.targetGitAction(root, run) }
+			m.Separator()
+			m.Item(loc.GitPull()).Disabled(busy || !hasUpstream).OnClick(action(func() { a.pullGitAt(root, g) }))
+			m.Item(loc.GitPullRebase()).Disabled(busy || !hasUpstream).OnClick(action(func() { a.pullRebaseAt(root, g) }))
+			if hasUpstream {
+				m.Item(loc.GitPush()).Disabled(busy).OnClick(action(func() { a.pushGitAt(root, g) }))
+			} else {
+				m.Item(loc.GitPublishMenu()).Disabled(busy || !canPublish).OnClick(action(func() { a.publishGitAt(root, g) }))
+			}
+			m.Item(loc.GitSyncMenu()).Disabled(busy || !hasUpstream).OnClick(action(func() { a.syncGitAt(root, g) }))
+			m.Separator()
+			m.Item(loc.GitFetch()).Disabled(busy).OnClick(action(func() { a.fetchGitAt(root) }))
+			m.Item(loc.GitFetchPrune()).Disabled(busy).OnClick(action(func() { a.fetchPruneAt(root) }))
+			m.Item(loc.GitFetchAll()).Disabled(busy).OnClick(action(func() { a.fetchAllAt(root) }))
+		}
 	}).Children(func() { icon(moreGitIcon, 15) })
 }
 
@@ -247,12 +653,13 @@ func (t *gitTimeline) locateHead() {
 			return
 		}
 	}
-	if t.hasMore() {
-		t.app.scm.allBranches.Set(false)
+	if t.hasMore() || t.app.scm.historyScope.Peek().Mode != gitview.HistoryAuto {
+		t.app.setHistoryScope(gitview.HistoryScope{Mode: gitview.HistoryAuto})
+		t.limit.Set(historyPage)
 		t.tree.ScrollTo(0, s.Start)
 		return
 	}
-	ui.Current().Toast(loc.GitNoBranchCommits())
+	t.app.notifyInfo("Git", loc.GitNoBranchCommits())
 }
 
 // Resolve a row's on-screen index through just the expanded subtrees.
@@ -533,6 +940,7 @@ func (t *gitTimeline) onHoverCommitRow(n *timelineNode, el ui.Element, in bool) 
 					return
 				}
 				t.app.prefetchCommitHoverData(t.root, n.commit.Hash, n.parent)
+				t.app.prefetchCommitAvatar(n.commit.AuthorEmail)
 			})
 		}
 		t.hoverOpenStop = c.After(delay, func() {
@@ -718,12 +1126,7 @@ func (t *gitTimeline) commitLine(n *timelineNode, el ui.Element) {
 	el.ContextMenu(func(m *ui.Menu) {
 		t.closeHover()
 		t.app.stylePopupMenu(m)
-		m.Item(loc.GitCopyCommitId()).OnClick(func() { ui.Current().WriteClipboard(c.Hash) })
-		m.Item(loc.GitCopySubject()).OnClick(func() { ui.Current().WriteClipboard(c.Subject) })
-		if len(c.Parents) > 1 {
-			m.Separator()
-			t.parentOptions(m, n)
-		}
+		t.buildCommitContextMenu(m, n)
 	})
 	ui.Text(n.title).Style(single, s.When(c.Head, s.FontWeight(s.Semibold)))
 	ui.Text(c.Author).Style(small, single, flex, s.Width(0))
@@ -736,24 +1139,17 @@ func (t *gitTimeline) commitLine(n *timelineNode, el ui.Element) {
 			}).
 			Children(func() { icon(diffIcon, 14) })
 	}
-	if len(c.Refs) == 0 && !c.Head {
+	badges := commitRefBadges(c, t.statusPeek(), n.scope, n.graph.color)
+	if len(badges) == 0 {
 		return
 	}
-	ref := "HEAD"
-	if len(c.Refs) > 0 {
-		ref = c.Refs[0]
-	}
-	if g := t.statusPeek(); c.Head && g != nil && !g.Detached {
-		ref = g.Branch
-	}
-	colorIdx := n.graph.color
+	primary := badges[0]
+	primaryColor := primary.color
 	ui.Row().Style(fixedRow, s.Height(19), s.PaddingX(5), s.Radius(10), s.Gap(3),
-		t.app.bg(func(p *themePalette) s.Color { return p.gitGraph[colorIdx%len(p.gitGraph)] }),
-		s.TextColor(s.Palette.AccentText)).Children(func() {
-		if c.Head {
-			icon(headIcon, 13)
-		}
-		ui.Text(ref).Style(single, s.MaxWidth(func() float32 {
+		t.app.bg(func(p *themePalette) s.Color { return p.gitGraph[primaryColor%len(p.gitGraph)] }),
+		s.TextColor(s.Palette.AccentText)).Tooltip(primary.label).Children(func() {
+		icon(refBadgeIcon(primary.kind), 13)
+		ui.Text(primary.label).Style(single, s.MaxWidth(func() float32 {
 			w := float32(0)
 			if t.listSize != nil {
 				w = t.listSize.Get().Width
@@ -764,13 +1160,22 @@ func (t *gitTimeline) commitLine(n *timelineNode, el ui.Element) {
 			return min(280, w*0.28)
 		}), s.FontSize(12))
 	})
-	if c.HasRemote {
-		ui.Row().Style(fixedRow, s.Height(18), s.PaddingX(3), s.Radius(10), t.app.bg(tpPurple),
-			s.TextColor(s.Palette.AccentText)).Children(func() {
-			icon(remoteIcon, 13)
+	const maxSecondaryIcons = 2
+	secondary := badges[1:]
+	shownSecondary := secondary
+	if len(shownSecondary) > maxSecondaryIcons {
+		shownSecondary = shownSecondary[:maxSecondaryIcons]
+	}
+	for _, b := range shownSecondary {
+		colIdx := b.color
+		ui.Row().Style(fixedRow, s.Width(19), s.Height(19), s.Justify(s.Center), s.Radius(10),
+			t.app.bg(func(p *themePalette) s.Color { return p.gitGraph[colIdx%len(p.gitGraph)] }),
+			s.TextColor(s.Palette.AccentText)).Tooltip(b.label).Children(func() {
+			icon(refBadgeIcon(b.kind), 13)
 		})
-	} else if len(c.Refs) > 1 {
-		ui.Textf("+%d", len(c.Refs)-1).Style(small, s.NoShrink(true))
+	}
+	if extra := len(secondary) - len(shownSecondary); extra > 0 {
+		ui.Textf("+%d", extra).Style(small, s.NoShrink(true))
 	}
 }
 
@@ -786,12 +1191,498 @@ func formatCommitHoverTime(date, now time.Time) string {
 	return ago + " (" + abs + ")"
 }
 
+const (
+	commitAvatarTimeout  = 5 * time.Second
+	commitAvatarMaxBytes = 512 << 10
+)
+
+func commitAuthorAvatarURL(email string) string {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" || email == "not.committed.yet" {
+		return ""
+	}
+	local, domain, ok := strings.Cut(email, "@")
+	if !ok || local == "" || domain == "" || strings.ContainsAny(email, " \t\r\n<>") {
+		return ""
+	}
+	if domain == "localhost" || domain == "example.com" || domain == "example.org" ||
+		domain == "example.net" || strings.HasSuffix(domain, ".localhost") ||
+		strings.HasSuffix(domain, ".invalid") || strings.HasSuffix(domain, ".local") ||
+		strings.HasSuffix(domain, ".test") {
+		return ""
+	}
+	if domain == "users.noreply.github.com" {
+		if idPart, _, hasPlus := strings.Cut(local, "+"); hasPlus && idPart != "" && strings.Trim(idPart, "0123456789") == "" {
+			return "https://avatars.githubusercontent.com/u/" + idPart + "?s=40"
+		}
+		if isGitHubLogin(local) {
+			return "https://github.com/" + local + ".png?size=40"
+		}
+		return ""
+	}
+	sum := sha256.Sum256([]byte(email))
+	return "https://www.gravatar.com/avatar/" + hex.EncodeToString(sum[:]) + "?s=40&d=404"
+}
+
+func isGitHubLogin(s string) bool {
+	if s == "" || len(s) > 39 || s[0] == '-' || s[len(s)-1] == '-' {
+		return false
+	}
+	for i := range len(s) {
+		c := s[i]
+		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *app) commitAvatarHTTPClient() *http.Client {
+	if a.avatarClient != nil {
+		return a.avatarClient
+	}
+	if a.commitCards.avatarClient == nil {
+		client := newSafeRemoteImageClient()
+		client.Timeout = commitAvatarTimeout
+		a.commitCards.avatarClient = client
+	}
+	return a.commitCards.avatarClient
+}
+
+func (a *app) prefetchCommitAvatar(email string) {
+	key := strings.ToLower(strings.TrimSpace(email))
+	avatarURL := commitAuthorAvatarURL(key)
+	if avatarURL == "" {
+		return
+	}
+	if a.commitCards.avatar(key).loaded || a.commitCards.avatarInFly[key] {
+		return
+	}
+	if a.commitCards.avatarInFly == nil {
+		a.commitCards.avatarInFly = make(map[string]bool)
+	}
+	a.commitCards.avatarInFly[key] = true
+	client := a.commitAvatarHTTPClient()
+	uiCtx := ui.Current()
+	go func() {
+		var src ui.ImageSource
+		ctx, cancel := context.WithTimeout(context.Background(), commitAvatarTimeout)
+		defer cancel()
+		if req, err := http.NewRequestWithContext(ctx, http.MethodGet, avatarURL, nil); err == nil {
+			req.Header.Set("Accept", "image/*")
+			if resp, err := client.Do(req); err == nil {
+				defer resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					if data, err := io.ReadAll(io.LimitReader(resp.Body, commitAvatarMaxBytes+1)); err == nil &&
+						len(data) > 0 && len(data) <= commitAvatarMaxBytes {
+						if decoded, err := decodeImagePreview("avatar.bin", data); err == nil {
+							src = decoded.src
+						}
+					}
+				}
+			}
+		}
+		uiCtx.Post(func() {
+			a.commitCards.finishAvatar(key, commitAvatarEntry{loaded: true, src: src})
+		})
+	}()
+}
+
+func (a *app) loadCommitAuthorAvatar(email string) *ui.Signal[ui.ImageSource] {
+	key := strings.ToLower(strings.TrimSpace(email))
+	entry := a.commitCards.avatar(key)
+	sig := ui.NewSignal[ui.ImageSource](entry.src)
+	if entry.loaded || commitAuthorAvatarURL(key) == "" {
+		return sig
+	}
+	a.prefetchCommitAvatar(key)
+	alive := true
+	ui.OnCleanup(func() { alive = false })
+	a.commitCards.addAvatarWaiter(key, func(res commitAvatarEntry) {
+		if alive && res.src != nil {
+			sig.Set(res.src)
+		}
+	})
+	return sig
+}
+
+func (a *app) renderCommitAuthorAvatar(email string) {
+	avatarSig := a.loadCommitAuthorAvatar(email)
+	ui.Show(func() bool { return avatarSig.Get() != nil }, func() {
+		ui.Image(avatarSig.Get).Fit(ui.Cover).Style(s.Width(16), s.Height(16), s.Radius(3), s.NoShrink(true))
+	}, func() {
+		icon(accountIcon, 14).Style(s.TextColor(ink))
+	})
+}
+
+func (a *app) renderCommitRefBadges(badges []commitRefBadge) {
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(5)).Children(func() {
+		for _, b := range badges {
+			colIdx := b.color
+			ui.Row().Style(fixedRow, s.Height(20), s.PaddingX(7), s.Radius(10), s.Gap(4),
+				a.bg(func(p *themePalette) s.Color { return p.gitGraph[colIdx%len(p.gitGraph)] }),
+				s.TextColor(s.Palette.AccentText)).Children(func() {
+				icon(refBadgeIcon(b.kind), 13)
+				ui.Text(b.label).Style(single, s.FontSize(11.5))
+			})
+		}
+	})
+}
+
+type commitCoAuthor struct {
+	Name  string
+	Email string
+}
+
+func parseCommitCoAuthors(body string) []commitCoAuthor {
+	if body == "" {
+		return nil
+	}
+	var result []commitCoAuthor
+	seen := make(map[string]bool)
+	for line := range strings.SplitSeq(body, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if len(trimmed) <= len("co-authored-by:") || !strings.EqualFold(trimmed[:len("co-authored-by:")], "co-authored-by:") {
+			continue
+		}
+		rest := strings.TrimSpace(trimmed[len("co-authored-by:"):])
+		if rest == "" {
+			continue
+		}
+		var name, email string
+		if open := strings.LastIndexByte(rest, '<'); open >= 0 {
+			if closeIdx := strings.IndexByte(rest[open:], '>'); closeIdx > 1 {
+				name = strings.TrimSpace(rest[:open])
+				email = strings.TrimSpace(rest[open+1 : open+closeIdx])
+			}
+		}
+		if name == "" {
+			name = rest
+		}
+		key := strings.ToLower(name) + "\x00" + strings.ToLower(email)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		result = append(result, commitCoAuthor{Name: name, Email: email})
+	}
+	return result
+}
+
+var (
+	commitAngleEmailRe = regexp.MustCompile(`<([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})>`)
+	commitBareURLRe    = regexp.MustCompile(`https?://[^\s<>"'` + "`" + `\]]+`)
+	commitIssueRefRe   = regexp.MustCompile(`#(\d{1,7})\b`)
+)
+
+func isCommitMarkdownBlockLine(trimmed string) bool {
+	if trimmed == "" {
+		return true
+	}
+	if strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, ">") || strings.HasPrefix(trimmed, "```") {
+		return true
+	}
+	if len(trimmed) >= 2 && (trimmed[0] == '*' || trimmed[0] == '-' || trimmed[0] == '+') && trimmed[1] == ' ' {
+		return true
+	}
+	if isCommitHorizontalRule(trimmed) {
+		return true
+	}
+	// Ordered list item (e.g. "1. foo")
+	i := 0
+	for i < len(trimmed) && trimmed[i] >= '0' && trimmed[i] <= '9' {
+		i++
+	}
+	return i > 0 && i+1 < len(trimmed) && (trimmed[i] == '.' || trimmed[i] == ')') && trimmed[i+1] == ' '
+}
+
+func isCommitHorizontalRule(trimmed string) bool {
+	return len(trimmed) >= 3 && strings.Trim(trimmed, "-") == ""
+}
+
+func trimTrailingURLPunct(raw string) (cleaned, trailing string) {
+	end := len(raw)
+	for end > 0 {
+		ch := raw[end-1]
+		switch ch {
+		case '.', ',', ';', ':', '!', '?':
+			end--
+		case ')':
+			if strings.Count(raw[:end], "(") < strings.Count(raw[:end], ")") {
+				end--
+			} else {
+				return raw[:end], raw[end:]
+			}
+		default:
+			return raw[:end], raw[end:]
+		}
+	}
+	return raw[:end], raw[end:]
+}
+
+func linkifyCommitPlainSegment(seg string, remote gitview.RemoteCommitLink) string {
+	// 1. Replace <email@domain> with a clean clickable mailto link (removing raw angle brackets).
+	seg = commitAngleEmailRe.ReplaceAllStringFunc(seg, func(match string) string {
+		addr := match[1 : len(match)-1]
+		return "[" + addr + "](mailto:" + addr + ")"
+	})
+
+	// 2. Linkify bare http(s):// URLs while preserving any markdown links already created.
+	var urlOut strings.Builder
+	pos := 0
+	for pos < len(seg) {
+		if seg[pos] == '[' {
+			if closeBracket := strings.IndexByte(seg[pos+1:], ']'); closeBracket >= 0 {
+				afterBracket := pos + 1 + closeBracket + 1
+				if afterBracket < len(seg) && seg[afterBracket] == '(' {
+					if closeParen := strings.IndexByte(seg[afterBracket+1:], ')'); closeParen >= 0 {
+						end := afterBracket + 1 + closeParen + 1
+						urlOut.WriteString(seg[pos:end])
+						pos = end
+						continue
+					}
+				}
+			}
+		}
+		loc := commitBareURLRe.FindStringIndex(seg[pos:])
+		if loc == nil {
+			urlOut.WriteString(seg[pos:])
+			break
+		}
+		start, end := pos+loc[0], pos+loc[1]
+		// Do not re-linkify a URL inside a markdown link destination "(https://...)".
+		if start > 0 && seg[start-1] == '(' {
+			urlOut.WriteString(seg[pos:end])
+			pos = end
+			continue
+		}
+		urlOut.WriteString(seg[pos:start])
+		cleaned, trailing := trimTrailingURLPunct(seg[start:end])
+		urlOut.WriteString("[")
+		urlOut.WriteString(cleaned)
+		urlOut.WriteString("](")
+		urlOut.WriteString(cleaned)
+		urlOut.WriteString(")")
+		urlOut.WriteString(trailing)
+		pos = end
+	}
+	seg = urlOut.String()
+
+	// 3. Linkify #123 PR/issue references when a recognized remote exists.
+	if remote.URL == "" || !strings.Contains(seg, "#") {
+		return seg
+	}
+	var out strings.Builder
+	pos = 0
+	for pos < len(seg) {
+		// Skip already-constructed markdown links "[...](...)".
+		if seg[pos] == '[' {
+			if closeBracket := strings.IndexByte(seg[pos+1:], ']'); closeBracket >= 0 {
+				afterBracket := pos + 1 + closeBracket + 1
+				if afterBracket < len(seg) && seg[afterBracket] == '(' {
+					if closeParen := strings.IndexByte(seg[afterBracket+1:], ')'); closeParen >= 0 {
+						end := afterBracket + 1 + closeParen + 1
+						out.WriteString(seg[pos:end])
+						pos = end
+						continue
+					}
+				}
+			}
+		}
+		loc := commitIssueRefRe.FindStringSubmatchIndex(seg[pos:])
+		if loc == nil {
+			out.WriteString(seg[pos:])
+			break
+		}
+		start, end := pos+loc[0], pos+loc[1]
+		num := seg[pos+loc[2] : pos+loc[3]]
+		validPrefix := start == 0
+		if !validPrefix {
+			prev := seg[start-1]
+			validPrefix = prev == ' ' || prev == '\t' || prev == '(' || prev == '[' || prev == ',' || prev == ':' || prev == '/' || strings.HasSuffix(seg[:start], "（")
+		}
+		issueURL := ""
+		if validPrefix {
+			issueURL = gitview.ResolveRemoteIssueURL(remote, num)
+		}
+		if issueURL == "" {
+			out.WriteString(seg[pos:end])
+			pos = end
+			continue
+		}
+		out.WriteString(seg[pos:start])
+		out.WriteString("[#")
+		out.WriteString(num)
+		out.WriteString("](")
+		out.WriteString(issueURL)
+		out.WriteString(")")
+		pos = end
+	}
+	return out.String()
+}
+
+func linkifyCommitLine(line string, remote gitview.RemoteCommitLink) string {
+	if !strings.ContainsAny(line, "<#:") {
+		return line
+	}
+	var out strings.Builder
+	pos := 0
+	for pos < len(line) {
+		tick := strings.IndexByte(line[pos:], '`')
+		if tick < 0 {
+			out.WriteString(linkifyCommitPlainSegment(line[pos:], remote))
+			break
+		}
+		out.WriteString(linkifyCommitPlainSegment(line[pos:pos+tick], remote))
+		start := pos + tick
+		closeTick := strings.IndexByte(line[start+1:], '`')
+		if closeTick < 0 {
+			out.WriteString(line[start:])
+			break
+		}
+		end := start + 1 + closeTick + 1
+		out.WriteString(line[start:end])
+		pos = end
+	}
+	return out.String()
+}
+
+func formatCommitMarkdown(text string, remote gitview.RemoteCommitLink) string {
+	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
+	if text == "" {
+		return ""
+	}
+	rawLines := strings.Split(text, "\n")
+	out := make([]string, 0, len(rawLines))
+	inFence := false
+	for i, line := range rawLines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") {
+			inFence = !inFence
+			out = append(out, line)
+			continue
+		}
+		if inFence {
+			out = append(out, line)
+			continue
+		}
+		if isCommitHorizontalRule(trimmed) {
+			if len(out) > 0 && strings.TrimSpace(out[len(out)-1]) != "" {
+				out = append(out, "")
+			}
+			out = append(out, "---")
+			continue
+		}
+		formatted := linkifyCommitLine(line, remote)
+		// Preserve single line breaks inside trailer/paragraph lines (e.g. Co-authored-by / Agent-Logs-Url).
+		if trimmed != "" && !isCommitMarkdownBlockLine(trimmed) && i+1 < len(rawLines) {
+			nextTrimmed := strings.TrimSpace(rawLines[i+1])
+			if nextTrimmed != "" && !isCommitMarkdownBlockLine(nextTrimmed) {
+				formatted += "  "
+			}
+		}
+		out = append(out, formatted)
+	}
+	return strings.Join(out, "\n")
+}
+
+func (a *app) renderCommitMarkdown(content string, fontSize float32, closeCard func()) {
+	if content == "" {
+		return
+	}
+	p := a.palette()
+	var headings [6]markdown.HeadingStyle
+	for i := range headings {
+		headings[i] = markdown.HeadingStyle{
+			Size:   1.05,
+			Weight: s.Semibold,
+			Color:  p.bright,
+			Top:    0.35,
+			Bottom: 0.2,
+		}
+	}
+	theme := &markdown.Theme{
+		FontSize:            fontSize,
+		CodeFont:            codeFont.Family,
+		LineHeight:          1.45,
+		CodeLineHeight:      1.4,
+		CodeSize:            0.94,
+		InlineCodeSize:      0.92,
+		Text:                ink,
+		Muted:               muted,
+		Link:                p.link,
+		Strong:              p.bright,
+		Code:                p.bright,
+		CodeBackground:      p.codeInlineBG,
+		Rule:                p.hoverCardDivider,
+		BlockSpacing:        0.45,
+		Headings:            headings,
+		CodeBlockBackground: p.hoverCardBG,
+		CodeBlockBorder:     s.RGBA(0, 0, 0, 0),
+		CodeBlockPadding:    0.001,
+		CodeBlockRadius:     0,
+		CodeColors:          hoverMarkdownCodeColorsFor(p.codeTheme),
+	}
+	opts := &markdown.Options{
+		Theme:    theme,
+		WrapCode: true,
+		OnLink: func(dest string) bool {
+			if closeCard != nil {
+				closeCard()
+			}
+			if dest != "" && ui.SafeToOpen(dest) {
+				ui.Current().OpenURL(dest)
+			}
+			return true
+		},
+	}
+	markdown.View(content, opts).Style(s.Width(s.Fill))
+}
+
+func (a *app) renderCommitCoAuthors(detailSig *ui.Signal[timelineCommitDetail]) {
+	ui.DynamicOn(detailSig.Get, func(d timelineCommitDetail) {
+		if !d.ok || d.details.Body == "" {
+			return
+		}
+		coAuthors := parseCommitCoAuthors(d.details.Body)
+		if len(coAuthors) == 0 {
+			return
+		}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+			for _, co := range coAuthors {
+				ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(5)).Children(func() {
+					a.renderCommitAuthorAvatar(co.Email)
+					ui.Text(co.Name).Style(single, s.FontSize(12.5), s.FontWeight(s.Semibold), a.fg(tpLink))
+					ui.Text("(" + loc.GitCoAuthor() + ")").Style(single, s.FontSize(12), s.Italic(true), s.TextColor(muted))
+				})
+			}
+		})
+	})
+}
+
+func (a *app) renderCommitSubject(titleFn func() string, remoteSig *ui.Signal[gitview.RemoteCommitLink], fontSize float32, semibold bool, closeCard func()) {
+	ui.DynamicOn(remoteSig.Get, func(remote gitview.RemoteCommitLink) {
+		raw := titleFn()
+		formatted := linkifyCommitLine(raw, remote)
+		if formatted != raw {
+			a.renderCommitMarkdown(formatted, fontSize, closeCard)
+			return
+		}
+		attrs := []s.Attr{s.Width(s.Fill), s.FontSize(fontSize), s.LineHeight(1.4), s.TextColor(ink)}
+		if semibold {
+			attrs = append(attrs, s.FontWeight(s.Semibold))
+		}
+		ui.Text(titleFn).Selectable().Style(attrs...)
+	})
+}
+
 type commitHoverCardSpec struct {
 	hash          string
 	author        string
+	authorEmail   string
 	date          time.Time
 	title         func() string
-	refs          []string
+	refBadges     []commitRefBadge
 	compareParent string
 	detail        *ui.Signal[timelineCommitDetail]
 	remote        *ui.Signal[gitview.RemoteCommitLink]
@@ -985,9 +1876,9 @@ func (a *app) renderCommitHoverCardBody(spec commitHoverCardSpec) {
 				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(5)).Children(func() {
 					if author != "" {
 						ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
-							icon(accountIcon, 14).Style(s.TextColor(ink))
+							a.renderCommitAuthorAvatar(spec.authorEmail)
 							ui.Row().Style(fixedRow, s.Gap(0)).Children(func() {
-								ui.Text(author).Style(single, s.FontSize(12.5), a.fg(tpLink))
+								ui.Text(author).Style(single, s.FontSize(12.5), s.FontWeight(s.Semibold), a.fg(tpLink))
 								if when != "" {
 									ui.Text(",").Style(single, s.FontSize(12.5), s.TextColor(ink))
 								}
@@ -1002,26 +1893,24 @@ func (a *app) renderCommitHoverCardBody(spec commitHoverCardSpec) {
 					}
 				})
 			}
-			ui.Text(spec.title).Selectable().Style(s.Width(s.Fill), s.FontSize(13), s.LineHeight(1.4), s.TextColor(ink))
+			a.renderCommitCoAuthors(spec.detail)
+			a.renderCommitSubject(spec.title, spec.remote, 13, false, spec.closeCard)
 			ui.Show(func() bool {
 				d := spec.detail.Get()
 				return d.ok && d.details.Body != ""
 			}, func() {
-				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(140)).Children(func() {
-					ui.Text(func() string { return spec.detail.Get().details.Body }).Selectable().
-						Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.4), s.TextColor(muted))
+				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(260)).Children(func() {
+					ui.DynamicOn(func() string {
+						d := spec.detail.Get()
+						if !d.ok || d.details.Body == "" {
+							return ""
+						}
+						return formatCommitMarkdown(d.details.Body, spec.remote.Get())
+					}, func(md string) {
+						a.renderCommitMarkdown(md, 12.5, spec.closeCard)
+					})
 				})
 			})
-			if len(spec.refs) > 0 {
-				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(4), s.PaddingTop(1)).Children(func() {
-					for _, ref := range spec.refs {
-						ui.Row().Style(fixedRow, s.Height(18), s.PaddingX(6), s.Radius(9),
-							s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
-							ui.Text(ref).Style(single, s.FontSize(11), s.TextColor(ink))
-						})
-					}
-				})
-			}
 			if spec.compareParent != "" {
 				ui.Text(func() string { return loc.GitCompareParent(shortCommitHash(spec.compareParent)) }).
 					Style(single, s.FontSize(11.5), s.TextColor(muted))
@@ -1053,6 +1942,14 @@ func (a *app) renderCommitHoverCardBody(spec commitHoverCardSpec) {
 				})
 			})
 		})
+
+		// Section 3: colored reference pills with icons (HEAD, local/remote branches, tags).
+		if len(spec.refBadges) > 0 {
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
+			ui.Box().Style(s.Width(s.Fill), s.Padding(8, 12)).Children(func() {
+				a.renderCommitRefBadges(spec.refBadges)
+			})
+		}
 
 		// Section 3: commit hash copy button + optional remote link + optional actions.
 		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
@@ -1164,9 +2061,10 @@ func (t *gitTimeline) renderCommitHoverCard(n *timelineNode, trigger, panel ui.E
 		t.app.renderCommitHoverCardBody(commitHoverCardSpec{
 			hash:          c.Hash,
 			author:        c.Author,
+			authorEmail:   c.AuthorEmail,
 			date:          c.Date,
 			title:         n.title,
-			refs:          c.Refs,
+			refBadges:     allCommitRefBadges(c, t.statusPeek(), n.graph.color),
 			compareParent: compareParent,
 			detail:        detailSig,
 			remote:        remoteSig,
@@ -1209,9 +2107,9 @@ func (t *gitTimeline) renderDetailPane(containerSize ui.Reader[ui.Size]) {
 					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(5)).Children(func() {
 						if author != "" {
 							ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
-								icon(accountIcon, 14).Style(s.TextColor(ink))
+								a.renderCommitAuthorAvatar(c.AuthorEmail)
 								ui.Row().Style(fixedRow, s.Gap(0)).Children(func() {
-									ui.Text(author).Style(single, s.FontSize(12.5), a.fg(tpLink))
+									ui.Text(author).Style(single, s.FontSize(12.5), s.FontWeight(s.Semibold), a.fg(tpLink))
 									if when != "" {
 										ui.Text(",").Style(single, s.FontSize(12.5), s.TextColor(ink))
 									}
@@ -1227,29 +2125,26 @@ func (t *gitTimeline) renderDetailPane(containerSize ui.Reader[ui.Size]) {
 					})
 				}
 
-				ui.Text(n.title).Selectable().Style(s.Width(s.Fill), s.FontSize(13.5), s.FontWeight(s.Semibold), s.LineHeight(1.4), s.TextColor(ink))
+				a.renderCommitCoAuthors(detailSig)
+				a.renderCommitSubject(n.title, remoteSig, 13.5, true, nil)
 
 				ui.Show(func() bool {
 					d := detailSig.Get()
 					return d.ok && d.details.Body != ""
 				}, func() {
-					ui.Text(func() string { return detailSig.Get().details.Body }).Selectable().
-						Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.45), s.TextColor(muted))
+					ui.DynamicOn(func() string {
+						d := detailSig.Get()
+						if !d.ok || d.details.Body == "" {
+							return ""
+						}
+						return formatCommitMarkdown(d.details.Body, remoteSig.Get())
+					}, func(md string) {
+						a.renderCommitMarkdown(md, 12.5, nil)
+					})
 				})
 
-				refs := c.Refs
-				if len(refs) == 0 && c.Head {
-					refs = []string{"HEAD"}
-				}
-				if len(refs) > 0 {
-					ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(4)).Children(func() {
-						for _, ref := range refs {
-							ui.Row().Style(fixedRow, s.Height(18), s.PaddingX(6), s.Radius(9),
-								s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
-								ui.Text(ref).Style(single, s.FontSize(11), s.TextColor(ink))
-							})
-						}
-					})
+				if badges := allCommitRefBadges(c, t.statusPeek(), n.graph.color); len(badges) > 0 {
+					a.renderCommitRefBadges(badges)
 				}
 
 				ui.Row().Style(fixedRow, s.Width(s.Fill), s.Wrap(true), s.Gap(6)).Children(func() {

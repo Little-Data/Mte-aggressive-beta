@@ -46,7 +46,7 @@ func (a *app) captureSession(discard bool) *workspaceSession {
 				continue
 			}
 			// Git diffs, transient binary notices, and management tabs are not persisted as editable files.
-			if d.workspaceTrust || d.diff != nil || d.isGitPreview() || d.binaryNotice != nil || d.forcedBinary || discard && d.isUntitled() {
+			if d.workspaceTrust || d.diff != nil || d.multiDiff != nil || d.isGitPreview() || d.binaryNotice != nil || d.forcedBinary || discard && d.isUntitled() {
 				continue
 			}
 			key := fileKey{path: d.path}
@@ -97,6 +97,7 @@ func (a *app) captureSession(discard bool) *workspaceSession {
 			s.Aux = append(s.Aux, auxLayout)
 		}
 	}
+	s.GitHistoryScopes = a.snapshotGitHistoryScopes()
 	return s
 }
 

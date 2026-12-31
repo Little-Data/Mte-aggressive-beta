@@ -12,6 +12,20 @@ import (
 	"mte/internal/loc"
 )
 
+const (
+	titleMenuMinWidth       = 260
+	titleMenuMaxWidth       = 320
+	titleOverflowMinWidth   = 148
+	titleOverflowMaxWidth   = 180
+	titlePrefsMinWidth      = 220
+	titlePrefsMaxWidth      = 260
+	submenuLayerMargin      = 4
+	submenuLayerGap         = 2
+	recentMenuMinCap        = 200
+	recentMenuMaxCap        = 420
+	defaultTitleMenuAnchorX = 38
+)
+
 var (
 	titleMenuButtonStyle = s.Of(
 		action,
@@ -20,16 +34,23 @@ var (
 		s.FontSize(13),
 		s.TextColor(ink),
 	)
-	titleMenuPanelStyle = s.Of(s.MinWidth(260), s.Padding(4), s.Radius(6))
-	titleMenuItemStyle  = popupMenuItemStyle
-	titleMenuSepStyle   = popupMenuSepStyle
+	titleMenuPanelStyle       = s.Of(s.MinWidth(titleMenuMinWidth), s.Padding(4), s.Radius(6))
+	titleOverflowPanelStyle   = s.Of(s.MinWidth(titleOverflowMinWidth), s.Padding(4), s.Radius(6))
+	titleMenuItemStyle        = popupMenuItemStyle
+	titleMenuAlignedItemStyle = s.PaddingLeft(popupMenuAlignedPadLeft)
+	titleMenuSepStyle         = popupMenuSepStyle
 )
 
+type titleMenuContext struct {
+	parentLeft float32
+}
+
 type titleMenuEntry struct {
-	label    string
-	mnemonic rune
-	key      ui.Key
-	build    func(*ui.Menu)
+	label     string
+	mnemonic  rune
+	key       ui.Key
+	hasChecks bool
+	build     func(*ui.Menu, titleMenuContext)
 }
 
 func (e titleMenuEntry) displayLabel() string {
@@ -128,13 +149,44 @@ func (a *app) titleBrandIcon() {
 
 func (a *app) titleMenus() []titleMenuEntry {
 	return []titleMenuEntry{
-		{label: loc.File(), mnemonic: 'F', key: ui.KeyF, build: a.buildFileMenu},
-		{label: loc.CmdEdit(), mnemonic: 'E', key: ui.KeyE, build: a.buildEditMenu},
-		{label: loc.CmdSelection(), mnemonic: 'S', key: ui.KeyS, build: a.buildSelectionMenu},
-		{label: loc.View(), mnemonic: 'V', key: ui.KeyV, build: a.buildViewMenu},
-		{label: loc.CmdGo(), mnemonic: 'G', key: ui.KeyG, build: a.buildGoMenu},
-		{label: loc.Terminal(), mnemonic: 'T', key: ui.KeyT, build: a.buildTerminalMenu},
+		{label: loc.File(), mnemonic: 'F', key: ui.KeyF, hasChecks: true, build: a.buildFileMenu},
+		{label: loc.CmdEdit(), mnemonic: 'E', key: ui.KeyE, build: func(m *ui.Menu, _ titleMenuContext) { a.buildEditMenu(m) }},
+		{label: loc.CmdSelection(), mnemonic: 'S', key: ui.KeyS, build: func(m *ui.Menu, _ titleMenuContext) { a.buildSelectionMenu(m) }},
+		{label: loc.View(), mnemonic: 'V', key: ui.KeyV, hasChecks: true, build: func(m *ui.Menu, _ titleMenuContext) { a.buildViewMenu(m) }},
+		{label: loc.CmdGo(), mnemonic: 'G', key: ui.KeyG, build: func(m *ui.Menu, _ titleMenuContext) { a.buildGoMenu(m) }},
+		{label: loc.Terminal(), mnemonic: 'T', key: ui.KeyT, build: func(m *ui.Menu, _ titleMenuContext) { a.buildTerminalMenu(m) }},
 	}
+}
+
+func (a *app) buildTitleMenu(entry titleMenuEntry, m *ui.Menu, anchor ui.Element, fromOverflow bool) {
+	anchorX := anchor.Bounds().X
+	if anchorX <= 0 {
+		anchorX = defaultTitleMenuAnchorX
+	}
+	parentLeft := anchorX
+	if fromOverflow {
+		parentLeft = anchorX + titleOverflowMinWidth - 5 + submenuLayerGap
+	}
+	entry.build(m, titleMenuContext{parentLeft: parentLeft})
+	m.MaxWidth(titleMenuMaxWidth).Style(s.MinWidth(titleMenuMinWidth))
+	if !entry.hasChecks {
+		m.ItemStyle(titleMenuAlignedItemStyle)
+	}
+}
+
+func recentMenuWidthLimits(winW, parentLeft, parentW float32) (minW, maxW float32) {
+	if winW <= 0 {
+		return recentMenuMinCap, recentMenuMaxCap
+	}
+	right := winW - submenuLayerMargin - (parentLeft + parentW + submenuLayerGap)
+	left := parentLeft - submenuLayerGap - submenuLayerMargin
+	room := max(right, left)
+	if room <= 0 {
+		return 120, 120
+	}
+	maxW = min(recentMenuMaxCap, room)
+	minW = min(recentMenuMinCap, maxW)
+	return minW, maxW
 }
 
 func (a *app) titleMenuBar(visibleCount *ui.Memo[int]) {
@@ -196,13 +248,17 @@ func (a *app) titleMenuBar(visibleCount *ui.Memo[int]) {
 	ui.Row().Role(ui.RoleMenuBar).Label(loc.MenuBar()).Style(fixedRow, s.Gap(2)).Children(func() {
 		for i, entry := range menus {
 			idx := i
+			entry := entry
 			open := opens[idx]
 			display := entry.displayLabel()
-			ui.ButtonBase().Label(display).KeepFocus().
+			var btn ui.Element
+			btn = ui.ButtonBase().Label(display).KeepFocus().
 				Hidden(func() bool { return idx >= visibleCount.Get() }).
 				Style(titleMenuButtonStyle, a.whenTheme(open.Get, tpTitleMenuOpen)).
 				OnHover(switchOnHover(idx)).
-				PopoverMenuButton(entry.build, ui.PopoverMenuButtonOptions{
+				PopoverMenuButton(func(m *ui.Menu) {
+					a.buildTitleMenu(entry, m, btn, false)
+				}, ui.PopoverMenuButtonOptions{
 					Placement: ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true},
 					Open:      open,
 					Panel:     titleMenuPanelStyle,
@@ -213,7 +269,8 @@ func (a *app) titleMenuBar(visibleCount *ui.Memo[int]) {
 			})
 		}
 		moreOpen := opens[moreIdx]
-		ui.ButtonBase().Label(loc.MoreMenus()).Tooltip(func() string {
+		var moreBtn ui.Element
+		moreBtn = ui.ButtonBase().Label(loc.MoreMenus()).Tooltip(func() string {
 			if visibleCount.Get() == 0 {
 				return loc.MenuBar()
 			}
@@ -223,14 +280,18 @@ func (a *app) titleMenuBar(visibleCount *ui.Memo[int]) {
 			Style(tool, s.TextColor(ink), a.whenTheme(moreOpen.Get, tpTitleMenuOpen)).
 			OnHover(switchOnHover(moreIdx)).
 			PopoverMenuButton(func(m *ui.Menu) {
+				m.MaxWidth(titleOverflowMaxWidth)
 				start := min(max(visibleCount.Get(), 0), len(menus))
 				for _, entry := range menus[start:] {
-					m.Submenu(entry.displayLabel(), entry.build)
+					entry := entry
+					m.Submenu(entry.displayLabel(), func(sub *ui.Menu) {
+						a.buildTitleMenu(entry, sub, moreBtn, true)
+					})
 				}
 			}, ui.PopoverMenuButtonOptions{
 				Placement: ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true},
 				Open:      moreOpen,
-				Panel:     titleMenuPanelStyle,
+				Panel:     titleOverflowPanelStyle,
 				Item:      titleMenuItemStyle,
 				Separator: titleMenuSepStyle,
 			}).Children(func() {
@@ -260,7 +321,7 @@ func (a *app) titleEditorMenuItem(m *ui.Menu, label string, cmd editor.Command, 
 	it.OnClick(func() { a.runEditorMenuCommand(cmd) })
 }
 
-func (a *app) buildFileMenu(m *ui.Menu) {
+func (a *app) buildFileMenu(m *ui.Menu, ctx titleMenuContext) {
 	actions := a.desktopActions()
 	item := func(label, id string) *ui.MenuItem {
 		return a.titleMenuItem(m, label, id, actions.disabled(id))
@@ -271,7 +332,9 @@ func (a *app) buildFileMenu(m *ui.Menu) {
 	item(loc.OpenFileMenu(), "workbench.openFile")
 	item(loc.OpenFolderMenu(), "workbench.openFolder")
 	item(loc.OpenFolderNewWindow(), "workbench.openFolderNewWindow")
-	m.Submenu(loc.OpenRecent(), a.buildRecentMenu)
+	m.Submenu(loc.OpenRecent(), func(sub *ui.Menu) {
+		a.buildRecentMenu(sub, ctx.parentLeft)
+	})
 	m.Separator()
 	item(loc.Save(), "workbench.save")
 	item(loc.SaveAs(), "workbench.saveAs")
@@ -296,6 +359,7 @@ func (a *app) buildFileMenu(m *ui.Menu) {
 }
 
 func (a *app) buildPreferencesMenu(m *ui.Menu) {
+	m.MaxWidth(titlePrefsMaxWidth).Style(s.MinWidth(titlePrefsMinWidth))
 	a.titleMenuItem(m, loc.AppSettings(), "workbench.settings", false)
 	a.titleMenuItem(m, loc.KeyboardShortcuts(), "workbench.keys", false)
 	m.Item(loc.ConfigureSnippets()).OnClick(func() {
@@ -332,7 +396,13 @@ func (a *app) buildPreferencesMenu(m *ui.Menu) {
 	}
 }
 
-func (a *app) buildRecentMenu(m *ui.Menu) {
+func (a *app) buildRecentMenu(m *ui.Menu, parentLeft float32) {
+	var winW float32
+	if c := ui.Current(); c != nil {
+		winW = c.Size().Peek().Width
+	}
+	minW, maxW := recentMenuWidthLimits(winW, parentLeft, titleMenuMaxWidth)
+	m.MaxWidth(maxW).Style(s.MinWidth(minW))
 	var paths []string
 	if a.history != nil && a.history.recent != nil {
 		for _, entry := range a.history.recent.Get() {
@@ -347,7 +417,7 @@ func (a *app) buildRecentMenu(m *ui.Menu) {
 	limit := min(10, len(paths))
 	for _, p := range paths[:limit] {
 		path := p
-		m.Item(formatRecentMenuLabel(path, home)).OnClick(func() {
+		m.Item(formatRecentMenuLabel(path, home)).Tooltip(path).OnClick(func() {
 			if a.canRunMenu(false) {
 				a.openPath(path)
 			}
@@ -517,6 +587,7 @@ func (a *app) buildViewMenu(m *ui.Menu) {
 	}
 	item(pin, "workbench.pin")
 	m.Separator()
+	item(loc.ToggleAlwaysOnTop(), "workbench.alwaysOnTop").Checked(actions.alwaysOnTop)
 	m.Item(loc.CmdFullScreen()).Trailing("F11").Disabled(a.win == nil).OnClick(func() {
 		if a.win != nil {
 			a.win.ToggleFullScreen()
