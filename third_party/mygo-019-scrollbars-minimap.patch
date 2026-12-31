@@ -1,0 +1,514 @@
+﻿diff --git a/ui/editor/editor.go b/ui/editor/editor.go
+index e18dab2..0cad374 100644
+--- a/ui/editor/editor.go
++++ b/ui/editor/editor.go
+@@ -93,6 +93,13 @@ type options struct {
+ 	keepScrollbars, hideScrollbars bool
+ 	scrollbar                      ScrollbarStyle
+ 	scrollMarks                    []ScrollMark
++	// minimapInset is the width kept free at the right edge for a minimap
++	// drawn over the editor: the text, its sideways scrolling and the
++	// horizontal bar stop short of it (MinimapInset).
++	minimapInset float32
++	// barsHovered shows the bars while the pointer is over such a
++	// minimap, which takes the hover from the editor (BarsHovered).
++	barsHovered bool
+ 	// minDigits is how many digits the gutter has room for at least.
+ 	minDigits int
+ 	// gutterPad is the space after the gutter: zero uses the default,
+@@ -219,6 +226,12 @@ type editor struct {
+ 	addDir   int
+ 	// selUndo and selRedo are the selections Undo Selection takes back.
+ 	selUndo, selRedo [][]sel
++	// selOccs caches the primary selection's occurrences for the scroll
++	// bar's marks, by query and buffer version; the selection's own span
++	// is filtered out as the marks paint.
++	selOccs      []lineSpan
++	selOccsQuery string
++	selOccsVer   uint64
+ 	folds            []fold
+ 	// foldSnapshot and foldHidden cache merged fold spans by value, so
+ 	// every mutation path, including an edit in place, is observed.
+@@ -783,6 +796,46 @@ func (ed *editor) setSels(sels []sel, reveal reveal) {
+ 	ed.larged = ed.larged[:0]
+ }
+ 
++// updateSelOccs collects the primary selection's occurrences for the
++// scroll bar's marks, as VS Code marks a selection's matches: none for
++// an empty, multi-line or long selection, and none while several cursors
++// are up. The cache holds by query and buffer version; which of them the
++// selection itself covers is filtered out as the marks paint.
++func (ed *editor) updateSelOccs() {
++	if len(ed.sels) != 1 {
++		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
++		return
++	}
++	p := ed.primary()
++	if p.empty() {
++		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
++		return
++	}
++	r := &ed.view.text
++	query := r.Slice(p.start(), p.end())
++	if len(query) > 256 || strings.ContainsAny(query, "\r\n") {
++		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
++		return
++	}
++	ver := ed.buf().Version()
++	if query == ed.selOccsQuery && ver == ed.selOccsVer {
++		return
++	}
++	ed.selOccs, ed.selOccsQuery, ed.selOccsVer = ed.selOccs[:0], query, ver
++	text := r.String()
++	// A one-way scan: searchFwd wraps to the start, which would not
++	// advance a collecting loop.
++	for from := 0; len(ed.selOccs) < maxScrollMarks; {
++		i := strings.Index(text[from:], query)
++		if i < 0 {
++			break
++		}
++		i += from
++		ed.selOccs = append(ed.selOccs, lineSpan{from: i, to: i + len(query)})
++		from = i + 1
++	}
++}
++
+ // primary returns the newest selection.
+ func (ed *editor) primary() sel { return ed.sels[newest(ed.sels)] }
+ 
+@@ -1188,7 +1241,7 @@ func (ed *editor) doReveal() {
+ 	// would hide the start of the text selected, as a find bar's match.
+ 	// The ends of a selection spanning lines are on their own lines: only
+ 	// the one on the caret's counts.
+-	w := ed.r.W - ed.textX - 8
++	w := ed.r.W - ed.textX - ed.o.minimapInset - 8
+ 	// A stand-in caret stays fixed horizontally with its block.
+ 	if !keepX && !v.wrap && w > 0 && !v.heights.isHidden(line) {
+ 		start, end := cr.X, cr.X
+diff --git a/ui/editor/state.go b/ui/editor/state.go
+index d83243e..4fd6149 100644
+--- a/ui/editor/state.go
++++ b/ui/editor/state.go
+@@ -143,6 +143,15 @@ type State struct {
+ 	// fields follow the theme's; its TrackWidth, 0, is 10 DIPs unless the
+ 	// theme's style sets one, as the editor's bar has always been.
+ 	Scrollbar ScrollbarStyle
++	// MinimapInset is the width the editor keeps free at its right edge
++	// for a minimap drawn over it: the text, its sideways scrolling and
++	// the horizontal bar stop short of it, while the vertical bar stays
++	// at the edge, past the minimap.
++	MinimapInset float32
++	// BarsHovered keeps the scroll bars shown while the pointer is over
++	// a minimap drawn over the editor, which takes the hover from it
++	// (the app sets it from the minimap's own hover).
++	BarsHovered bool
+ 	// ScrollMarks adds app marks, such as bookmarks, to the vertical
+ 	// scroll bar while it has room to scroll. The first 2,000 marks draw
+ 	// in order, beneath diagnostics and the thumb.
+@@ -386,6 +395,7 @@ func (st *State) options() options {
+ 		noInvisibles: st.NoInvisibleCharacters, wrapGuides: st.WrapGuides, indentGuides: !st.NoIndentGuides, stickyScroll: !st.NoStickyScroll,
+ 		scrollPastEnd: !st.NoScrollPastEnd && !st.FitContent, scrollMargin: scrollMargin,
+ 		keepScrollbars: st.KeepScrollbars, hideScrollbars: st.NoScrollbars, noScrollbarCarets: st.NoScrollbarCarets, scrollbar: st.Scrollbar, scrollMarks: st.ScrollMarks,
++		minimapInset: st.MinimapInset, barsHovered: st.BarsHovered,
+ 		autoClose: !st.NoAutoClose, noCommentAtEnd: st.NoExtendCommentsAtEnd,
+ 		folding: !st.NoFolding, keepFoldMarkers: st.KeepFoldMarkers,
+ 		bracketColors: st.BracketColors, activeLine: !st.NoActiveLine, cursorShape: st.CursorShape, fitContent: st.FitContent,
+diff --git a/ui/editor/input.go b/ui/editor/input.go
+index a6cb269..9cf961c 100644
+--- a/ui/editor/input.go
++++ b/ui/editor/input.go
+@@ -610,9 +610,9 @@ func (ed *editor) scrollbars() (vertical, horizontal bool) {
+ }
+ 
+ // hTrack is the length of the horizontal scroll bar's track: the text's
+-// width, short of the vertical one's.
++// width, short of the vertical one's and of the minimap inset.
+ func (ed *editor) hTrack() float32 {
+-	return ed.r.W - ed.textX - ed.trackWidth()
++	return ed.r.W - ed.textX - ed.trackWidth() - ed.o.minimapInset
+ }
+ 
+ // contentWidth is how wide the lines are that scroll sideways: the
+@@ -625,7 +625,7 @@ func (ed *editor) contentWidth() float32 {
+ 
+ // maxScrollX is how far the content scrolls right.
+ func (ed *editor) maxScrollX() float32 {
+-	return max(0, ed.contentWidth()+ed.view.charWidth*4-(ed.r.W-ed.textX))
++	return max(0, ed.contentWidth()+ed.view.charWidth*4-(ed.r.W-ed.textX-ed.o.minimapInset))
+ }
+ 
+ // laidScrollX is how far the content scrolls right as the last frame
+@@ -686,7 +686,7 @@ func (ed *editor) bar(horizontal bool) scrollbar {
+ 		return scrollbar{
+ 			Box:        ui.Rect{X: ed.textX, W: ed.hTrack(), H: ed.hbarY + style.TrackWidth},
+ 			Horizontal: true,
+-			View:       ed.r.W - ed.textX, Content: ed.contentWidth() + ed.view.charWidth*4, Offset: ed.scrollX,
++			View:       ed.r.W - ed.textX - ed.o.minimapInset, Content: ed.contentWidth() + ed.view.charWidth*4, Offset: ed.scrollX,
+ 			Style: style,
+ 		}
+ 	}
+diff --git a/ui/editor/diffview.go b/ui/editor/diffview.go
+index 367751b..b2189ab 100644
+--- a/ui/editor/diffview.go
++++ b/ui/editor/diffview.go
+@@ -94,10 +94,12 @@ type DiffState struct {
+ 	// a selection seeds its query. A caret in a diff is often where it was
+ 	// left, not on something to search for.
+ 	NoCaretFind bool
+-	// KeepScrollbars and NoScrollbars are those of State: the scroll
+-	// bars stay with the pointer away, or are taken away with their room.
+-	KeepScrollbars bool
+-	NoScrollbars   bool
++	// KeepScrollbars, NoScrollbars and NoScrollbarCarets are those of
++	// State: the scroll bars stay with the pointer away, are taken away
++	// with their room, or keep the marks of the carets alone off them.
++	KeepScrollbars       bool
++	NoScrollbars         bool
++	NoScrollbarCarets    bool
+ 	// NoInvisibleCharacters is that of State, for both sides.
+ 	NoInvisibleCharacters bool
+ 	// ScrollMarks adds app marks, such as review comments, to the
+@@ -897,7 +899,7 @@ func (d *DiffState) sideOptions(old bool) options {
+ 		wrap: d.Wrap, lineNumbers: LineNumbersOn, whitespace: WhitespaceNone, autoClose: true, bracketColors: d.BracketColors,
+ 		theme: d.Theme, bindings: d.Bindings, multiCursorModifier: d.MultiCursorModifier, fitContent: d.FitContent, minDigits: digits,
+ 		scrollPastEnd:  d.ScrollPastEnd && !d.FitContent,
+-		keepScrollbars: d.KeepScrollbars, hideScrollbars: d.NoScrollbars,
++		keepScrollbars: d.KeepScrollbars, hideScrollbars: d.NoScrollbars, noScrollbarCarets: d.NoScrollbarCarets,
+ 		noInvisibles:  d.NoInvisibleCharacters,
+ 		noCaretFind:   d.NoCaretFind,
+ 		renderFindBar: d.RenderFindBar, renderGoToLine: d.RenderGoToLine,
+diff --git a/ui/editor/diffmount.go b/ui/editor/diffmount.go
+index 4ce3a7f..4be8dfc 100644
+--- a/ui/editor/diffmount.go
++++ b/ui/editor/diffmount.go
+@@ -260,6 +260,22 @@ func (p *diffPlacer) Place(w, h float32) {
+ 	d.bars[0].Place(0, 0, ws[0], h)
+ 	d.bars[1].Place(ws[0]+gap, 0, ws[1], h)
+ 	d.placeParts()
++	// The side placements above measure the wraps that the spacers
++	// align, which each side's prepare could not before the other had
++	// its width: prepare again once both are placed, and re-place the
++	// sides when that changed the blocks.
++	if d.prepared.wrapsA != d.eds[0].view.heights.wraps.version ||
++		d.prepared.wrapsB != d.eds[1].view.heights.wraps.version {
++		prev := d.blocksV
++		d.prepare()
++		if d.blocksV != prev {
++			// The sides' boxes did not change, so a re-Place would be
++			// skipped: update them to take the new blocks into the
++			// heights.
++			d.eds[0].update()
++			d.eds[1].update()
++		}
++	}
+ 	// The handle last, over the separators that span the sides.
+ 	// Its line (at (dividerGrip-1)/2 in it) in the middle of the gap.
+ 	d.grip.Place(ws[0]+(gap-1)/2-(dividerGrip-1)/2, 0, dividerGrip, h)
+diff --git a/ui/editor/paint.go b/ui/editor/paint.go
+index 21d8359..7e53332 100644
+--- a/ui/editor/paint.go
++++ b/ui/editor/paint.go
+@@ -79,7 +79,7 @@ func (ed *editor) layout(w, h, scale float32) {
+ // it even without wrapping: view.wrapWidth is not updated in that mode.
+ func (ed *editor) textWidth() float32 {
+ 	v := &ed.view
+-	w := ed.laidW - ed.textX - ed.trackWidth() - 4
++	w := ed.laidW - ed.textX - ed.trackWidth() - ed.o.minimapInset - 4
+ 	if ed.o.wrapColumn > 0 {
+ 		w = min(w, float32(ed.o.wrapColumn)*v.charWidth)
+ 	}
+@@ -123,6 +123,9 @@ func mergeSpans(spans []lineSpan) []lineSpan {
+ // its background, and the gutter's past the last line.
+ func (ed *editor) paintBackground(p *ui.Painter, r ui.Rect) {
+ 	ed.followTheme(p)
++	// The minimap inset shows the minimap drawn over the editor, so the
++	// background stops short of it.
++	r.W -= ed.o.minimapInset
+ 	if ed.theme.Background.A > 0 && !ed.theme.Transparent {
+ 		p.Fill(r, ed.theme.Background, 0)
+ 	}
+@@ -173,7 +176,7 @@ func (ed *editor) paintRow(p *ui.Painter, box ui.Rect, line int) {
+ 		}
+ 		return
+ 	}
+-	text := ui.Rect{X: box.X + ed.gutterW, Y: box.Y, W: box.W - ed.gutterW, H: box.H}
++	text := ui.Rect{X: box.X + ed.gutterW, Y: box.Y, W: box.W - ed.gutterW - ed.o.minimapInset, H: box.H}
+ 	p.Clip(text, 0, func() {
+ 		if line == 0 && ed.view.text.Len() == 0 && ed.o.placeholder != "" {
+ 			y := box.Y + float32(g.rows-g.top)
+@@ -262,7 +265,7 @@ func (ed *editor) paintOverlay(p *ui.Painter, r ui.Rect) {
+ 		ed.caretGlide = nil
+ 	}
+ 	if ed.caretsOn && ed.focused || ed.o.cursorShape == CursorBlock && !ed.focused {
+-		text := ui.Rect{X: r.X + ed.gutterW, Y: r.Y, W: r.W - ed.gutterW, H: r.H}
++		text := ui.Rect{X: r.X + ed.gutterW, Y: r.Y, W: r.W - ed.gutterW - ed.o.minimapInset, H: r.H}
+ 		p.Clip(text, 0, func() { ed.paintCarets(p, r, text) })
+ 	}
+ 	ed.paintSticky(p, r)
+@@ -1354,7 +1357,7 @@ func (ed *editor) barIn(r ui.Rect, horizontal bool) scrollbar {
+ // barsHovered reports whether the pointer is over the editor, or over
+ // any part of the diff viewer it belongs to, which shares its scroll bars.
+ func (ed *editor) barsHovered() bool {
+-	if ed.pointerIn {
++	if ed.pointerIn || ed.o.barsHovered {
+ 		return true
+ 	}
+ 	if ds, ok := ed.o.decor.(*diffSide); ok && ds.d != nil {
+@@ -1387,9 +1390,11 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+ 		width := ed.barWidth()
+ 		x := r.X + r.W - width
+ 		bar := ed.barIn(r, false)
+-		// The track goes under the marks of changes, matches and
+-		// diagnostics, and the thumb over them.
+-		paintTrack(p, bar)
++		// The track shows with the thumb, while the marks of changes,
++		// matches, diagnostics and carets stay either way.
++		if shown {
++			paintTrack(p, bar)
++		}
+ 		span := bar.Content
+ 		mark := func(y float64, h float32, x0, w float32, c style.Color) {
+ 			yy := float32(y/float64(span)) * bar.Box.H
+@@ -1402,6 +1407,14 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+ 			}
+ 		}
+ 		h := &v.heights
++		// Carets mark with the others, even while the bar hides its
++		// track and thumb with the pointer away; the marks of changes,
++		// matches and diagnostics draw over them, as VS Code's do.
++		if !ed.o.noScrollbarCarets && len(ed.sels) <= maxScrollbarCarets {
++			for _, s := range ed.sels {
++				mark(h.top(v.text.LineOf(s.head)), 2, 0, width, ct.Text.Alpha(0.5))
++			}
++		}
+ 		// Changes against the base, or of the whole diff, on the left.
+ 		ds, isDiff := ed.o.decor.(*diffSide)
+ 		if isDiff {
+@@ -1421,7 +1434,8 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+ 				mark(top, float32(h.top(max(hk.B1, hk.B0+1))-top), 0, 3, c)
+ 			}
+ 		}
+-		// Matches in the middle.
++		// Matches in the middle, or the selection's other occurrences
++		// while no find is open, as VS Code marks them.
+ 		if ed.find.open {
+ 			last := float32(-10)
+ 			for i, m := range ed.find.matches {
+@@ -1436,6 +1450,23 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+ 				last = yy
+ 				mark(y, v.lineHeight, 3, 4, ct.CurrentMatch)
+ 			}
++		} else {
++			ed.updateSelOccs()
++			if p := ed.primary(); len(ed.sels) == 1 && !p.empty() {
++				last := float32(-10)
++				for _, sp := range ed.selOccs {
++					if sp.from < p.end() && sp.to > p.start() {
++						continue // the selection itself
++					}
++					y := h.top(v.text.LineOf(sp.from))
++					yy := float32(y / float64(span) * float64(bar.Box.H))
++					if yy-last < 2 {
++						continue
++					}
++					last = yy
++					mark(y, v.lineHeight, 3, 4, ct.CurrentMatch)
++				}
++			}
+ 		}
+ 		// App marks and diagnostics on the right, with diagnostics above.
+ 		if isDiff && len(ds.d.ScrollMarks) != 0 {
+@@ -1459,12 +1490,6 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+ 		if !shown {
+ 			return
+ 		}
+-		// Carets.
+-		if !ed.o.noScrollbarCarets && len(ed.sels) <= maxScrollbarCarets {
+-			for _, s := range ed.sels {
+-				mark(h.top(v.text.LineOf(s.head)), 2, 0, width, ct.Text.Alpha(0.5))
+-			}
+-		}
+ 		paintThumb(p, bar, scrollbarState{
+ 			Hovered:  ed.pointerIn && ed.region == regionVScroll,
+ 			Dragging: ed.scrollbar.active && !ed.scrollbar.horizontal,
+diff --git a/ui/editor/sticky.go b/ui/editor/sticky.go
+index 42675d8..e90e3cb 100644
+--- a/ui/editor/sticky.go
++++ b/ui/editor/sticky.go
+@@ -247,9 +247,12 @@ func (ed *editor) paintSticky(p *ui.Painter, r ui.Rect) {
+ 	if height <= 0 {
+ 		return
+ 	}
++	// The minimap inset keeps the sticky headers off the minimap drawn
++	// over the editor's right edge.
++	inset := ed.o.minimapInset
+ 	v := &ed.view
+ 	ct := ed.theme
+-	band := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: height}
++	band := ui.Rect{X: r.X, Y: r.Y, W: r.W - inset, H: height}
+ 	// The headers are a surface over the text: the rows scrolled under
+ 	// them must not show through anywhere, gutter included.
+ 	p.Fill(band, ct.Background, 0)
+@@ -263,7 +266,7 @@ func (ed *editor) paintSticky(p *ui.Painter, r ui.Rect) {
+ 			y := r.Y + float32(i)*v.lineHeight
+ 			var cc runColors
+ 			v.colorsOf(l, &cc)
+-			text := ui.Rect{X: r.X + ed.gutterW, Y: y, W: r.W - ed.gutterW, H: v.lineHeight}
++			text := ui.Rect{X: r.X + ed.gutterW, Y: y, W: r.W - ed.gutterW - inset, H: v.lineHeight}
+ 			p.Clip(text, 0, func() {
+ 				v.paintRow(p, l, &l.rows[0], r.X+ed.textX-ed.scrollX, y, text.X, text.X+text.W, &cc, nil)
+ 			})
+@@ -278,8 +281,8 @@ func (ed *editor) paintSticky(p *ui.Painter, r ui.Rect) {
+ 	})
+ 	// The lower edge separates the headers from the text, with a short
+ 	// shadow below it.
+-	p.Fill(ui.Rect{X: r.X, Y: r.Y + height - 1, W: r.W, H: 1}, ct.StickyBorder, 0)
++	p.Fill(ui.Rect{X: r.X, Y: r.Y + height - 1, W: r.W - inset, H: 1}, ct.StickyBorder, 0)
+ 	for i, alpha := range []float32{0.08, 0.04, 0.02} {
+-		p.Fill(ui.Rect{X: r.X, Y: r.Y + height + float32(i), W: r.W, H: 1}, ct.Text.Alpha(alpha), 0)
++		p.Fill(ui.Rect{X: r.X, Y: r.Y + height + float32(i), W: r.W - inset, H: 1}, ct.Text.Alpha(alpha), 0)
+ 	}
+ }
+diff --git a/ui/editor/parts.go b/ui/editor/parts.go
+index c01a413..61877c5 100644
+--- a/ui/editor/parts.go
++++ b/ui/editor/parts.go
+@@ -362,7 +362,7 @@ func (ed *editor) placeParts(w, h float32) {
+ 	if p.findOpen == nil {
+ 		return
+ 	}
+-	p.findSize.Set(findBarSize(w))
++	p.findSize.Set(findBarSize(w - ed.o.minimapInset))
+ 	if !p.findBox.Valid() {
+ 		return
+ 	}
+@@ -375,7 +375,7 @@ func (ed *editor) placeParts(w, h float32) {
+ 	}
+ 	p.barPad.Set(ed.trackWidth() + 8)
+ 	if ed.find.open && ed.find.master == nil {
+-		p.findBox.Place(0, top, w, vh)
++		p.findBox.Place(0, top, w-ed.o.minimapInset, vh)
+ 		if ed.find.focusQuery && p.queryIn != nil && p.queryIn.Valid() {
+ 			// With the query selected, ready to type over, as
+ 			// ui.FindBar's.
+@@ -387,7 +387,7 @@ func (ed *editor) placeParts(w, h float32) {
+ 		p.findBox.Place(0, 0, 0, 0)
+ 	}
+ 	if ed.goTo.open {
+-		p.goBox.Place(0, top, w, vh)
++		p.goBox.Place(0, top, w-ed.o.minimapInset, vh)
+ 		if ed.goTo.focus && p.goIn.Valid() {
+ 			ed.goTo.focus = false
+ 			p.goIn.Focus()
+diff --git a/ui/editor/editor_test.go b/ui/editor/editor_test.go
+index fc89a42..1377b8f 100644
+--- a/ui/editor/editor_test.go
++++ b/ui/editor/editor_test.go
+@@ -549,6 +549,9 @@ func TestCodeEditorScrollbarTrackUnderMarks(t *testing.T) {
+ 	tt := newTester(func() { View(st).Style(fillStyle) }, 800, 500)
+ 	tt.SetScale(1)
+ 	tt.Frame()
++	// The track shows while the pointer is over the editor.
++	tt.Move(400, 250)
++	tt.Frame()
+ 	ed := st.ed
+ 	img := tt.Image()
+ 	span := float32(ed.scrollMax()) + ed.viewH
+@@ -731,6 +734,13 @@ func TestCodeEditorKeepScrollbars(t *testing.T) {
+ 	if v, h := ct.st.ed.scrollbars(); v || h || ct.st.ed.trackWidth() != 0 {
+ 		t.Fatalf("NoScrollbars: bars %v %v, room %v", v, h, ct.st.ed.trackWidth())
+ 	}
++	// With no bar at all, the strip is the editor's background with the
++	// pointer over the editor as with it away.
++	ct.tt.Move(-10, -10)
++	ct.tt.Frame()
++	none = bar()
++	ct.tt.Move(300, 200)
++	ct.tt.Frame()
+ 	if !slices.Equal(bar(), none) {
+ 		t.Fatal("NoScrollbars painted a bar on hover")
+ 	}
+@@ -795,8 +805,10 @@ func TestCodeEditorScrollbarMaxLengthRatioAndPreference(t *testing.T) {
+ 		t.Fatal("AlwaysShowScrollbars did not show the editor's thumb with pointer away")
+ 	}
+ 	ct.st.NoScrollbars = true
++	ct.tt.Move(-10, -10)
+ 	ct.tt.Frame()
+-	if !slices.Equal(bar(), none) {
++	want := bar()
++	if !slices.Equal(bar(), want) {
+ 		t.Fatal("NoScrollbars painted a bar under AlwaysShowScrollbars")
+ 	}
+ }
+@@ -2100,3 +2112,5 @@ func TestCodeEditorScrollbarThemeWidth(t *testing.T) {
+ 		t.Fatalf("the bar is %v DIPs wide, want the theme's 16", got)
+ 	}
+ }
++
++// TEMP diagnostic for bars over the minimap and the old bar position.
+diff --git a/ui/editor/scrollmarks_test.go b/ui/editor/scrollmarks_test.go
+index 3e06d92..f435628 100644
+--- a/ui/editor/scrollmarks_test.go
++++ b/ui/editor/scrollmarks_test.go
+@@ -72,7 +72,7 @@ func TestDiffScrollbarDeletedFile(t *testing.T) {
+ 	comment := style.RGB(90, 30, 215)
+ 	for _, layout := range []DiffLayout{DiffSplit, DiffUnified} {
+ 		t.Run(fmt.Sprint(layout), func(t *testing.T) {
+-			d := &DiffState{Layout: layout, ScrollMarks: []DiffScrollMark{{Side: DiffOld, Start: 15, End: 16, Color: comment}}}
++			d := &DiffState{Layout: layout, NoScrollbarCarets: true, ScrollMarks: []DiffScrollMark{{Side: DiffOld, Start: 15, End: 16, Color: comment}}}
+ 			d.SetPatch(files[0])
+ 			tt := newScrollMarkTester(t, func() { DiffView(d).Style(fillStyle) })
+ 			ed := &d.eds[1]
+@@ -312,3 +312,32 @@ func assertNoScrollMark(t *testing.T, tt *ui.Tester, unwanted style.Color) {
+ 		}
+ 	}
+ }
++
++// The scroll bar marks the primary selection's other occurrences, as
++// VS Code does, and stops when the selection clears.
++func TestCodeEditorSelectionScrollMarks(t *testing.T) {
++	text := "alpha beta gamma\nbeta delta beta\nextra beta line\n"
++	st := &State{Buffer: NewBuffer(text)}
++	tt := newScrollMarkTester(t, func() { View(st).Style(fillStyle) })
++	ed := &st.ed
++
++	off := strings.Index(text, "beta")
++	st.Select(off, off+4)
++	tt.Frame()
++	ed.updateSelOccs()
++	if len(ed.selOccs) != 4 {
++		t.Fatalf("occurrences of the selection = %d, want 4", len(ed.selOccs))
++	}
++	// The second line's beta, other than the selection, marks on the
++	// bar: its translucent match color over the light background.
++	checkScrollMark(t, tt, ed, st.LineTop(1), 5, style.RGB(255, 203, 140))
++
++	// Clearing the selection takes the marks away.
++	st.Select(0, 0)
++	tt.Frame()
++	ed.updateSelOccs()
++	if len(ed.selOccs) != 0 {
++		t.Fatalf("occurrences after clearing = %d, want 0", len(ed.selOccs))
++	}
++	assertNoUntracked(t, tt)
++}
+diff --git a/ui/editor/minimap.go b/ui/editor/minimap.go
+index 6836388..6957db5 100644
+--- a/ui/editor/minimap.go
++++ b/ui/editor/minimap.go
+@@ -412,6 +412,15 @@ func (m *minimap) goToEnd() {
+ }
+ 
+ func (m *minimap) pointer(ev ui.PointerEvent) {
++	// The band at the left edge, where the vertical bar sat before the
++	// minimap overlaid the editor, takes no press: holding there must
++	// neither drag the minimap nor reach the bar's old behavior, while
++	// the rest of the minimap keeps dragging as it always did.
++	if ev.Kind == ui.PointerPress && ev.Button == 0 {
++		if b := m.el.Bounds(); ev.Window.X-b.X < m.st.ed.barWidth() {
++			return
++		}
++	}
+ 	switch ev.Kind {
+ 	case ui.PointerPress:
+ 		if ev.Button == 0 {

@@ -4,7 +4,7 @@
 
 **基线**：本分支的导入点是上游 `a10d2af`「chore: update minimum Go version」。**生成合并补丁时用 `a10d2af` 作为 diff 左端**。
 
-> **合并记录**（仅保留最新一条，历史合并以 git 历史为准）：2026-12-31 已同步上游 `af54936..f9812b9`（4 个提交：gofmt 全量格式化、x/net v0.62.0 安全升级、Codicons 图标规范、PR CI——其中 `.github` 的 CI 改动未合入），262 个文件经 `git apply --3way` 合入、1 处冲突（cli.go 常量块对齐）按本文件解决，上游带回的品牌旧测试断言已改为 `MTE(pre beta)`。
+> **合并记录**（仅保留最新一条，历史合并以 git 历史为准）：2027-01-01 已同步上游 `f9812b9..e8feb8d`（1 个提交：VS Code 文件图标主题与管理菜单对齐），49 个文件合入——其中 4 个与本分支重叠（app.go、preferences.go、windows.go、workbench.go）按本文件约定手工套用，loc 两文件手工合入并重新生成 `catalog_gen.go`；同批补入上游 `1dafc5b` PR 检查中的**格式（gofmt）、竞态（go test -race）、漏洞扫描（govulncheck）**三步骤（GitHub pr-check 与 .cnb.yml 的 PR 检查；官网构建校验及其余 CI 改动不采纳）。
 
 ## 合并上游的约定（必读）
 
@@ -53,7 +53,7 @@
 - **重写** `.github/workflows/pr-check.yml`：校验 name/slug/tagPrefix/updates.github/publicKey/CHANGELOG 章节，版本接受 semver 或 dev 格式，notes 选择逻辑与 dev.yml 一致 + 三平台 check-release。
 - `.github/scripts/releasecheck`：下载基址对已带 tagPrefix 的版本不再重复拼接（配合补丁 013），fixture 仓库改为新仓库并新增 dev 标签用例。
 - `.github/scripts/releasenotes` 未改（仍按 `## <version>` 提取 CHANGELOG.md）。
-- **工作流不跟随上游**：合并时 `.github/` 下的任何上游改动一律不合入（含上游新增的 PR 检查项，如 Dependency Review）；`.cnb.yml`、`.cnb/web_trigger.yml` 同理只维护本分支版本。
+- **工作流不跟随上游**：合并时 `.github/` 下的任何上游改动一律不合入（含上游新增的 PR 检查项，如 Dependency Review、官网构建校验与 check-release 的其余改动）。**唯一例外**：上游 pr-check 的格式（gofmt）、竞态（`go test -race`）、漏洞扫描（govulncheck）三个检查步骤已合入 `.github/workflows/pr-check.yml` 与 `.cnb.yml` 的 PR 检查；`.cnb.yml`、`.cnb/web_trigger.yml` 其余部分只维护本分支版本。
 - **CNB 流水线**（`.cnb.yml` + `.cnb/web_trigger.yml`）：分支详情页按钮触发 `web_trigger_dev_build`（构建并发布）与 `main: pull_request`（PR 检查）；Releases **发布到 CNB Releases**（内置 `git:release` + `cnbcool/attachments` 传附件），不上传 GitHub；**不使用任何 secrets**——构建不签名、不产出 `update-*.json`，releasecheck 在无清单时跳过签名校验只验安装包；SaaS 节点仅 Linux，Windows/Linux 交叉编译，macOS 暂缓（.cnb.yml 内有接自托管 Mac 节点的注释）。**遗留问题：mygo.json 的 updates.github 仍指向 GitHub，CNB 侧不签名且 Release 不发 GitHub，应用内更新当前不可用，待改程序配置。**
 
 ## 四、MyGo 本地补丁（third_party/，升级 MyGo 时的雷区）
@@ -67,6 +67,8 @@
 | 015-deb-dev-version | deb 版本号非数字开头自动补 `0~`（如 `0~dev.2026…`） | cmd/mygo/deb.go |
 | 016-no-install-ps1 | Windows 构建不再生成 install.ps1 | cmd/mygo/build.go |
 | 017-drag-normal-cursor | 拖拽 Data 传输期间光标保持普通样式（修复被置为"不可用"） | internal/windows/surface_drag.go、surface_cursor_test.go |
+| 018-git-deletion-wedge | git 删除标记的楔形上半不渲染：`status` 的 4 分支不可达（`hunkAtNew` 不返回其后的 hunk），删除块上方行不画上半三角，只剩下半成小角 | ui/editor/gitdiff.go、gutter_test.go |
+| 019-scrollbars-minimap | 滚动条与缩略图六改：①轨道随拇指一起随指针显隐（caret 等标记恒显、且画在其它标记之下）；②`MinimapInset` 让内容/横向滚动/find 栏/粘滞标题让出右缘，缩略图叠在编辑器右缘内、滚动条在其右侧；③滚动条标记主选区的其它相同内容（VS Code 式，按查询与缓冲版本缓存）；④split 差异在两侧都放置后补跑一次 `prepare`——此前各侧 prepare 早于对侧获得宽度，wrap 测不出导致对齐 spacer 漏算（`TestDiffFillerFollowsABrokenLine` 失败）；⑤`BarsHovered` 让指针停在覆盖编辑器的缩略图上时滚动条不再隐藏（App 由缩略图自身 hover 设置）；⑥缩略图左缘 `barWidth` 一条带（垂直滚动条搬走前所在）忽略按压——按住拖动既不滚动缩略图也不达旧滚动条行为，缩略图主体的拖动滚动保持不变 | ui/editor/editor.go、state.go、paint.go、input.go、diffview.go、diffmount.go、sticky.go、minimap.go、parts.go、editor_test.go、scrollmarks_test.go |
 
 **升级 MyGo 版本时**：更新 mygo-patches.json 的 `version`/`sum`；001-012 及上游 013-015 若上游同名文件更新则合并；本分支 013-017 需按新版源码重新套用（对照上表改动点），然后 `go run ./cmd/prepare-mygo -rebuild` 并跑一次构建冒烟。
 

@@ -438,13 +438,14 @@ func TestMarkdownFileDropLiveCaretAndEmptyLineOffset(t *testing.T) {
 	}
 
 	// 1. Empty line (line 3) with pointer far to the right resolves to line 3 start.
-	emptyPt := ui.Point{X: edBox.X + edBox.W - 80, Y: lineY(3)}
+	// Right of the short of the minimap inset and scroll bar, in the text.
+	emptyPt := ui.Point{X: edBox.X + edBox.W - 150, Y: lineY(3)}
 	if off, ok := editorDropOffsetAt(d.edit, edEl, emptyPt); !ok || off != lineStart(3) {
 		t.Fatalf("editorDropOffsetAt(empty line right) = (%d,%v), want (%d,true)", off, ok, lineStart(3))
 	}
 
 	// 2. Blank space to the right of a short line (line 2 "### Short") resolves to line 2 end.
-	shortRightPt := ui.Point{X: edBox.X + edBox.W - 80, Y: lineY(2)}
+	shortRightPt := ui.Point{X: edBox.X + edBox.W - 150, Y: lineY(2)}
 	if off, ok := editorDropOffsetAt(d.edit, edEl, shortRightPt); !ok || off != lineEnd(2) {
 		t.Fatalf("editorDropOffsetAt(short line right) = (%d,%v), want (%d,true)", off, ok, lineEnd(2))
 	}

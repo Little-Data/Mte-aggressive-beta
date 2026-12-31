@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"mte/internal/loc"
+	"mte/internal/osutil"
 	"mte/internal/pathutil"
 )
 
@@ -795,8 +796,29 @@ func mergeExclusionJSON(base, override string) (string, bool) {
 }
 
 func writeRawFile(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0o600)
+	// Write through a temporary file so concurrent instances never observe a
+	// partially written configuration file (atomic replace, last write wins).
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(name)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(name)
+		return err
+	}
+	if err := osutil.ReplaceFile(name, path); err != nil {
+		os.Remove(name)
+		return err
+	}
+	return nil
 }

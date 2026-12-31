@@ -592,6 +592,32 @@ func TestCLIInstallHelpers(t *testing.T) {
 	}
 }
 
+// Multi-instance: a launch that carries work is forwarded to the running
+// instance; a bare launch (even one marked as spawned by the CLI launcher)
+// starts its own instance.
+func TestCLIRequestHasOpenWork(t *testing.T) {
+	if (cliRequest{}).hasOpenWork() {
+		t.Fatal("a bare launch must be able to start its own instance")
+	}
+	if (cliRequest{launched: true}).hasOpenWork() {
+		t.Fatal("the launched marker alone is not work to forward")
+	}
+	for _, req := range []cliRequest{
+		{wait: true},
+		{waitFile: "handle"},
+		{readStdin: true},
+		{cliMode: true},
+		{gotoMode: true},
+		{stdinFiles: []string{"stdin.txt"}},
+		{windowMode: cliWindowNew},
+		{windowMode: cliWindowReuse},
+	} {
+		if !req.hasOpenWork() {
+			t.Fatalf("expected work to forward: %+v", req)
+		}
+	}
+}
+
 func TestCLICommandPaletteIncludesInstallAndUninstall(t *testing.T) {
 	a, _ := testApp(t, t.TempDir())
 	cmds := a.availableCommands()
@@ -663,7 +689,7 @@ func TestDecodeFileURIAndContextMenuHelpers(t *testing.T) {
 	}
 	if !strings.Contains(string(kdeBytes), "MimeType=all/allfiles;inode/directory;") ||
 		!strings.Contains(string(kdeBytes), `Exec="/opt/mte/bin/mte" %F`) ||
-		!strings.Contains(string(kdeBytes), "Name[zh_CN]=通过 MTE 打开") {
+		!strings.Contains(string(kdeBytes), "Name[zh_CN]=通过 MTE(pre beta) 打开") {
 		t.Fatalf("unexpected KDE service menu content:\n%s", string(kdeBytes))
 	}
 	nautilusPath := filepath.Join(dataHome, "nautilus", "scripts", linuxNautilusScriptFilename)

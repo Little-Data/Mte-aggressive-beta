@@ -43,7 +43,7 @@ type auxWindowHooks struct {
 	setAlwaysOnTop func(w *auxWindow, on bool)
 }
 
-func auxWindowTitle(root string, d *document) string {
+func auxWindowTitle(root string, d *document, brand string) string {
 	name := ""
 	if d != nil {
 		name = d.title()
@@ -54,13 +54,13 @@ func auxWindowTitle(root string, d *document) string {
 	}
 	switch {
 	case name != "" && base != "":
-		return name + " — " + base + " — MTE(pre beta)"
+		return name + " — " + base + " — " + brand
 	case name != "":
-		return name + " — MTE(pre beta)"
+		return name + " — " + brand
 	case base != "":
-		return base + " — MTE(pre beta)"
+		return base + " — " + brand
 	default:
-		return "MTE(pre beta)"
+		return brand
 	}
 }
 
@@ -116,7 +116,7 @@ func (w *auxWindow) view() {
 	}
 	a.bindWindowShortcuts()
 	ui.Watch(func() string {
-		return auxWindowTitle(a.root.Get(), w.current())
+		return auxWindowTitle(a.root.Get(), w.current(), a.titlebarBrand())
 	}, func(title, _ string) {
 		if w.win != nil && !w.win.IsDestroyed() {
 			w.win.SetTitle(title)
@@ -136,7 +136,9 @@ func (w *auxWindow) view() {
 		}
 	}).Children(func() {
 		w.titlebar()
-		ui.Column().Style(fill, s.Height(0), s.MinWidth(0), s.Background(canvas)).Children(func() {
+		ed := ui.Column().Style(fill, s.Height(0), s.MinWidth(0), s.Background(canvas))
+		a.attachTabImportTarget(ed, func() *editorGroup { return w.active.Peek() })
+		ed.Children(func() {
 			ui.DynamicOn(w.layout.Get, a.editorLayout)
 		})
 		ui.Show(func() bool { return !w.compact.Get() }, w.statusbar)
@@ -406,7 +408,7 @@ func (a *app) attachTabDrag(tab ui.Element, d *document) {
 	tab.DragDataFrom(func() transfer.Data {
 		a.draggedTab = d
 		a.draggedTabHandled = false
-		return transfer.New(transfer.NewItem(transfer.Bytes(mteTabDragFormat, []byte(d.title()))))
+		return a.tabDragData(d)
 	}, transfer.DragOptions{
 		Operations:        transfer.Move | transfer.Copy,
 		LocalOperations:   transfer.Move | transfer.Copy,
@@ -560,7 +562,7 @@ func (a *app) detachTabAt(d *document, screenPt *mygo.Point) *auxWindow {
 
 func (a *app) auxWindowOptions(doc *document, screenPt *mygo.Point) mygo.WindowOptions {
 	opts := mygo.WindowOptions{
-		Title:           auxWindowTitle(a.root.Peek(), doc),
+		Title:           auxWindowTitle(a.root.Peek(), doc, a.titlebarBrand()),
 		Width:           900,
 		Height:          640,
 		MinWidth:        420,
@@ -751,6 +753,13 @@ func (a *app) removeAuxWindow(w *auxWindow) {
 		a.quick.open.Set(false)
 		a.picker.Set(nil)
 		a.modalHost.Set(nil)
+		// Don't Save closes the host in the same call chain, before the
+		// host's dialog cleanup watch can run: clear the request here,
+		// or confirm=true with no host lights up the main window's
+		// dialog a second time.
+		if a.confirm.Peek() {
+			a.confirm.Set(false)
+		}
 	}
 	if a.notifications != nil {
 		if a.notifications.centerHost.Peek() == w {

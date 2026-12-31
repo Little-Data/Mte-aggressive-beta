@@ -370,4 +370,14 @@ main:
             go test ./...
             go test ./.github/scripts/releasecheck ./.github/scripts/releasenotes
             go tool mygo vet .
+
+            # 格式、竞态、漏洞扫描（与 GitHub pr-check 一致）
+            unformatted=$(git ls-files -z '*.go' | xargs -0 -r gofmt -l)
+            if [[ -n "$unformatted" ]]; then
+              echo "ERROR: the following Go files are not formatted with gofmt:"
+              printf '%s\n' "$unformatted"
+              exit 1
+            fi
+            CGO_ENABLED=1 go test -race ./...
+            go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
             CNB_EOF

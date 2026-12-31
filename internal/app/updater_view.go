@@ -28,6 +28,10 @@ type updateDialogActions struct {
 	retry           func()
 	relaunch        func()
 	setAutoDownload func(bool)
+	// openDownload shows the releases page in the browser while an update
+	// is available; openHomepage shows the project home when up to date.
+	openDownload func()
+	openHomepage func()
 }
 
 type updateDialogModel struct {
@@ -178,6 +182,8 @@ func (w *nativeUpdateWindow) show(view updateViewState, prog updateProgress, foc
 			retry:           w.svc.Retry,
 			relaunch:        w.svc.Relaunch,
 			setAutoDownload: w.svc.SetAutomaticDownloads,
+			openDownload:    func() { ui.Current().OpenURL(projectReleasesURL) },
+			openHomepage:    func() { ui.Current().OpenURL(projectHomepageURL) },
 		},
 		fit: func(h int) { go w.fitHeight(h) },
 	}
@@ -687,11 +693,13 @@ func updateDialogFooter(v updateViewState, autoDownload *ui.Signal[bool], action
 
 	case updatePhaseUpToDate, updatePhaseUnavailable:
 		ui.Spacer()
+		updateDialogButton(loc.UpdateProjectHome(), updateButtonSecondary, false, actions.openHomepage)
 		updateDialogButton(loc.UpdateOK(), updateButtonPrimary, false, actions.dismiss)
 
 	case updatePhaseAvailable:
 		updateAutoDownloadCheckbox(autoDownload)
 		ui.Spacer()
+		updateDialogButton(loc.UpdateOpenInBrowser(), updateButtonSecondary, false, actions.openDownload)
 		updateDialogButton(loc.UpdateSkipVersion(), updateButtonSecondary, false, actions.skip)
 		updateDialogButton(loc.UpdateInstall(), updateButtonPrimary, false, actions.install)
 

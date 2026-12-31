@@ -221,7 +221,7 @@ func TestGitDiff(t *testing.T) {
 	click(t, tt, "file.go")
 	until(t, tt, func() bool { return a.current() != nil })
 	d := a.current()
-	if d.diff == nil || d.diff.Editable || !tt.HasText("只读差异") {
+	if d.diff == nil || !d.diff.Editable || d.edit == nil || tt.HasText("只读差异") {
 		t.Fatalf("diff: %q", tt.Texts())
 	}
 	tt.Key(ui.Cmd, ui.KeyF)
@@ -235,7 +235,6 @@ func TestGitDiff(t *testing.T) {
 		click(t, tt, loc.SearchPreviewMore())
 		chooseExplorerItem(t, tt, loc.GitRefreshDiff())
 	}
-	tt.Type("x")
 	if d.diff.Layout != editor.DiffUnified || d.diff.New.String() != "package newer\n" || d.diff.Old.String() != "package old\n" {
 		t.Fatal("diff text or layout")
 	}
@@ -251,7 +250,10 @@ func TestGitDiff(t *testing.T) {
 	refresh()
 	until(t, tt, func() bool { return a.current() != nil && a.current().diff.New.String() == "package restored\n" })
 	click(t, tt, "打开工作区文件")
-	until(t, tt, func() bool { return a.current().edit != nil })
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.diff == nil && d.edit != nil
+	})
 	if len(a.tabs.Peek()) != 2 {
 		t.Fatal("expected diff and editor tabs")
 	}
