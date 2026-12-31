@@ -329,12 +329,19 @@ func (a *app) activityBar() {
 		}).TooltipPlacement(tipRight).KeepFocus().
 			Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), a.themeStyle(tpActivityItem)).
 			PopoverMenuButton(func(m *ui.Menu) {
-				m.Item(loc.AppSettings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)
-				m.Item(loc.KeyboardShortcuts()).Trailing(a.keys.text("workbench.keys")).OnClick(a.openKeybindings)
-				m.Item(loc.ColorTheme()).OnClick(a.openThemePicker)
+				m.Item(loc.CommandPalette()).Trailing(a.keys.text("workbench.commands")).OnClick(a.showCommands)
+				m.Separator()
 				if a.baseStore().Dir != "" {
 					m.Submenu(loc.Profiles(), a.buildProfilesMenu)
 				}
+				m.Item(loc.AppSettings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)
+				m.Item(loc.OpenAppDataDir()).OnClick(a.openAppDataDir)
+				m.Item(loc.KeyboardShortcuts()).Trailing(a.keys.text("workbench.keys")).OnClick(a.openKeybindings)
+				m.Item(loc.Snippets()).OnClick(a.configureSnippets)
+				m.Submenu(loc.Themes(), func(sub *ui.Menu) {
+					sub.Item(loc.ColorTheme()).OnClick(a.openThemePicker)
+					sub.Item(loc.FileIconTheme()).OnClick(a.openIconThemePicker)
+				})
 				if a.trust != nil {
 					m.Item(loc.WorkspaceTrustManage()).OnClick(a.openWorkspaceTrust)
 				}
@@ -369,7 +376,11 @@ func (a *app) activityBar() {
 }
 
 func (a *app) editors() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Background(canvas)).Children(func() {
+	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Background(canvas))
+	// Tabs dragged from another instance land in the main window's
+	// active group; drops from this window take the typed documents.
+	a.attachTabImportTarget(col, a.tabs.mainActiveGroup)
+	col.Children(func() {
 		ui.Show(func() bool { return a.tabs.hasMainTabs() || a.searchOptions.preview.Get() != nil }, func() {
 			ui.DynamicOn(a.tabs.layout.Get, a.editorLayout)
 		}, a.welcome)
@@ -536,7 +547,7 @@ func (a *app) tabbar(g *editorGroup) {
 					} else if d.diff != nil || d.multiDiff != nil {
 						icon(diffIcon, 15).Style(a.fg(tpLink))
 					} else {
-						fileMark(d.path)
+						a.fileMark(d.path)
 					}
 					mark := ui.NewMemo(func() *gitMark { return a.tabGitMark(d) })
 					titleColor := s.Dynamic(func() s.Attr {
@@ -713,9 +724,9 @@ func (a *app) recentList() {
 				}).
 				Style(action, s.Height(44), s.PaddingX(10), s.Gap(10), a.fg(tpLink)).Children(func() {
 				if item.Dir {
-					folderMark(path, func() bool { return a.root.Get() == path })
+					a.folderMark(path, func() bool { return a.root.Get() == path })
 				} else {
-					fileMark(path)
+					a.fileMark(path)
 				}
 				ui.Column().Style(flex, s.Width(0), s.Gap(2)).Children(func() {
 					ui.Text(filepath.Base(path)).Style(single, s.FontSize(14))

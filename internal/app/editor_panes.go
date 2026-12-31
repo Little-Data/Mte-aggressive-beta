@@ -48,6 +48,9 @@ func (textEditorPane) Mount(a *app, g *editorGroup, d *document) {
 	showMinimap := func() bool {
 		return !isLargeBuffer(d.buffer) && a.prefs.get(minimapEnabled, workspaceScope) == "true"
 	}
+	// The minimap overlays the editor's right edge, left of its scroll
+	// bar, as VS Code's does, so the text keeps clear of it through the
+	// inset; on the left side it takes its own column as before.
 	ui.Row().Style(fill, s.Reverse(onLeft)).Children(func() {
 		a.bindEditingAssist(d)
 		c := ui.Current()
@@ -70,8 +73,49 @@ func (textEditorPane) Mount(a *app, g *editorGroup, d *document) {
 		if a.tabs.active.Peek() == g {
 			g.editor.Focus()
 		}
-		ui.Show(showMinimap, func() {
-			editor.Minimap(d.edit).Style(s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill))
+		// The minimap overlays the editor's right edge, left of its
+		// scroll bar, as VS Code's does; the editor's background, text
+		// and bars stop short of the inset, so the minimap shows there
+		// and its own interaction takes the pointer.
+		ui.DynamicOn(func() int {
+			if !showMinimap() {
+				return 0
+			}
+			if onLeft() {
+				return 2
+			}
+			return 1
+		}, func(mode int) {
+			inset := float32(0)
+			if mode == 1 {
+				inset = 86
+			}
+			if d.edit.MinimapInset != inset {
+				d.edit.MinimapInset = inset
+				d.edit.Refresh()
+			}
+			switch mode {
+			case 2:
+				editor.Minimap(d.edit).Style(s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill))
+			case 1:
+				barW := d.edit.Scrollbar.TrackWidth
+				if barW <= 0 {
+					barW = 10
+				}
+				ui.Box().Style(s.Position(s.Absolute), s.Right(barW), s.Top(0), s.Bottom(0),
+					s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill)).
+					OnHover(func(in bool) {
+						// The minimap takes the pointer from the editor:
+						// keep the bars shown while it is over the minimap.
+						if d.edit.BarsHovered != in {
+							d.edit.BarsHovered = in
+							d.edit.Refresh()
+						}
+					}).
+					Children(func() {
+						editor.Minimap(d.edit).Style(s.Width(s.Fill), s.Height(s.Fill))
+					})
+			}
 		})
 	})
 }
@@ -519,8 +563,13 @@ func (diffEditorPane) RenderActions(a *app, g *editorGroup, d *document, narrow 
 	a.gitDiffActions(g, d, narrow)
 }
 
-func (diffEditorPane) RenderStatus(_ *app, _ *document) {
+func (diffEditorPane) RenderStatus(_ *app, d *document) {
 	ui.Box().Style(flex)
+	// Unstaged diffs are editable on the right side; only read-only diffs
+	// (staged, committed) show the lock.
+	if d != nil && d.diff != nil && d.diff.Editable {
+		return
+	}
 	ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
 		icon(lockIcon, 13)
 		ui.Text(loc.ReadOnlyDiff())

@@ -1,0 +1,68 @@
+﻿diff --git a/ui/editor/gitdiff.go b/ui/editor/gitdiff.go
+index 7aaa32f..862691d 100644
+--- a/ui/editor/gitdiff.go
++++ b/ui/editor/gitdiff.go
+@@ -1,6 +1,10 @@
+ package editor
+ 
+-import "github.com/egoist/mygo/internal/diff"
++import (
++	"sort"
++
++	"github.com/egoist/mygo/internal/diff"
++)
+ 
+ // gitDiff marks an editor's changes against its DiffBase in the
+ // gutter, as Zed marks a file's changes against Git: a bar for lines
+@@ -44,6 +48,14 @@ func (ed *editor) diffModel() (*diffModel, bool) {
+ func (g *gitDiff) status(line int) int {
+ 	i := g.d.hunkAtNew(line)
+ 	if i < 0 {
++		// hunkAtNew holds or ends at line only, so deleted lines starting
++		// right below it mark its bottom: the upper half of the wedge,
++		// whose lower half the line below the block paints.
++		if j := sort.Search(len(g.d.hunks), func(j int) bool { return g.d.hunks[j].B0 > line }); j < len(g.d.hunks) {
++			if h := g.d.hunks[j]; h.B0 == h.B1 && h.B0 == line+1 {
++				return 4
++			}
++		}
+ 		return 0
+ 	}
+ 	h := g.d.hunks[i]
+diff --git a/ui/editor/gutter_test.go b/ui/editor/gutter_test.go
+index c0bf4a9..8141353 100644
+--- a/ui/editor/gutter_test.go
++++ b/ui/editor/gutter_test.go
+@@ -306,3 +306,32 @@ func TestCodeEditorDeletedWedgeAtEnd(t *testing.T) {
+ 		t.Errorf("wrapped last line: wedge in rows %d to %d, want at bottom y %v", top, bottom, g.below)
+ 	}
+ }
++
++// The wedge of a middle deletion spans its boundary: the row above the
++// block paints its upper half, the row below its lower half.
++func TestCodeEditorDeletionWedgeSpansBlockTop(t *testing.T) {
++	red := style.RGB(255, 0, 0)
++	st := &State{Buffer: NewBuffer("a\nc\n"), DiffBase: NewBuffer("a\nb\nc\n"), Theme: &Theme{Deleted: red}}
++	tt := newViewTest(st, 400, 200)
++	img := tt.Image()
++	hasRed := func(y0, y1 int) bool {
++		for y := max(y0, 0); y < min(y1, img.Bounds().Dy()); y++ {
++			for x := range int(st.GutterWidth()) {
++				if p := img.RGBAAt(x, y); p.R > 200 && p.G < 80 && p.B < 80 {
++					return true
++				}
++			}
++		}
++		return false
++	}
++	// The deleted line b sat between a (line 0) and c (line 1): the
++	// wedge's point is at the top edge of line 1, its halves on both
++	// sides of that edge.
++	edge := int(math.Round(st.LineTop(1)))
++	if !hasRed(edge-4, edge) {
++		t.Errorf("missing the upper half of the deletion wedge above line 1 (y %d)", edge)
++	}
++	if !hasRed(edge, edge+4) {
++		t.Errorf("missing the lower half of the deletion wedge below line 1 (y %d)", edge)
++	}
++}

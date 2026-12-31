@@ -15,6 +15,7 @@ import (
 	"mte/internal/gitview"
 	"mte/internal/loc"
 	"mte/internal/pathutil"
+	"mte/internal/textfile"
 )
 
 func (a *app) readGit() {
@@ -128,6 +129,16 @@ func (a *app) loadDiff(doc *document) {
 		doc.path = filepath.Join(root, ch.Path)
 		doc.diff = a.newDiff(before, after, editor.DiffSplit)
 		doc.revealFirstHunk = true
+		// An unstaged change shows the working tree file on the right side:
+		// attach the open file so that side can be edited and saved, as in
+		// VS Code. Staged and committed diffs keep their read-only buffers.
+		if doc.commit == nil && !ch.Staged && ch.Status != "D" && ch.Path != "" {
+			if text, f, ferr := textfile.OpenPreferred(doc.path, "", ""); ferr == nil && text == newText {
+				doc.textModel = &textModel{file: f, buffer: after}
+				doc.edit = a.textEditor(doc.path, after)
+				doc.diff.Editable = true
+			}
+		}
 		return doc, nil
 	}, func(loaded *document, err error) {
 		if doc.repoRoot != "" {
@@ -144,6 +155,22 @@ func (a *app) loadDiff(doc *document) {
 		if refresh && loaded == current {
 			current.status = doc.status
 			return
+		}
+		if loaded.edit != nil {
+			// An editable (unstaged) diff is a text-backed document whose pane
+			// stays the diff view: initialize the save machinery, then keep
+			// the diff kind.
+			a.initTextDocument(loaded, nil)
+			loaded.editorKind.Set(editorDiff)
+			// The shared editor state is never mounted, so its Version() can
+			// never wake the tab's dirty check (the unsaved dot): wake it
+			// from the buffer's edit listener instead.
+			if loaded.diff != nil && loaded.diff.New != nil {
+				c := ui.Current()
+				loaded.diff.New.OnEdit(func(editor.Snapshot, editor.Snapshot, []editor.Change) {
+					c.Post(func() { loaded.version.Notify() })
+				})
+			}
 		}
 		a.addTab(loaded, 0, 0, false, nil)
 	})

@@ -104,3 +104,27 @@ jobs:
 
       - name: Check application
         uses: ./.github/actions/check-release
+
+      - name: Check Go formatting
+        if: matrix.runner == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          set -euo pipefail
+          unformatted=$(git ls-files -z '*.go' | xargs -0 -r gofmt -l)
+          if [[ -n "$unformatted" ]]; then
+            echo '::error::The following Go files are not formatted with gofmt:'
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
+
+      - name: Run race detector tests
+        if: matrix.runner == 'ubuntu-24.04'
+        shell: bash
+        env:
+          CGO_ENABLED: '1'
+        run: go test -race ./...
+
+      - name: Scan Go vulnerabilities
+        if: matrix.runner == 'ubuntu-24.04'
+        shell: bash
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...

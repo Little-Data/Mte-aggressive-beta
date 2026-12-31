@@ -12,8 +12,8 @@ import (
 
 func TestEditorScrollbarCaretVisibleWhenHoveringMinimap(t *testing.T) {
 	a, tt, d := openStatusFile(t, "main.go", strings.Repeat("func example() {}\n", 500))
-	if !d.edit.KeepScrollbars {
-		t.Fatal("expected text editor to keep scrollbars visible")
+	if d.edit.KeepScrollbars {
+		t.Fatal("expected text editor to hide scrollbars with the pointer away")
 	}
 	tt.SetPreferences(ui.Preferences{AlwaysShowScrollbars: false})
 	tt.Resize(1050, 680)
@@ -24,11 +24,11 @@ func TestEditorScrollbarCaretVisibleWhenHoveringMinimap(t *testing.T) {
 	tt.Frame()
 
 	view := a.activeEditor().Bounds()
-	minimapPt := ui.Point{X: 1050 - 24, Y: view.Center().Y}
-	if view.X+view.W >= minimapPt.X {
-		t.Fatalf("expected minimap to the right of editor %v", view)
+	minimapPt := ui.Point{X: view.X + view.W - 53, Y: view.Center().Y}
+	if minimapPt.X <= view.X || minimapPt.X >= view.X+view.W {
+		t.Fatalf("minimap should sit inside the editor's right edge: %v", view)
 	}
-	// Hover the editor first, then move pointer onto the minimap (outside editor).
+	// Hover the editor first, then move pointer onto the minimap.
 	tt.MoveTo(view.Center())
 	tt.Frame()
 	tt.MoveTo(minimapPt)
@@ -36,15 +36,13 @@ func TestEditorScrollbarCaretVisibleWhenHoveringMinimap(t *testing.T) {
 
 	img := tt.Image()
 	barX := int(view.X+view.W) - 5
-	bgX := int(view.X+view.W) - 24
-	if bgX <= int(view.X) {
-		t.Fatalf("unexpected editor bounds: %v", view)
-	}
-	// Sample the scrollbar track in the middle half where the caret mark sits
-	// (away from the top thumb) and verify it remains painted while hovering minimap.
+	// The caret's mark stays while the bar hides its thumb with the
+	// pointer away; over the minimap the editor still counts itself
+	// hovered, as VS Code's thumb stays there too.
 	foundMark := false
+	awayY := int(view.Y) + 12
 	for y := int(view.Y + view.H*0.35); y < int(view.Y+view.H*0.65); y++ {
-		if img.RGBAAt(barX, y) != img.RGBAAt(bgX, y) {
+		if img.RGBAAt(barX, y) != img.RGBAAt(barX, awayY) {
 			foundMark = true
 			break
 		}
@@ -52,10 +50,8 @@ func TestEditorScrollbarCaretVisibleWhenHoveringMinimap(t *testing.T) {
 	if !foundMark {
 		t.Fatal("expected cursor position mark on editor scrollbar to remain visible while hovering minimap")
 	}
-	// Also verify the scrollbar thumb at the top remains visible while hovering minimap.
-	thumbY := int(view.Y) + 12
-	if img.RGBAAt(barX, thumbY) == img.RGBAAt(bgX, thumbY) {
-		t.Fatal("expected editor scrollbar thumb to remain visible while hovering minimap")
+	if img.RGBAAt(barX, awayY) == img.RGBAAt(barX-20, awayY) {
+		t.Fatal("expected editor scrollbar thumb to remain visible while hovering the minimap")
 	}
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatal(tt.Untracked(), tt.StaticEffects())
@@ -71,9 +67,9 @@ func TestMinimapSelectionHighlight(t *testing.T) {
 	tt.Frame()
 
 	view := a.activeEditor().Bounds()
-	minimapX := int(view.X + view.W + 24)
-	if minimapX >= 1050 {
-		t.Fatalf("no minimap area to the right of %v", view)
+	minimapX := int(view.X+view.W) - 53
+	if minimapX <= int(view.X) {
+		t.Fatalf("no minimap area inside the right edge of %v", view)
 	}
 	before := tt.Image()
 
@@ -115,9 +111,9 @@ func TestEditorMinimap(t *testing.T) {
 		d.edit.SetScrollY(0)
 		tt.Frame()
 		view := a.activeEditor().Bounds()
-		p := ui.Point{X: size.Width - 24, Y: view.Center().Y}
-		if view.X+view.W >= p.X {
-			t.Fatalf("no room for the minimap to the right of %v at %v", view, size)
+		p := ui.Point{X: view.X + view.W - 53, Y: view.Center().Y}
+		if p.X <= view.X || p.X >= view.X+view.W {
+			t.Fatalf("minimap not inside the editor %v at %v", view, size)
 		}
 		tt.ClickAt(p)
 		if d.edit.ScrollY() <= 0 || !d.edit.Focused() {
@@ -140,8 +136,9 @@ func TestMinimapSettings(t *testing.T) {
 	d.edit.Select(5, 12)
 	tt.Frame()
 	right := a.activeEditor().Bounds()
+	rightInset := d.edit.MinimapInset
 	click(t, tt, "管理")
-	click(t, tt, "应用设置")
+	click(t, tt, "设置")
 	click(t, tt, "文本编辑器")
 	click(t, tt, "代码缩略图")
 	if box, ok := tt.AccessByRole(ui.RoleCheckBox, "显示代码缩略图"); !ok || !box.Checked || !tt.HasExactText("右侧") {
@@ -150,13 +147,22 @@ func TestMinimapSettings(t *testing.T) {
 	click(t, tt, "缩略图位置")
 	click(t, tt, "左侧")
 	left := a.activeEditor().Bounds()
-	if left.X <= right.X || left.W != right.W {
+	// The right-side minimap overlays without changing the editor's box;
+	// the left one takes its own column as before, shifting the editor
+	// right and narrowing it. The inset follows the side either way.
+	if left.X <= right.X || left.W >= right.W {
 		t.Fatalf("editor bounds before and after moving the minimap: %v, %v", right, left)
+	}
+	if rightInset != 86 || d.edit.MinimapInset != 0 {
+		t.Fatalf("minimap inset by side: right %v, left %v", rightInset, d.edit.MinimapInset)
 	}
 	click(t, tt, "工作区")
 	click(t, tt, "显示代码缩略图")
-	if full := a.activeEditor().Bounds(); full.X != right.X || full.W <= left.W {
-		t.Fatalf("hiding the minimap did not free its space: %v", full)
+	if full := a.activeEditor().Bounds(); full.X != right.X || full.W != right.W {
+		t.Fatalf("hiding the minimap must not change the editor bounds: %v", full)
+	}
+	if d.edit.MinimapInset != 0 {
+		t.Fatalf("hidden minimap leaves an inset of %v", d.edit.MinimapInset)
 	}
 	a.prefs.wait()
 	restarted := newConfiguredApp(root, store)
@@ -168,11 +174,63 @@ func TestMinimapSettings(t *testing.T) {
 	if a.activeEditor().Bounds() != left || d.edit.SelectedText() != "example" {
 		t.Fatal("reset did not restore the user's minimap or lost the selection")
 	}
-	tt.ClickAt(ui.Point{X: (right.X + left.X) / 2, Y: left.Center().Y})
+	tt.ClickAt(ui.Point{X: left.X - 43, Y: left.Center().Y})
 	if d.edit.ScrollY() <= 0 || !d.edit.Focused() {
 		t.Fatal("left minimap did not navigate the editor")
 	}
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatal(tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+// The scroll bars stay shown while the pointer is over the minimap
+// drawn over the editor, which takes the hover from it, and presses
+// left of the minimap (where the bars used to be) do not drag them.
+func TestEditorBarsShownOverMinimap(t *testing.T) {
+	a, tt, d := openStatusFile(t, "main.go", strings.Repeat("func example() {}\n", 500))
+	tt.SetPreferences(ui.Preferences{AlwaysShowScrollbars: false})
+	tt.Resize(1050, 680)
+	tt.Frame()
+	view := a.activeEditor().Bounds()
+	thumbAt := func(x, y float32) bool {
+		img := tt.Image()
+		s := img.Bounds().Dx() / 1050
+		xi, yi := int(x)*s, int(y)*s
+		return img.RGBAAt(xi, yi) != img.RGBAAt(xi-10*s, yi)
+	}
+	barX := view.X + view.W - 5
+	topY := view.Y + 8
+
+	tt.MoveTo(ui.Point{X: 10, Y: 10})
+	tt.Frame()
+	if thumbAt(barX, topY) {
+		t.Fatal("the thumb shows with the pointer away")
+	}
+	tt.MoveTo(ui.Point{X: barX, Y: view.Y + 100})
+	tt.Frame()
+	if !thumbAt(barX, topY) {
+		t.Fatal("the thumb hides over the bar itself")
+	}
+	tt.MoveTo(ui.Point{X: view.X + view.W - 53, Y: view.Y + 100})
+	tt.Frame()
+	if !thumbAt(barX, topY) {
+		t.Fatal("the thumb hides over the minimap drawn on the editor")
+	}
+
+	// A press left of the minimap, where the bars used to sit, scrolls
+	// nothing: it is text, not a bar.
+	left := ui.Point{X: view.X + view.W - 150, Y: view.Y + 100}
+	tt.MoveTo(left)
+	tt.Frame()
+	before := d.edit.ScrollY()
+	tt.Press(left, 0)
+	tt.Frame()
+	tt.MoveTo(ui.Point{X: left.X, Y: left.Y + 200})
+	tt.Frame()
+	after := d.edit.ScrollY()
+	tt.Release(ui.Point{X: left.X, Y: left.Y + 200})
+	tt.Frame()
+	if after != before {
+		t.Fatalf("a press left of the minimap dragged the bars: scrollY %v -> %v", before, after)
 	}
 }

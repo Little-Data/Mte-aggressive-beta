@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -948,5 +949,67 @@ func TestUpdateWindowLoadEmbeddedIcon(t *testing.T) {
 	}
 	if got := win.loadIcon(); got != bmp {
 		t.Fatal("expected embedded update dialog icon to be cached")
+	}
+}
+
+// While an update is available the dialog opens the releases page in the
+// browser; when up to date it offers the project home instead.
+func TestUpdateDialogBrowserButtons(t *testing.T) {
+	var downloads, homes int
+	model := &updateDialogModel{
+		view: ui.NewSignal(updateViewState{
+			phase:   updatePhaseAvailable,
+			current: "0.1.1",
+			version: "0.2.0",
+		}),
+		progress: ui.NewSignal(updateProgress{}),
+		theme:    ui.NewSignal(mygo.ThemeLight),
+		actions: updateDialogActions{
+			openDownload: func() { downloads++ },
+			openHomepage: func() { homes++ },
+		},
+	}
+	tt := ui.NewTester(func() { updateDialogView(model) }, 560, 480)
+	if !tt.HasExactText(loc.UpdateOpenInBrowser()) {
+		t.Fatalf("available view missing the browser button: %v", tt.Texts())
+	}
+	click(t, tt, loc.UpdateOpenInBrowser())
+	if downloads != 1 || homes != 0 {
+		t.Fatalf("browser button calls = %d/%d, want downloads=1 homes=0", downloads, homes)
+	}
+
+	model.view.Set(updateViewState{phase: updatePhaseUpToDate, current: "0.2.0", version: "0.2.0"})
+	tt.Frame()
+	if !tt.HasExactText(loc.UpdateProjectHome()) {
+		t.Fatalf("up-to-date view missing the project home button: %v", tt.Texts())
+	}
+	click(t, tt, loc.UpdateProjectHome())
+	if homes != 1 || downloads != 1 {
+		t.Fatalf("project home calls = %d/%d, want downloads=1 homes=1", downloads, homes)
+	}
+}
+
+// The dialog's links follow mygo.json's updates.github repository.
+func TestProjectURLsMatchMygoJSON(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "mygo.json"))
+	if err != nil {
+		t.Fatalf("read mygo.json: %v", err)
+	}
+	var cfg struct {
+		Updates struct {
+			GitHub string `json:"github"`
+		} `json:"updates"`
+	}
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatalf("parse mygo.json: %v", err)
+	}
+	if cfg.Updates.GitHub == "" {
+		t.Fatal("mygo.json updates.github is empty")
+	}
+	if want := "https://github.com/" + cfg.Updates.GitHub; projectHomepageURL != want {
+		t.Fatalf("projectHomepageURL = %q, want %q", projectHomepageURL, want)
+	}
+	if want := projectHomepageURL + "/releases"; projectReleasesURL != want {
+		t.Fatalf("projectReleasesURL = %q, want %q", projectReleasesURL, want)
 	}
 }

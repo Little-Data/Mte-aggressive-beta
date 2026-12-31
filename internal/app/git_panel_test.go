@@ -164,6 +164,49 @@ func TestGitPanelDiffAndSmartCommit(t *testing.T) {
 	}
 }
 
+func TestStagedDiffReadOnlyUnstagedEditable(t *testing.T) {
+	root, git := gitWorkspace(t)
+	// gitWorkspace 已提交 readme.md；此后产生一个未暂存修改与一个已暂存新增。
+	write(t, root, "readme.md", "v2\n")
+	write(t, root, "staged.go", "package staged\n")
+	git("add", "staged.go")
+	a, tt := sourceApp(t, root)
+	tt.Resize(1380, 800)
+
+	// 未暂存的更改：右侧是工作区文件内容，可编辑，且不显示只读标记。
+	click(t, tt, "readme.md")
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.diff != nil && !d.change.Staged
+	})
+	d := a.current()
+	if d == nil || !d.diff.Editable || d.edit == nil || d.file == nil {
+		t.Fatalf("unstaged diff should be editable: %q", tt.Texts())
+	}
+	if tt.HasText(loc.ReadOnlyDiff()) {
+		t.Fatalf("unstaged diff should not show the read-only badge: %q", tt.Texts())
+	}
+
+	// 右侧缓冲被编辑时，标签页的未保存圆点条件（dirty）必须被唤醒。
+	d.diff.New.EditWithLineEndings(editor.Edit{End: d.diff.New.Len(), Text: "v3\n"})
+	until(t, tt, func() bool { return d.dirty() })
+
+	// 已暂存的更改：保持只读。
+	click(t, tt, "staged.go")
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.diff != nil && d.change.Staged
+	})
+	if d := a.current(); d == nil || d.diff.Editable || d.edit != nil {
+		t.Fatal("staged diff must stay read-only")
+	}
+	if !tt.HasText(loc.ReadOnlyDiff()) {
+		t.Fatalf("staged diff should show the read-only badge: %q", tt.Texts())
+	}
+}
+
 func TestGitDiscardQuestion(t *testing.T) {
 	removed := gitview.Change{Path: "pkg/old.go", Status: "D"}
 	alsoRemoved := gitview.Change{Path: "other.go", Status: "D"}

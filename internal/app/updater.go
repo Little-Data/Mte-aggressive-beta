@@ -28,6 +28,13 @@ const (
 	updateProgressMinGap  = 50 * time.Millisecond
 )
 
+// The repository updates.github names in mygo.json: where releases are
+// downloaded from, and the project home the dialog links to.
+const (
+	projectHomepageURL = "https://github.com/Little-Data/Mte-aggressive-beta"
+	projectReleasesURL = projectHomepageURL + "/releases"
+)
+
 type updatePhase int
 
 const (

@@ -70,6 +70,15 @@ func (r cliRequest) hasContent() bool {
 	return len(r.targets) > 0 || len(r.diffs) > 0 || len(r.stdinFiles) > 0
 }
 
+// hasOpenWork reports whether req asks a running instance to do something:
+// open files or folders, show diffs, honor stdin or a wait handle, run an
+// interactive CLI session or open an explicit new window. A bare launch
+// carries none of these and is free to start its own instance (multi-instance).
+func (r cliRequest) hasOpenWork() bool {
+	return r.hasContent() || r.wait || r.waitFile != "" || r.readStdin || r.cliMode ||
+		r.gotoMode || r.windowMode == cliWindowNew || r.windowMode == cliWindowReuse
+}
+
 func parseCLIArgs(args []string, workingDir string) (cliRequest, error) {
 	return parseCLIArgsWithStat(args, workingDir, os.Stat)
 }
