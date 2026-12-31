@@ -18,6 +18,7 @@
     "third_party/mygo-013-dev-tag-urls.patch",
     "third_party/mygo-014-version-mismatch-update.patch",
     "third_party/mygo-015-deb-dev-version.patch",
-    "third_party/mygo-016-no-install-ps1.patch"
+    "third_party/mygo-016-no-install-ps1.patch",
+    "third_party/mygo-017-drag-normal-cursor.patch"
   ]
 }
