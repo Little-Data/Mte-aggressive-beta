@@ -1,5 +1,22 @@
 # Changelog
 
+## dev.20261231.bcc21d2 - 2026-12-31
+
+### 新增
+- 新增 dev.yml 构建工作流：手动触发、可选分支，以 dev.YYYYMMDD.<7位提交> 为标签并行构建 macOS（arm64/x64）、Windows、Linux 平台，发布为 GitHub Prerelease；Release 说明与更新清单的变更日志均读取自 CHANGELOG.md，发布成功后将 dev 版本写回仓库的 version 字段。
+- 新增 MyGo 本地补丁：dev 标签的更新下载地址不再重复拼接 tagPrefix；更新判定改为版本字符串不一致即提示更新；deb 版本号自动补齐数字前缀；Windows 构建不再生成 install.ps1。
+
+### 变更
+- 软件名称改为 MTE(pre beta)：界面文案、窗口与欢迎页标题、CLI 版本信息、安装向导、README 以及应用 Bundle 与可执行文件名同步更新。
+- 更新与发布仓库迁移到 Little-Data/Mte-aggressive-beta，更新标签前缀设为 dev.。
+- 与原版 MTE 共存互不干扰：应用标识改为 com.example.mte.prebeta（macOS Bundle ID、Windows 卸载项、文件关联 ProgID），slug 与命令行命令改为 mte-prebeta（deb/rpm 包名、安装目录、桌面项、PATH 命令及包装脚本），Windows 右键菜单键与 Linux 上下文菜单文件独立命名。
+- PR Check 重写：校验应用名、slug、tagPrefix、更新仓库、公钥与 CHANGELOG 章节，并在三平台运行检查。
+- 移除旧的 release.yml、Release preflight 与站点发布工作流（pages.yml、websiterelease）。
+
+### 修复
+- 用户数据目录不再硬编码为 MTE：设置、键位、历史等改存 AppData\Roaming\MTE(pre beta)，CLI 临时目录同步隔离，与原版数据互不影响（此前 prebeta 写入 MTE 目录的旧数据与原版混杂，不予迁移）。
+- 修复改名后欢迎页标题换行：调整标题列宽与字号策略，MTE(pre beta) 单行完整显示。
+
 ## 0.1.8 - 2026-12-30
 
 ### 新增
