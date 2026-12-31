@@ -37,8 +37,8 @@ jobs:
           fi
           version=$(jq -er '.version | strings' mygo.json)
           semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
-          if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8}(\.[0-9a-f]{7})?$ ]]; then
-            echo '::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[.<7-digit commit>].'
+          if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8,14}(\.[0-9a-f]{7})?$ ]]; then
+            echo '::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[HHMM][.<7-digit commit>].'
             exit 1
           fi
           # section_of prints the CHANGELOG.md section covering v: v itself,

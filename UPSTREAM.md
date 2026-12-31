@@ -80,7 +80,7 @@
 
 ## 六、版本与 CHANGELOG 约定
 
-- mygo.json `version` 可为 `MAJOR.MINOR.PATCH`、手工 `dev.YYYYMMDD` 或完整 `dev.YYYYMMDD.<7位>`；构建时仅在 CI 临时检出中改为本次标签，发布后写回完整值——仓库 version 记录最近一次 dev 构建。
+- mygo.json `version` 可为 `MAJOR.MINOR.PATCH` 或 `dev.*` 形态；**构建版本以 CHANGELOG 最新 `## dev.*` 章节为权威来源**：tag = 章节名 + 构建提交前 7 位（如 `dev.202701010621.b514036`——日期时间取自章节名，不再取系统日期），Release 说明由 `section_of` 从 tag 去尾段回退命中该章节；发布后把完整 tag 写回 mygo.json——仓库 version 记录最近一次 dev 构建。相关校验正则为 `dev\.[0-9]{8,14}(\.[0-9a-f]{7})?`（章节名 8~14 位、可带 7 位提交后缀）。
 - CHANGELOG.md：新章节在前，`## <version> - YYYY-MM-DD`，正文只用三级标题 `### 新增`、`### 变更`、`### 修复`、`### 其它`；**非软件代码的更改（工作流、文档、流程、补丁管理等）归入 `### 其它`**；手工 dev 章节是 Release 说明的来源之一。**合并上游时：新建手写 dev 章节（如 `dev.202612312213`）置于文件最前，上游带来的条目收录其中并以「（上游）」前缀标记（例：`- （上游）以管理员权限运行时在标题栏显示提示`），本分支独有改动也全部写入该章节，不再单列上游版本章节**。
 - 校验命令：`go run ./.github/scripts/releasenotes -version <version>`。
 

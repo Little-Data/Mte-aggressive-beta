@@ -31,24 +31,24 @@
             set -euo pipefail
             command -v jq >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq jq; }
 
-            # 取被构建提交的前 7 位（与 GitHub 版一致：dev.YYYYMMDD.<7位提交>）
+            # 取被构建提交的前 7 位（与 GitHub 版一致：CHANGELOG 章节名.<7位提交>）
             sha7=$(printf '%s' "$CNB_COMMIT" | cut -c1-7)
 
-            # version 可为 MAJOR.MINOR.PATCH、手工 dev.YYYYMMDD 或完整 dev.YYYYMMDD.<7位>
+            # 版本的权威来源是 CHANGELOG 最新 dev 章节：tag = 章节名 + 被构建提交的前 7 位
             version=$(jq -er '.version | strings' mygo.json)
             semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
-            if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8}(\.[0-9a-f]{7})?$ ]]; then
-              echo "ERROR: Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[.<7-digit commit>]." >&2
+            if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8,14}(\.[0-9a-f]{7})?$ ]]; then
+              echo "ERROR: Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[HHMM][.<7-digit commit>]." >&2
               exit 1
             fi
-            # 手写的 dev.YYYYMMDD 保留日期，由工作流按实际提交补全
-            if [[ "$version" =~ ^dev\.[0-9]{8}$ ]]; then
-              tag="$version.$sha7"
-            else
-              tag="dev.$(date -u +%Y%m%d).$sha7"
+            devsection=$(grep -m1 -E '^## dev\.[0-9]' CHANGELOG.md | sed -E 's/^## ([^ ]+).*/\1/' || true)
+            if [[ -z "$devsection" ]]; then
+              echo "ERROR: CHANGELOG.md has no dev section to build from." >&2
+              exit 1
             fi
-            if [[ ! "$tag" =~ ^dev\.[0-9]{8}\.[0-9a-f]{7}$ ]]; then
-              echo "ERROR: Dev tags must look like dev.20261231.4150b5, got $tag." >&2
+            tag="$devsection.$sha7"
+            if [[ ! "$tag" =~ ^dev\.[0-9]{8,14}\.[0-9a-f]{7}$ ]]; then
+              echo "ERROR: Dev tags must be a CHANGELOG dev section plus the commit, like dev.202701010621.b514036, got $tag." >&2
               exit 1
             fi
 
@@ -308,8 +308,8 @@ main:
             fi
             version=$(jq -er '.version | strings' mygo.json)
             semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
-            if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8}(\.[0-9a-f]{7})?$ ]]; then
-              echo "ERROR: Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[.<7-digit commit>]." >&2
+            if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8,14}(\.[0-9a-f]{7})?$ ]]; then
+              echo "ERROR: Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[HHMM][.<7-digit commit>]." >&2
               exit 1
             fi
             # Release 说明读取 version 自身章节，缺失时回退最新 dev / semver 章节

@@ -47,20 +47,20 @@ jobs:
           version=$(jq -er '.version | strings' mygo.json)
           semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
 
-          # The version is MAJOR.MINOR.PATCH or a dev version, which may be
-          # the partial dev.YYYYMMDD a person wrote: the tag then keeps that
-          # date and the workflow completes it with the commit it builds.
-          if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8}(\.[0-9a-f]{7})?$ ]]; then
-            echo "::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[.<7-digit commit>]; the workflow fills the commit from the build."
+          # The version's authority is CHANGELOG.md's newest dev section:
+          # the tag keeps it and adds the commit it builds.
+          if [[ ! "$version" =~ ^$semver$ && ! "$version" =~ ^dev\.[0-9]{8,14}(\.[0-9a-f]{7})?$ ]]; then
+            echo "::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[HHMM][.<7-digit commit>]; the workflow fills the commit from the build."
             exit 1
           fi
-          if [[ "$version" =~ ^dev\.[0-9]{8}$ ]]; then
-            tag="$version.$sha7"
-          else
-            tag="dev.$(date -u +%Y%m%d).$sha7"
+          devsection=$(grep -m1 -E '^## dev\.[0-9]' CHANGELOG.md | sed -E 's/^## ([^ ]+).*/\1/' || true)
+          if [[ -z "$devsection" ]]; then
+            echo "::error::CHANGELOG.md has no dev section to build from."
+            exit 1
           fi
-          if [[ ! "$tag" =~ ^dev\.[0-9]{8}\.[0-9a-f]{7}$ ]]; then
-            echo "::error::Dev tags must look like dev.20261231.4150b5, got $tag."
+          tag="$devsection.$sha7"
+          if [[ ! "$tag" =~ ^dev\.[0-9]{8,14}\.[0-9a-f]{7}$ ]]; then
+            echo "::error::Dev tags must be a CHANGELOG dev section plus the commit, like dev.202701010621.b514036, got $tag."
             exit 1
           fi
 
