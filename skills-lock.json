@@ -1,0 +1,93 @@
+{
+  "skills": {
+    "cnb-api": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "a6b727b3a34eee22c21b7c01c98c39a51e1f3639cae657f753eaa0ab5136b609",
+      "skillPath": "skills/cnb-api/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    },
+    "cnb-code-commit": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "5955f6b660fc3af0b536df0600355169b51af0534a6938b030f3e7801e495fb1",
+      "skillPath": "skills/cnb-code-commit/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    },
+    "cnb-code-review": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "f9c6ccf4ef8fcf01d6f25638f0db26c456be7614014f13f0854bb7fdbec332dc",
+      "skillPath": "skills/cnb-code-review/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    },
+    "cnb-docs": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "9bc4ada04f851bfb2fd0d5c7d6748b0fffdd7a50fe74e66a31d8502eb7d7f5f0",
+      "skillPath": "skills/cnb-docs/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    },
+    "cnb-npc-help-npc": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "8846e8efb51a32b38a668f2a6b81544078a88711672089a7fbfb7286aba7df1d",
+      "skillPath": "skills/cnb-npc-help-npc/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    },
+    "cnb-pipeline": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "00fb3dfe70cf35c404bf9bba4e52afbebb18aabaf7285ae8b0663103b0749428",
+      "skillPath": "skills/cnb-pipeline/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    },
+    "cnb-repo-knowledge-base": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "755148e216d67d64d9b0818bd98d882e9c7c3ebac078102259a3f5cdb94ee612",
+      "skillPath": "skills/cnb-repo-knowledge-base/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    },
+    "cnb-tapd-resource-fetcher": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "86cc22605f93ca6489525e45dfa3930adec52a5200ff9bd77f4638c1c9d3c9fd",
+      "skillPath": "skills/cnb-tapd-resource-fetcher/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    },
+    "cnb-text-path-converter": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "ec6b7698351c9e91b8c4419af350540a19d4dbf0432fda1d37fda9da20bf5874",
+      "skillPath": "skills/cnb-text-path-converter/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    },
+    "cnb-upload-attachment": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "b830326797c3e22f867572197c4480a5862ec6f818ee05644cb8713904aa8325",
+      "skillPath": "skills/cnb-upload-attachment/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    },
+    "cnb-version": {
+      "commit": "603a7bc164936a25a5db452a7d73e4b2c9c8c283",
+      "computedHash": "55f89a8bcaf28c2ce63d64fef22f243b2cb3ba69a4f637ad4b2ad7d40e81248e",
+      "skillPath": "skills/cnb-version/SKILL.md",
+      "source": "https://cnb.cool/cnb/skills/cnb-skill.git",
+      "sourceType": "git",
+      "sourceUrl": "https://cnb.cool/cnb/skills/cnb-skill.git"
+    }
+  },
+  "version": 2
+}
