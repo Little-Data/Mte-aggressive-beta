@@ -2,7 +2,7 @@
   "name": "MTE(pre beta)",
   "slug": "mte-prebeta",
   "identifier": "com.example.mte.prebeta",
-  "version": "dev.20261231.bf41475",
+  "version": "dev.20261231.b514036",
   "license": "GPL-3.0-only",
   "icon": "packaging/icon.png",
   "out": "build",
