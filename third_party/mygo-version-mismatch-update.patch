@@ -1,0 +1,17 @@
+diff --git a/updater.go b/updater.go
+index fb291e0..15c7fea 100644
+--- a/updater.go
++++ b/updater.go
+@@ -257,9 +257,9 @@ func checkUpdate(ctx context.Context, src UpdateSource, key, current string, pre
+ 	if m.Version == "" || m.URL == "" {
+ 		return nil, errors.New("mygo: checking for updates: incomplete manifest")
+ 	}
+-	if CompareUpdateVersions(m.Version, current) <= 0 {
+-		// Nothing newer, as the feed still has the release of an earlier
+-		// MyGo, signed without signature2, which offers nothing to check.
++	if m.Version == current {
++		// The dev build offers an update whenever its version differs from
++		// the running one, whatever the order of the two strings.
+ 		return nil, nil
+ 	}
+ 	if m.Signature2 == "" {

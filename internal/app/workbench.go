@@ -185,9 +185,9 @@ func (a *app) titlebar() {
 			icon(searchIcon, 14).Style(s.Opacity(0.75))
 			ui.Text(func() string {
 				if root := a.root.Get(); root != "" {
-					return filepath.Base(root) + "  —  MTE"
+					return filepath.Base(root) + "  —  MTE(pre beta)"
 				}
-				return "MTE"
+				return "MTE(pre beta)"
 			}).Style(single, s.FontSize(12))
 		})
 		ui.Row().Style(rightStyle).Children(func() {
@@ -629,10 +629,20 @@ func (a *app) welcome() {
 }
 
 func (a *app) welcomeActions(compact func() bool) {
-	ui.Column().Style(s.Width(285), s.When(compact, s.Width(155)), s.NoShrink(true), s.Align(s.Center), s.Gap(18)).Children(func() {
+	// The column leaves ~276px beside the icon for the ~251px title at 39;
+	// NoWrap keeps the full name on one line. Compact hides the icon and
+	// uses 22 (~141px) to fit the 155px column.
+	ui.Column().Style(s.Width(340), s.When(compact, s.Width(155)), s.NoShrink(true), s.Align(s.Center), s.Gap(18)).Children(func() {
 		ui.Row().Style(fixedRow, s.Gap(12)).Children(func() {
-			icon(codeIcon, 52).Style(a.fg(tpLink))
-			ui.Text("MTE").Style(s.FontSize(39), s.FontWeight(s.Semibold), a.fg(tpBright))
+			icon(codeIcon, 52).Style(a.fg(tpLink)).Hidden(compact)
+			ui.Text("MTE(pre beta)").Style(
+				s.FontSize(func() float32 {
+					if compact() {
+						return 22
+					}
+					return 39
+				}),
+				s.NoWrap(true), s.FontWeight(s.Semibold), a.fg(tpBright))
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 			for _, item := range []struct {

@@ -13,7 +13,7 @@ func TestTitlebarMenuVisibilityByPlatform(t *testing.T) {
 	t.Run("darwin", func(t *testing.T) {
 		_, tt := testAppOnPlatform(t, t.TempDir(), "darwin", 1180, 760)
 		tt.SetTitleBar(ui.TitleBar{Height: 38, Left: 78, Bottom: 30})
-		if _, ok := tt.AccessByRole(ui.RoleImage, "MTE"); ok {
+		if _, ok := tt.AccessByRole(ui.RoleImage, "MTE(pre beta)"); ok {
 			t.Fatal("macOS titlebar should not show the top-left app icon")
 		}
 		if _, ok := tt.AccessByRole(ui.RoleMenuBar, loc.MenuBar()); ok {
@@ -26,10 +26,10 @@ func TestTitlebarMenuVisibilityByPlatform(t *testing.T) {
 			_, tt := testAppOnPlatform(t, t.TempDir(), goos, 1180, 760)
 			tt.SetTitleBar(ui.TitleBar{Height: 38, Right: 138, Bottom: 38})
 
-			if _, ok := tt.AccessByRole(ui.RoleImage, "MTE"); !ok {
+			if _, ok := tt.AccessByRole(ui.RoleImage, "MTE(pre beta)"); !ok {
 				t.Fatalf("%s titlebar missing top-left app icon", goos)
 			}
-			iconRect, ok := tt.Find("MTE")
+			iconRect, ok := tt.Find("MTE(pre beta)")
 			if !ok || iconRect.Y < 0 || iconRect.Y+iconRect.H > 38 || iconRect.X >= 40 {
 				t.Fatalf("%s app icon not in top-left titlebar: %v", goos, iconRect)
 			}

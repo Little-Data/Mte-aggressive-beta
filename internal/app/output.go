@@ -111,7 +111,7 @@ func newOutputManager() *outputManager {
 		scroll:       ui.NewScrollState(),
 		byID:         make(map[string]*outputChannel),
 	}
-	m.registerLocked(outputChannelMeta{id: outputChannelApp, name: "MTE", kind: outputKindGeneral})
+	m.registerLocked(outputChannelMeta{id: outputChannelApp, name: "MTE(pre beta)", kind: outputKindGeneral})
 	m.registerLocked(outputChannelMeta{id: outputChannelGit, name: "Git", kind: outputKindGeneral})
 	return m
 }

@@ -17,7 +17,7 @@ func installWindowsFileAssociations(rawExts string) (string, error) {
 	}
 	exe, err := os.Executable()
 	if err != nil || exe == "" {
-		return "", errors.New("cannot locate MTE executable")
+		return "", errors.New("cannot locate MTE(pre beta) executable")
 	}
 
 	entries := windowsFileAssociationEntries(exe, exts)

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/egoist/mygo"
 )
 
 type cliTempFileKind int
@@ -32,7 +34,8 @@ var errInvalidCLITempFile = errors.New("invalid MTE CLI temp file")
 // shell.
 func cliTempDir() string {
 	if cacheDir, err := os.UserCacheDir(); err == nil && cacheDir != "" {
-		return filepath.Join(filepath.Clean(cacheDir), "MTE", "cli-tmp")
+		// The app name keeps this fork's temp files apart from the original's.
+		return filepath.Join(filepath.Clean(cacheDir), mygo.App.Name(), "cli-tmp")
 	}
 	return filepath.Join(filepath.Clean(os.TempDir()), cliTempDirName())
 }

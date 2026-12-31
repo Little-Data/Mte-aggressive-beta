@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,6 +22,10 @@ type releaseFixture struct {
 }
 
 func newReleaseFixture(t *testing.T) *releaseFixture {
+	return newReleaseFixtureVersion(t, "", "1.2.3")
+}
+
+func newReleaseFixtureVersion(t *testing.T, tagPrefix, version string) *releaseFixture {
 	t.Helper()
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -35,18 +40,32 @@ func newReleaseFixture(t *testing.T) *releaseFixture {
 	}
 	f.config.Slug = "mte"
 	f.config.Identifier = "com.example.mte"
-	f.config.Updates.GitHub = "Open-Mte/mte"
+	f.config.Updates.GitHub = "Little-Data/Mte-aggressive-beta"
+	f.config.Updates.TagPrefix = tagPrefix
 	f.config.Updates.PublicKey = base64.StdEncoding.EncodeToString(pub)
 	for _, target := range []string{"darwin-arm64", "darwin-amd64", "windows-amd64", "linux-amd64"} {
-		archive := "mte-1.2.3-" + target + ".tar.gz"
-		file := f.writeSigned(t, archive, "archive", target, "1.2.3", "", []byte("archive-"+target))
+		archive := "mte-" + version + "-" + target + ".tar.gz"
+		file := f.writeSigned(t, archive, "archive", target, version, "", []byte("archive-"+target))
 		f.manifests[target] = manifest{
-			Version:    "1.2.3",
+			Version:    version,
 			signedFile: file,
 		}
 	}
 	f.save(t)
 	return f
+}
+
+// releaseTag is the release a version's update files are published under:
+// the tag prefix before the version, unless the version already carries it.
+func (f *releaseFixture) releaseTag(version string) string {
+	prefix := f.config.Updates.TagPrefix
+	if prefix == "" {
+		prefix = "v"
+	}
+	if strings.HasPrefix(version, prefix) {
+		return version
+	}
+	return prefix + version
 }
 
 func (f *releaseFixture) writeSigned(t *testing.T, name, kind, target, version, from string, body []byte) signedFile {
@@ -58,7 +77,7 @@ func (f *releaseFixture) writeSigned(t *testing.T, name, kind, target, version, 
 	stmt := fmt.Appendf(nil, "mygo-update-file-2\napp %s\nkind %s\ntarget %s\nversion %s\nfrom %s\nsha256 %x\n", f.config.Identifier, kind, target, version, from, sum[:])
 	return signedFile{
 		From:       from,
-		URL:        "https://github.com/" + f.config.Updates.GitHub + "/releases/download/v" + version + "/" + name,
+		URL:        "https://github.com/" + f.config.Updates.GitHub + "/releases/download/" + url.PathEscape(f.releaseTag(version)) + "/" + name,
 		Size:       int64(len(body)),
 		Signature:  base64.StdEncoding.EncodeToString(ed25519.Sign(f.key, sum[:])),
 		Signature2: base64.StdEncoding.EncodeToString(ed25519.Sign(f.key, stmt)),
@@ -99,6 +118,24 @@ func TestCheckValidRelease(t *testing.T) {
 	}
 }
 
+func TestCheckDevRelease(t *testing.T) {
+	const version = "dev.20261231.4150b5"
+	f := newReleaseFixtureVersion(t, "dev.", version)
+	if err := check(f.dir, f.configPath, version, strings.Split(defaultPlatforms, ",")); err != nil {
+		t.Fatalf("dev release rejected: %v", err)
+	}
+
+	// A version that already carries the tag prefix must not get it twice.
+	f = newReleaseFixtureVersion(t, "dev.", version)
+	m := f.manifests["darwin-arm64"]
+	m.URL = strings.Replace(m.URL, "/dev.20261231.", "/dev.dev.20261231.", 1)
+	f.manifests["darwin-arm64"] = m
+	f.save(t)
+	if err := check(f.dir, f.configPath, version, strings.Split(defaultPlatforms, ",")); err == nil {
+		t.Fatal("manifest URL with a doubled dev. prefix was accepted")
+	}
+}
+
 func TestRejectInvalidUpdates(t *testing.T) {
 	for _, test := range []struct {
 		name   string
@@ -106,7 +143,7 @@ func TestRejectInvalidUpdates(t *testing.T) {
 	}{
 		{"wrong version", func(_ *testing.T, _ *releaseFixture, m *manifest) { m.Version = "1.2.2" }},
 		{"wrong repository", func(_ *testing.T, _ *releaseFixture, m *manifest) {
-			m.URL = strings.Replace(m.URL, "Open-Mte/mte", "other/repository", 1)
+			m.URL = strings.Replace(m.URL, "Little-Data/Mte-aggressive-beta", "other/repository", 1)
 		}},
 		{"wrong platform archive", func(_ *testing.T, f *releaseFixture, m *manifest) {
 			m.signedFile = f.manifests["windows-amd64"].signedFile

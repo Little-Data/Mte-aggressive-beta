@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo"
+
 	"mte/internal/pathutil"
 )
 
@@ -17,7 +19,7 @@ func TestPathsAndLazyCreation(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, err := Default()
-	if err != nil || s.Path("") != filepath.Join(base, "MTE", "settings.json") {
+	if err != nil || s.Path("") != filepath.Join(base, mygo.App.Name(), "settings.json") {
 		t.Fatalf("default = %v, %v", s, err)
 	}
 	tmp := t.TempDir()

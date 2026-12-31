@@ -14,6 +14,10 @@
     "third_party/mygo-editor-scope-headerer.patch",
     "third_party/mygo-diff-split-resize.patch",
     "third_party/mygo-drop-description-and-mods.patch",
-    "third_party/mygo-drag-no-cancel-animation.patch"
+    "third_party/mygo-drag-no-cancel-animation.patch",
+    "third_party/mygo-dev-tag-urls.patch",
+    "third_party/mygo-version-mismatch-update.patch",
+    "third_party/mygo-deb-dev-version.patch",
+    "third_party/mygo-no-install-ps1.patch"
   ]
 }

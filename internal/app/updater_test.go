@@ -28,6 +28,8 @@ func TestFormatUpdateVersion(t *testing.T) {
 		{"v0.2.0", "v0.2.0"},
 		{"V0.2.0", "V0.2.0"},
 		{" 0.3.1 ", "v0.3.1"},
+		{"dev.20261231.4150b5", "dev.20261231.4150b5"},
+		{" dev.20261231.4150b5 ", "dev.20261231.4150b5"},
 	} {
 		if got := formatUpdateVersion(tc.in); got != tc.want {
 			t.Errorf("formatUpdateVersion(%q) = %q, want %q", tc.in, got, tc.want)
@@ -664,7 +666,7 @@ func TestUpdateDialogHelpers(t *testing.T) {
 	if got := formatByteSize(3*1024*1024 + 512*1024); got != "3.5 MB" {
 		t.Fatalf("formatByteSize(3.5MB) = %q", got)
 	}
-	if !isExternalUpdateLink("https://github.com/Open-Mte/Mte/releases") ||
+	if !isExternalUpdateLink("https://github.com/Little-Data/Mte-aggressive-beta/releases") ||
 		isExternalUpdateLink("file:///etc/passwd") ||
 		isExternalUpdateLink("javascript:alert(1)") {
 		t.Fatal("unexpected isExternalUpdateLink classification")

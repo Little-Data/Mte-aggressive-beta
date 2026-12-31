@@ -120,7 +120,7 @@ func titleMenuLayout(avail float32, total int) (visible int, searchW float32) {
 }
 
 func (a *app) titleBrandIcon() {
-	ui.Box().Role(ui.RoleImage).Label("MTE").
+	ui.Box().Role(ui.RoleImage).Label("MTE(pre beta)").
 		Style(fixedRow, s.Width(24), s.Height(24), s.Justify(s.Center), s.MarginRight(4)).Children(func() {
 		icon(appIcon, 17).Style(a.fg(tpLink))
 	})

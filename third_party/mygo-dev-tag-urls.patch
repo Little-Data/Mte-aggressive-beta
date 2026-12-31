@@ -1,0 +1,34 @@
+diff --git a/cmd/mygo/updates.go b/cmd/mygo/updates.go
+index 64155e6..9a66f78 100644
+--- a/cmd/mygo/updates.go
++++ b/cmd/mygo/updates.go
+@@ -162,7 +162,11 @@ func (c *Config) updateFile(name string, latest bool) string {
+ 	if latest {
+ 		return "https://github.com/" + u.GitHub + "/releases/latest/download/" + url.PathEscape(name)
+ 	}
+-	return "https://github.com/" + u.GitHub + "/releases/download/" + url.PathEscape(u.TagPrefix+c.Version) + "/" + url.PathEscape(name)
++	tag := c.Version
++	if !strings.HasPrefix(tag, u.TagPrefix) {
++		tag = u.TagPrefix + tag
++	}
++	return "https://github.com/" + u.GitHub + "/releases/download/" + url.PathEscape(tag) + "/" + url.PathEscape(name)
+ }
+ 
+ // updateFlags are the -ldflags that point the build for target at its
+diff --git a/cmd/mygo/publish.go b/cmd/mygo/publish.go
+index 91574d3..93e476a 100644
+--- a/cmd/mygo/publish.go
++++ b/cmd/mygo/publish.go
+@@ -85,7 +85,11 @@ func publishGitHub(c *Config, artifacts []string) error {
+ 	if err != nil {
+ 		return errors.New("-upload needs the GitHub CLI (https://cli.github.com), signed in with gh auth login or GH_TOKEN")
+ 	}
+-	repo, tag := c.Updates.GitHub, c.Updates.TagPrefix+c.Version
++	repo := c.Updates.GitHub
++	tag := c.Version
++	if !strings.HasPrefix(tag, c.Updates.TagPrefix) {
++		tag = c.Updates.TagPrefix + tag
++	}
+ 	files, manifests, err := uploads(artifacts)
+ 	if err != nil {
+ 		return err

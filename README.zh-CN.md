@@ -4,23 +4,21 @@
 > 如想要官方稳定版，请访问 [Open-Mte/Mte](https://github.com/Open-Mte/Mte) 原版仓库
 
 <p align="center">
-  <img src="packaging/icon.png" alt="MTE" width="128" height="128">
+  <img src="packaging/icon.png" alt="MTE(pre beta)" width="128" height="128">
 </p>
 
-<h1 align="center">MTE</h1>
+<h1 align="center">MTE(pre beta)</h1>
 
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
 <p align="center">一款轻量、响应迅速的原生代码编辑器，支持 macOS、Windows 和 Linux。</p>
 
 <p align="center">
-  <a href="https://github.com/Open-Mte/Mte/releases/latest"><img src="https://img.shields.io/github/v/release/Open-Mte/Mte?label=MTE&color=4F6EF7" alt="MTE 最新版本"></a>
+  <a href="https://github.com/Little-Data/Mte-aggressive-beta/releases/latest"><img src="https://img.shields.io/github/v/release/Little-Data/Mte-aggressive-beta?label=MTE%20(pre%20beta)&color=4F6EF7" alt="MTE(pre beta) 最新版本"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3%2B-00ADD8" alt="Go 1.27.3 或更高版本"></a>
-  <a href="https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.16"><img src="https://img.shields.io/badge/MyGo-v1.0.0--beta.16-6E40C9" alt="MyGo v1.0.0-beta.16"></a>
+  <a href="https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.16"><img src="https://img.shields.io/badge/MyGo-v1.0.0--beta.16%2B-6E40C9" alt="MyGo v1.0.0-beta.16 或更高版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GNU GPL v3.0"></a>
 </p>
-
-![MTE 深色主题下的编辑界面，左侧为资源管理器，中间是带语法高亮的 markup.go，右侧为代码缩略图](website/assets/screenshots/mte-zh-CN.png)
 
 ## 快速开始
 
@@ -30,7 +28,7 @@
 go run ./cmd/prepare-mygo
 ```
 
-之后在项目根目录任选一条命令启动 MTE 开发调试。
+之后在项目根目录任选一条命令启动 MTE(pre beta) 开发调试。
 
 ```sh
 go run . .            # 打开当前目录
@@ -57,12 +55,12 @@ go run .              # 恢复上次的工作区
 | 工作台与预览 | 分栏编辑、视图拖拽停靠、辅助侧边栏与水平/垂直布局切换；固定标签页、恢复已关闭标签页、单击预览与双击保留、Markdown 渲染、图片预览、SVG 源码编辑；状态栏（文件大小、行列、缩进检测与转换、编码、换行符与语言模式） |
 | Git 版本控制 | 仓库初始化、暂存、提交、分支、提取/拉取/推送/同步与自动提取，支持多仓库、工作树、子模块、更改列表排序与视图切换及内置凭据/SSH 认证；行内与并排差异（支持折叠未更改区域与图片预览）、行级变更标记、按行或按块暂存/还原、三方合并冲突解决；行尾与状态栏 Blame、提交时间线、分支图、提交详情卡片与历史差异 |
 | 集成终端 | 多会话、分屏与拖拽调宽、Shell 配置文件与默认终端、从任意目录启动、运行一次性命令并查看退出码、输出查找、点击路径跳转到文件行列 |
-| 命令行与系统集成 | 跨平台 `mte` 命令行与 PATH 安装，支持打开文件/目录、行列定位、双文件差异对比、新开或复用窗口、等待关闭与标准输入；系统右键菜单集成与文件打开方式关联 |
+| 命令行与系统集成 | 跨平台 `mte-prebeta` 命令行与 PATH 安装，支持打开文件/目录、行列定位、双文件差异对比、新开或复用窗口、等待关闭与标准输入；系统右键菜单集成与文件打开方式关联 |
 | 偏好与更新 | 界面语言、内置与自定义颜色主题、字号、行号、按键绑定、自定义语言扩展、二级目录设置页（用户与工作区两级配置）以及应用内自动更新 |
 
 ## 构建与测试
 
-MTE 支持 macOS 13 及以上、Windows 10/11 和 Linux（GTK 4.14 及以上）。三个平台均支持 x64 和 ARM64。[go.mod](go.mod) 已固定 MyGo 命令行工具版本，构建产物位于 `build/`。
+MTE(pre beta) 支持 macOS 13 及以上、Windows 10/11 和 Linux（GTK 4.14 及以上）。三个平台均支持 x64 和 ARM64。[go.mod](go.mod) 已固定 MyGo 命令行工具版本，构建产物位于 `build/`。
 
 ```sh
 go tool mygo build -skip-dmg -skip-installer  # 构建当前系统和架构的应用
@@ -80,4 +78,4 @@ go tool mygo vet .                            # 检查原生界面代码
 
 ## 许可证
 
-MTE 采用 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`）。
+MTE(pre beta) 采用 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`）。

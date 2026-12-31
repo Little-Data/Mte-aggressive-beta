@@ -1,7 +1,7 @@
 {
-  "name": "MTE",
-  "slug": "mte",
-  "identifier": "com.example.mte",
+  "name": "MTE(pre beta)",
+  "slug": "mte-prebeta",
+  "identifier": "com.example.mte.prebeta",
   "version": "0.1.8",
   "license": "GPL-3.0-only",
   "icon": "packaging/icon.png",
@@ -87,7 +87,8 @@
   ],
   "i18n": { "dir": "internal/loc", "source": "zh-Hans" },
   "updates": {
-    "github": "Open-Mte/Mte",
+    "github": "Little-Data/Mte-aggressive-beta",
+    "tagPrefix": "dev.",
     "publicKey": "ZPCDTkiCYi4l3PmenY5aqpwbndYEifyFmVLl9Oyu95o="
   },
   "macos": {
@@ -100,7 +101,7 @@
     "comment": "A lightweight, responsive native code editor",
     "categories": ["Development", "TextEditor"],
     "webview": false,
-    "command": ["mte"],
+    "command": ["mte-prebeta"],
     "formats": ["deb", "rpm"]
   },
   "ios": { "minimumSystemVersion": "17.0" },

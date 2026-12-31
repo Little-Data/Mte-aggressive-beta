@@ -551,14 +551,14 @@ func TestCLIInstallHelpers(t *testing.T) {
 	// Symlink install/uninstall tests (skip on Windows where symlinks require elevation).
 	if runtime.GOOS != "windows" {
 		tmp := t.TempDir()
-		src := filepath.Join(tmp, "MTE.app", "Contents", "Resources", "bin", "mte")
+		src := filepath.Join(tmp, "MTE.app", "Contents", "Resources", "bin", "mte-prebeta")
 		if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(src, []byte("#!/bin/sh\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		target := filepath.Join(tmp, "bin", "mte")
+		target := filepath.Join(tmp, "bin", "mte-prebeta")
 
 		if err := installSymlinkAt(src, target); err != nil {
 			t.Fatalf("installSymlinkAt failed: %v", err)
@@ -638,13 +638,13 @@ func TestDecodeFileURIAndContextMenuHelpers(t *testing.T) {
 	if len(entries) != 3 {
 		t.Fatalf("expected 3 Windows context menu entries, got %d", len(entries))
 	}
-	if entries[0].keyPath != `Software\Classes\*\shell\MTE` || entries[0].command != `"C:\Apps\MTE\MTE.exe" "%1"` {
+	if entries[0].keyPath != `Software\Classes\*\shell\MTE(pre beta)` || entries[0].command != `"C:\Apps\MTE\MTE.exe" "%1"` {
 		t.Fatalf("unexpected file entry: %+v", entries[0])
 	}
-	if entries[1].keyPath != `Software\Classes\Directory\shell\MTE` || entries[1].command != `"C:\Apps\MTE\MTE.exe" "%V"` {
+	if entries[1].keyPath != `Software\Classes\Directory\shell\MTE(pre beta)` || entries[1].command != `"C:\Apps\MTE\MTE.exe" "%V"` {
 		t.Fatalf("unexpected directory entry: %+v", entries[1])
 	}
-	if entries[2].keyPath != `Software\Classes\Directory\Background\shell\MTE` || entries[2].command != `"C:\Apps\MTE\MTE.exe" "%V"` {
+	if entries[2].keyPath != `Software\Classes\Directory\Background\shell\MTE(pre beta)` || entries[2].command != `"C:\Apps\MTE\MTE.exe" "%V"` {
 		t.Fatalf("unexpected background entry: %+v", entries[2])
 	}
 	if entries[0].icon != `C:\Apps\MTE\MTE.exe,0` || entries[0].label != "通过 MTE 打开" {
