@@ -428,6 +428,38 @@ func CreateTag(ctx context.Context, root, name string) error {
 	return runGitObserved(ctx, root, args, command(ctx, root, args...))
 }
 
+func CreateTagAt(ctx context.Context, root, name, target string) error {
+	if err := requireRoot(ctx, root); err != nil {
+		return err
+	}
+	if err := validTagName(ctx, root, name); err != nil {
+		return err
+	}
+	if !commitID(target) {
+		return errors.New(loc.GitInvalidCommit())
+	}
+	args := []string{"tag", "--", name, target}
+	return runGitObserved(ctx, root, args, command(ctx, root, args...))
+}
+
+func CherryPick(ctx context.Context, root, hash string, mainline int) error {
+	if err := requireRoot(ctx, root); err != nil {
+		return err
+	}
+	if err := checkSigningPolicy(ctx, root, "commit.gpgSign"); err != nil {
+		return err
+	}
+	if !commitID(hash) {
+		return errors.New(loc.GitInvalidCommit())
+	}
+	args := []string{"-c", "submodule.recurse=false", "cherry-pick", "--no-gpg-sign"}
+	if mainline > 0 {
+		args = append(args, "-m", strconv.Itoa(mainline))
+	}
+	args = append(args, "--", hash)
+	return updateTree(ctx, root, hash, args...)
+}
+
 func DeleteTag(ctx context.Context, root, name string) error {
 	if err := requireRoot(ctx, root); err != nil {
 		return err

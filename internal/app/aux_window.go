@@ -114,7 +114,6 @@ func (w *auxWindow) view() {
 			}
 		})
 	}
-	a.toastViewport()
 	a.bindWindowShortcuts()
 	ui.Watch(func() string {
 		return auxWindowTitle(a.root.Get(), w.current())
@@ -145,6 +144,7 @@ func (w *auxWindow) view() {
 	a.pickerViewFor(w)
 	a.quickOpenDialogFor(w)
 	a.confirmationFor(w)
+	a.notificationsToastsOverlayFor(w)
 }
 
 func (w *auxWindow) toggleAlwaysOnTop() {
@@ -184,7 +184,7 @@ func (a *app) isCompactGroup(g *editorGroup) bool {
 func (w *auxWindow) titlebar() {
 	a := w.owner
 	bar := ui.Current().TitleBar()
-	showMenu := a.showsTitlebarMenu()
+	showBrand := a.showsTitlebarMenu()
 	row := ui.Row().DragWindow().Style(fixedRow, s.Width(s.Fill), a.bg(tpTitleBarBG), a.fg(tpTitleBarFG),
 		s.BorderWidth(0, 0, 1, 0), a.border(tpLine),
 		s.Dynamic(func() s.Attr {
@@ -192,10 +192,6 @@ func (w *auxWindow) titlebar() {
 			return s.Of(s.Height(max(38, b.Height)), s.Padding(0, b.Right+10, 0, b.Left+10))
 		}))
 	size := row.Size()
-	menuCount := 0
-	if showMenu {
-		menuCount = len(a.titleMenus())
-	}
 	layout := ui.NewMemo(func() titlebarSpec {
 		width := size.Get().Width
 		avail := float32(0)
@@ -203,29 +199,18 @@ func (w *auxWindow) titlebar() {
 			b := bar.Get()
 			avail = max(0, width-b.Left-b.Right-20)
 		}
-		return computeTitlebarLayout(avail, showMenu, menuCount)
+		return computeTitlebarLayout(avail, false, 0)
 	})
-	var visibleMenus *ui.Memo[int]
-	if showMenu {
-		visibleMenus = ui.NewMemo(func() int { return layout.Get().visibleMenus })
-	}
 	row.Children(func() {
 		leftStyle := s.Of(flex, s.Width(0), s.Align(s.Center), s.Gap(2), s.PaddingRight(8))
 		rightStyle := s.Of(flex, s.Width(0), s.Align(s.Center), s.Justify(s.End), s.Gap(2), s.PaddingLeft(8))
 		searchStyle := s.Dynamic(func() s.Attr { return s.Width(s.Length(layout.Get().searchWidth)) })
-		if showMenu {
-			leftStyle = s.Of(s.Grow(1), s.NoShrink(true), s.Align(s.Center), s.Gap(2), s.PaddingRight(8))
-			rightStyle = s.Of(s.Grow(1), s.NoShrink(true), s.Align(s.Center), s.Justify(s.End), s.Gap(2), s.PaddingLeft(8))
-		}
 		ui.Row().Style(leftStyle).Children(func() {
 			ui.Show(func() bool { return !w.compact.Get() }, func() {
-				if showMenu {
+				if showBrand {
 					a.titleBrandIcon()
-					a.titleMenuBar(visibleMenus)
-					ui.Box().Style(flex, s.MinWidth(8))
-				} else {
-					ui.Box().Style(flex)
 				}
+				ui.Box().Style(flex)
 				a.navigationButtons()
 			})
 		})
@@ -243,10 +228,11 @@ func (w *auxWindow) titlebar() {
 				if name != "" {
 					return name
 				}
+				brand := a.titlebarBrand()
 				if root != "" {
-					return filepath.Base(root) + "  —  MTE(pre beta)"
+					return filepath.Base(root) + "  —  " + brand
 				}
-				return "MTE(pre beta)"
+				return brand
 			}).Style(single, s.FontSize(12), s.FontWeight(s.Medium))
 		}, func() {
 			ui.ButtonBase().Style(fixedRow, s.Justify(s.Center), searchStyle, s.Height(25), s.Gap(7), s.Radius(6), a.themeStyle(tpSearchBtn)).
@@ -257,13 +243,14 @@ func (w *auxWindow) titlebar() {
 				}).Children(func() {
 				icon(searchIcon, 14).Style(s.Opacity(0.75))
 				ui.Text(func() string {
+					brand := a.titlebarBrand()
 					if root := a.root.Get(); root != "" {
-						return filepath.Base(root) + "  —  MTE(pre beta)"
+						return filepath.Base(root) + "  —  " + brand
 					}
 					if d := w.current(); d != nil {
-						return d.title() + "  —  MTE(pre beta)"
+						return d.title() + "  —  " + brand
 					}
-					return "MTE(pre beta)"
+					return brand
 				}).Style(single, s.FontSize(12))
 			})
 		})
@@ -298,15 +285,17 @@ func (w *auxWindow) titlebar() {
 
 func (w *auxWindow) statusbar() {
 	a := w.owner
-	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 13, 0, 10), s.Gap(14), s.FontSize(12),
+	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 10, 0, 10), s.Gap(14), s.FontSize(12),
 		a.bg(tpStatusBarBG), a.fg(tpStatusBarFG), s.BorderWidth(1, 0, 0, 0), a.border(tpLine)).Children(func() {
 		ui.Text(loc.Opening()).Hidden(func() bool { return !a.loading.Get() })
 		ui.DynamicOn(w.currentView, func(view documentView) {
-			if view.doc == nil {
+			if view.doc == nil || view.kind == editorPanelView {
+				ui.Box().Style(flex)
 				return
 			}
 			a.editorRegistry().paneFor(view.kind).RenderStatus(a, view.doc)
 		})
+		a.statusNotificationsFor(w)
 	})
 }
 
@@ -316,6 +305,9 @@ func (w *auxWindow) onFocus() {
 		return
 	}
 	a.focusedAux = w
+	if a.notifications != nil {
+		a.notifications.toastHost.Set(w)
+	}
 	if g := w.active.Peek(); g != nil {
 		a.selectGroup(g)
 	}
@@ -659,9 +651,6 @@ func (a *app) syncAuxWindowChrome(w *auxWindow) {
 	}
 	if runtime.GOOS != "darwin" {
 		w.win.SetWindowButtonsTheme(a.themeSource())
-		if menu := a.menu(a.platform()); menu != nil {
-			w.win.SetMenu(menu)
-		}
 	}
 }
 
@@ -672,19 +661,6 @@ func (a *app) syncAuxThemes(mode mygo.ThemeSource) {
 	for _, w := range a.tabs.aux.Peek() {
 		if w != nil && w.win != nil && !w.win.IsDestroyed() {
 			w.win.SetWindowButtonsTheme(mode)
-		}
-	}
-}
-
-func (a *app) syncAuxMenus(goos string) {
-	if goos == "darwin" {
-		return
-	}
-	for _, w := range a.tabs.aux.Peek() {
-		if w != nil && w.win != nil && !w.win.IsDestroyed() {
-			if menu := a.menu(goos); menu != nil {
-				w.win.SetMenu(menu)
-			}
 		}
 	}
 }
@@ -750,6 +726,9 @@ func (a *app) focusGroupWindow(g *editorGroup) {
 
 func (a *app) onMainWindowFocus() {
 	a.focusedAux = nil
+	if a.notifications != nil {
+		a.notifications.toastHost.Set(nil)
+	}
 	if a.tabs.windowOf(a.tabs.active.Peek()) != nil {
 		if main := a.tabs.mainActiveGroup(); main != nil {
 			a.tabs.active.Set(main)
@@ -772,6 +751,14 @@ func (a *app) removeAuxWindow(w *auxWindow) {
 		a.quick.open.Set(false)
 		a.picker.Set(nil)
 		a.modalHost.Set(nil)
+	}
+	if a.notifications != nil {
+		if a.notifications.centerHost.Peek() == w {
+			a.notifications.closeCenter()
+		}
+		if a.notifications.toastHost.Peek() == w {
+			a.notifications.toastHost.Set(nil)
+		}
 	}
 	if a.tabs.windowOf(a.tabs.active.Peek()) == w || !a.tabs.containsGroup(a.tabs.active.Peek()) {
 		if main := a.tabs.mainActiveGroup(); main != nil {

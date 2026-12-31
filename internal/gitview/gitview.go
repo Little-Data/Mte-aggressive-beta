@@ -188,6 +188,50 @@ func worktreePrefix(ctx context.Context, root string) (string, error) {
 	return dir, nil
 }
 
+// GitDirs returns the deduplicated Git metadata directories for root
+// (the checkout's git-dir and, for linked worktrees, its git-common-dir).
+func GitDirs(ctx context.Context, root string) ([]string, error) {
+	if root == "" {
+		return nil, ErrNotRepository
+	}
+	out, err := outputCommand(ctx, root, "rev-parse", "--git-dir", "--git-common-dir")
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && bytes.Contains(exit.Stderr, []byte("not a git repository")) {
+			return nil, ErrNotRepository
+		}
+		return nil, err
+	}
+	var dirs []string
+	var infos []os.FileInfo
+	for line := range strings.SplitSeq(gitLines(out), "\n") {
+		p := strings.TrimSpace(line)
+		if p == "" {
+			continue
+		}
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(root, p)
+		}
+		p = filepath.Clean(p)
+		info, err := os.Stat(p)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		dup := false
+		for _, prev := range infos {
+			if os.SameFile(prev, info) {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			dirs = append(dirs, p)
+			infos = append(infos, info)
+		}
+	}
+	return dirs, nil
+}
+
 // Read returns separate entries for index and work tree changes. Paths are
 // slash-separated, relative to root even when root is a repository subfolder.
 func Read(ctx context.Context, root string) (Status, error) {

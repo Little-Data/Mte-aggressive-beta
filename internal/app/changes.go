@@ -138,7 +138,7 @@ func (a *app) loadDiff(doc *document) {
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("Git", err.Error(), "")
 			return
 		}
 		if refresh && loaded == current {
@@ -213,7 +213,7 @@ func (a *app) loadGitPreview(doc *document) {
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("Git", err.Error(), "")
 			return
 		}
 		if openDisk {
@@ -264,7 +264,7 @@ func (a *app) watchLiveDiff(d *document) {
 			return
 		}
 		a.closeTab(d)
-		ui.Current().Toast(loc.GitNoMatchingChanges(d.title()))
+		a.notifyInfo("Git", loc.GitNoMatchingChanges(d.title()))
 	})
 }
 
@@ -275,6 +275,9 @@ func (d *document) tabDescription() string {
 	if d.workspaceTrust {
 		return loc.WorkspaceTrustTabTitle()
 	}
+	if d.multiDiff != nil {
+		return cmp.Or(d.multiDiff.tooltip, d.multiDiff.title)
+	}
 	if d.diff == nil && !d.isGitPreview() {
 		return d.path
 	}
@@ -284,7 +287,15 @@ func (d *document) tabDescription() string {
 		added, removed := d.diff.Stats()
 		return fmt.Sprintf("%s ↔ %s\n+%d  −%d", d.comparePath, d.path, added, removed)
 	case d.commit != nil:
-		base = cmp.Or(shortCommitHash(d.parent), loc.GitEmptyTree()) + " → " + shortCommitHash(d.commit.Hash) + " · " + d.commit.Subject
+		if d.diff == nil && d.parent == "" {
+			if d.commit.Subject != "" {
+				base = shortCommitHash(d.commit.Hash) + " · " + d.commit.Subject
+			} else {
+				base = shortCommitHash(d.commit.Hash)
+			}
+		} else {
+			base = cmp.Or(shortCommitHash(d.parent), loc.GitEmptyTree()) + " → " + shortCommitHash(d.commit.Hash) + " · " + d.commit.Subject
+		}
 	case d.change.Staged:
 		base = loc.GitHeadToIndex()
 	case d.change.Status == "?":

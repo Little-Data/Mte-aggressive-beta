@@ -68,6 +68,7 @@ type document struct {
 	repoRoot    string
 	comparePath string
 	diff            *editor.DiffState
+	multiDiff       *multiDiffDoc
 	revealFirstHunk bool
 	panelView       workbenchViewID // Non-empty when hosting a docked workbench view.
 	workspaceTrust  bool            // True when hosting the Workspace Trust management tab.
@@ -76,7 +77,7 @@ type document struct {
 func (d *document) isFileCompare() bool { return d.diff != nil && d.comparePath != "" }
 
 func (d *document) isGitPreview() bool {
-	return d != nil && d.image != nil && d.diff == nil && (d.commit != nil || d.change.Path != "")
+	return d != nil && d.diff == nil && ((d.image != nil && (d.commit != nil || d.change.Path != "")) || (d.edit != nil && d.commit != nil))
 }
 
 func (d *document) kind() editorID {
@@ -91,6 +92,9 @@ func (d *document) kind() editorID {
 	}
 	if d.diff != nil {
 		return editorDiff
+	}
+	if d.multiDiff != nil {
+		return editorMultiDiff
 	}
 	if d.merge != nil && d.merge.Get() != nil {
 		return editorMerge
@@ -142,6 +146,9 @@ func (d *document) setEditorKind(id editorID) {
 func (d *document) releaseResources() {
 	if d == nil {
 		return
+	}
+	if d.multiDiff != nil {
+		d.multiDiff.cancelAll()
 	}
 	if d.video != nil {
 		d.video.close()
@@ -304,6 +311,9 @@ func (d *document) title() string {
 	if d.workspaceTrust {
 		return loc.WorkspaceTrustTabTitle()
 	}
+	if d.multiDiff != nil {
+		return d.multiDiff.title
+	}
 	name := filepath.Base(d.path)
 	if d.isFileCompare() {
 		return filepath.Base(d.comparePath) + " ↔ " + name
@@ -421,6 +431,11 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 				}
 			}
 		}
+	case doc.isGitPreview() && doc.edit != nil:
+		i = slices.IndexFunc(tabs, func(d *document) bool {
+			return d.isGitPreview() && d.edit != nil && d.commit != nil && doc.commit != nil &&
+				d.commit.Hash == doc.commit.Hash && pathutil.Same(d.path, doc.path)
+		})
 	case doc.diff != nil || doc.isGitPreview():
 		// History, live changes and file comparisons use separate slots. After
 		// a merge there can be several of each kind, so refresh the visible one.
@@ -748,7 +763,7 @@ func (a *app) openFileCompareWith(leftPath, rightPath string, onReady func(*docu
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("", err.Error(), "")
 			if onReady != nil {
 				onReady(nil)
 			}
@@ -848,7 +863,7 @@ func loadTextDocument(ctx context.Context, a *app, req fileLoadRequest) (*docume
 
 func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old *document) {
 	if a.files.savingTo != "" && pathutil.Same(path, a.files.savingTo) {
-		ui.Current().Toast(loc.SavingBusy())
+		a.notifyWarn("", loc.SavingBusy())
 		if opt.onReady != nil {
 			opt.onReady(nil)
 		}
@@ -914,7 +929,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			return
 		}
 		if err != nil {
-			ui.Current().Toast(err.Error())
+			a.notifyError("", err.Error(), "")
 			if opt.loaded != nil {
 				opt.loaded(nil)
 			}
@@ -937,7 +952,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		}
 		if isEncodingReopen {
 			if a.current() != old || old.saving.Peek() || old.edit.Buffer.Version() != version || old.ending.Peek() != ending {
-				ui.Current().Toast(loc.FilesReopenCanceled())
+				a.notifyInfo("", loc.FilesReopenCanceled())
 				if opt.onReady != nil {
 					opt.onReady(nil)
 				}
@@ -1013,7 +1028,7 @@ func (a *app) saveEncoded(d *document, enc textfile.Encoding, done func()) {
 		return
 	}
 	if pathInside(d.path, a.files.moving) {
-		ui.Current().Toast(loc.FilesSaveBusy())
+		a.notifyWarn("", loc.FilesSaveBusy())
 		return
 	}
 	a.writeDocument(d, enc, "", done)
@@ -1057,7 +1072,7 @@ func (a *app) guardMany(targets []*document, proceed func()) {
 			continue
 		}
 		if d.saving.Peek() {
-			ui.Current().Toast(loc.SavingBusy())
+			a.notifyWarn("", loc.SavingBusy())
 			return
 		}
 		if d.modified() {

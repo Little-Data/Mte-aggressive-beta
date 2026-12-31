@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -455,7 +456,30 @@ func (a *app) changeMenu(m *ui.Menu, ch gitview.Change) {
 			m.Item(loc.GitDiscardMenu()).Danger().Disabled(disabled).OnClick(a.selectedGitAction(func() { a.discard(one) }))
 		}
 	}
+	m.Item(loc.GitAddToGitignore()).Disabled(disabled || ch.Path == ".gitignore").OnClick(a.selectedGitAction(func() { a.addToGitignore(ch) }))
 	m.Separator()
 	m.Item(loc.CopyPath()).OnClick(func() { ui.Current().WriteClipboard(path) })
 	m.Item(loc.CopyRelativePath()).OnClick(func() { ui.Current().WriteClipboard(filepath.FromSlash(ch.Path)) })
+}
+
+func (a *app) addToGitignore(ch gitview.Change) {
+	root := a.gitRoot()
+	if root == "" || ch.Path == "" || ch.Path == ".gitignore" {
+		return
+	}
+	if !a.savedForGitAt(root, []gitview.Change{{Path: ".gitignore"}}) {
+		return
+	}
+	added := false
+	a.runGitAt(root, loc.GitAddToGitignore(), true, func(ctx context.Context, dir string) error {
+		var err error
+		added, err = gitview.AddToGitignore(ctx, dir, ch.Path)
+		return err
+	}, func() {
+		if added {
+			a.notifySuccess("Git", loc.GitAddedToGitignore(ch.Path))
+		} else {
+			a.notifyInfo("Git", loc.GitAlreadyInGitignore(ch.Path))
+		}
+	})
 }

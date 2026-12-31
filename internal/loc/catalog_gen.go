@@ -8674,6 +8674,78 @@ func (msgs Messages) GitAll() string {
 	return Catalog.Format(msgs.locale, "gitAll", nil)
 }
 
+// GitAuto says "自动"
+// in the language the app shows.
+func GitAuto() string {
+	return Catalog.Say("gitAuto", nil)
+}
+
+// GitAuto says "自动"
+// in the language of msgs.
+func (msgs Messages) GitAuto() string {
+	return Catalog.Format(msgs.locale, "gitAuto", nil)
+}
+
+// GitHistoryRefsAllDescription says "所有历史记录项引用"
+// in the language the app shows.
+func GitHistoryRefsAllDescription() string {
+	return Catalog.Say("gitHistoryRefsAllDescription", nil)
+}
+
+// GitHistoryRefsAllDescription says "所有历史记录项引用"
+// in the language of msgs.
+func (msgs Messages) GitHistoryRefsAllDescription() string {
+	return Catalog.Format(msgs.locale, "gitHistoryRefsAllDescription", nil)
+}
+
+// GitHistoryRefsAutoDescription says "当前历史记录项引用"
+// in the language the app shows.
+func GitHistoryRefsAutoDescription() string {
+	return Catalog.Say("gitHistoryRefsAutoDescription", nil)
+}
+
+// GitHistoryRefsAutoDescription says "当前历史记录项引用"
+// in the language of msgs.
+func (msgs Messages) GitHistoryRefsAutoDescription() string {
+	return Catalog.Format(msgs.locale, "gitHistoryRefsAutoDescription", nil)
+}
+
+// GitHistoryRefsPlaceholder says "选择要查看的一个或多个历史记录项引用，键入以筛选"
+// in the language the app shows.
+func GitHistoryRefsPlaceholder() string {
+	return Catalog.Say("gitHistoryRefsPlaceholder", nil)
+}
+
+// GitHistoryRefsPlaceholder says "选择要查看的一个或多个历史记录项引用，键入以筛选"
+// in the language of msgs.
+func (msgs Messages) GitHistoryRefsPlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitHistoryRefsPlaceholder", nil)
+}
+
+// GitHistoryRefTagAt says "{hash} 处的标记"
+// in the language the app shows.
+func GitHistoryRefTagAt(hash string) string {
+	return Catalog.Say("gitHistoryRefTagAt", map[string]any{"hash": hash})
+}
+
+// GitHistoryRefTagAt says "{hash} 处的标记"
+// in the language of msgs.
+func (msgs Messages) GitHistoryRefTagAt(hash string) string {
+	return Catalog.Format(msgs.locale, "gitHistoryRefTagAt", map[string]any{"hash": hash})
+}
+
+// QuickPickConfirm says "确定"
+// in the language the app shows.
+func QuickPickConfirm() string {
+	return Catalog.Say("quickPickConfirm", nil)
+}
+
+// QuickPickConfirm says "确定"
+// in the language of msgs.
+func (msgs Messages) QuickPickConfirm() string {
+	return Catalog.Format(msgs.locale, "quickPickConfirm", nil)
+}
+
 // GitLocateHead says "定位当前提交"
 // in the language the app shows.
 func GitLocateHead() string {
@@ -8804,6 +8876,18 @@ func GitCommitDateLayout() string {
 // in the language of msgs.
 func (msgs Messages) GitCommitDateLayout() string {
 	return Catalog.Format(msgs.locale, "gitCommitDateLayout", nil)
+}
+
+// GitCoAuthor says "共同创作者"
+// in the language the app shows.
+func GitCoAuthor() string {
+	return Catalog.Say("gitCoAuthor", nil)
+}
+
+// GitCoAuthor says "共同创作者"
+// in the language of msgs.
+func (msgs Messages) GitCoAuthor() string {
+	return Catalog.Format(msgs.locale, "gitCoAuthor", nil)
 }
 
 // GitCommitChangedFiles says "已更改 {count, number} 个文件"
@@ -10484,6 +10568,294 @@ func GitChooseDetachedRef() string {
 // in the language of msgs.
 func (msgs Messages) GitChooseDetachedRef() string {
 	return Catalog.Format(msgs.locale, "gitChooseDetachedRef", nil)
+}
+
+// GitAddToGitignore says "添加到 .gitignore"
+// in the language the app shows.
+func GitAddToGitignore() string {
+	return Catalog.Say("gitAddToGitignore", nil)
+}
+
+// GitAddToGitignore says "添加到 .gitignore"
+// in the language of msgs.
+func (msgs Messages) GitAddToGitignore() string {
+	return Catalog.Format(msgs.locale, "gitAddToGitignore", nil)
+}
+
+// GitAddedToGitignore says "已将“{path}”添加到 .gitignore"
+// in the language the app shows.
+func GitAddedToGitignore(path string) string {
+	return Catalog.Say("gitAddedToGitignore", map[string]any{"path": path})
+}
+
+// GitAddedToGitignore says "已将“{path}”添加到 .gitignore"
+// in the language of msgs.
+func (msgs Messages) GitAddedToGitignore(path string) string {
+	return Catalog.Format(msgs.locale, "gitAddedToGitignore", map[string]any{"path": path})
+}
+
+// GitAlreadyInGitignore says "“{path}”已在 .gitignore 中"
+// in the language the app shows.
+func GitAlreadyInGitignore(path string) string {
+	return Catalog.Say("gitAlreadyInGitignore", map[string]any{"path": path})
+}
+
+// GitAlreadyInGitignore says "“{path}”已在 .gitignore 中"
+// in the language of msgs.
+func (msgs Messages) GitAlreadyInGitignore(path string) string {
+	return Catalog.Format(msgs.locale, "gitAlreadyInGitignore", map[string]any{"path": path})
+}
+
+// GitCheckout says "签出"
+// in the language the app shows.
+func GitCheckout() string {
+	return Catalog.Say("gitCheckout", nil)
+}
+
+// GitCheckout says "签出"
+// in the language of msgs.
+func (msgs Messages) GitCheckout() string {
+	return Catalog.Format(msgs.locale, "gitCheckout", nil)
+}
+
+// GitCheckoutDetachedCommit says "签出 (已分离)"
+// in the language the app shows.
+func GitCheckoutDetachedCommit() string {
+	return Catalog.Say("gitCheckoutDetachedCommit", nil)
+}
+
+// GitCheckoutDetachedCommit says "签出 (已分离)"
+// in the language of msgs.
+func (msgs Messages) GitCheckoutDetachedCommit() string {
+	return Catalog.Format(msgs.locale, "gitCheckoutDetachedCommit", nil)
+}
+
+// GitDeleteBranchSubmenu says "删除分支"
+// in the language the app shows.
+func GitDeleteBranchSubmenu() string {
+	return Catalog.Say("gitDeleteBranchSubmenu", nil)
+}
+
+// GitDeleteBranchSubmenu says "删除分支"
+// in the language of msgs.
+func (msgs Messages) GitDeleteBranchSubmenu() string {
+	return Catalog.Format(msgs.locale, "gitDeleteBranchSubmenu", nil)
+}
+
+// GitDeleteTagSubmenu says "删除标记"
+// in the language the app shows.
+func GitDeleteTagSubmenu() string {
+	return Catalog.Say("gitDeleteTagSubmenu", nil)
+}
+
+// GitDeleteTagSubmenu says "删除标记"
+// in the language of msgs.
+func (msgs Messages) GitDeleteTagSubmenu() string {
+	return Catalog.Format(msgs.locale, "gitDeleteTagSubmenu", nil)
+}
+
+// GitCannotDeleteActiveBranch says "无法删除活动分支。"
+// in the language the app shows.
+func GitCannotDeleteActiveBranch() string {
+	return Catalog.Say("gitCannotDeleteActiveBranch", nil)
+}
+
+// GitCannotDeleteActiveBranch says "无法删除活动分支。"
+// in the language of msgs.
+func (msgs Messages) GitCannotDeleteActiveBranch() string {
+	return Catalog.Format(msgs.locale, "gitCannotDeleteActiveBranch", nil)
+}
+
+// GitCannotDeleteActiveRemoteBranch says "无法删除活动分支的远程分支。"
+// in the language the app shows.
+func GitCannotDeleteActiveRemoteBranch() string {
+	return Catalog.Say("gitCannotDeleteActiveRemoteBranch", nil)
+}
+
+// GitCannotDeleteActiveRemoteBranch says "无法删除活动分支的远程分支。"
+// in the language of msgs.
+func (msgs Messages) GitCannotDeleteActiveRemoteBranch() string {
+	return Catalog.Format(msgs.locale, "gitCannotDeleteActiveRemoteBranch", nil)
+}
+
+// GitCherryPick says "挑拣"
+// in the language the app shows.
+func GitCherryPick() string {
+	return Catalog.Say("gitCherryPick", nil)
+}
+
+// GitCherryPick says "挑拣"
+// in the language of msgs.
+func (msgs Messages) GitCherryPick() string {
+	return Catalog.Format(msgs.locale, "gitCherryPick", nil)
+}
+
+// GitCompareWithRemote says "与远程比较"
+// in the language the app shows.
+func GitCompareWithRemote() string {
+	return Catalog.Say("gitCompareWithRemote", nil)
+}
+
+// GitCompareWithRemote says "与远程比较"
+// in the language of msgs.
+func (msgs Messages) GitCompareWithRemote() string {
+	return Catalog.Format(msgs.locale, "gitCompareWithRemote", nil)
+}
+
+// GitCompareWithMergeBase says "与合并基础比较"
+// in the language the app shows.
+func GitCompareWithMergeBase() string {
+	return Catalog.Say("gitCompareWithMergeBase", nil)
+}
+
+// GitCompareWithMergeBase says "与合并基础比较"
+// in the language of msgs.
+func (msgs Messages) GitCompareWithMergeBase() string {
+	return Catalog.Format(msgs.locale, "gitCompareWithMergeBase", nil)
+}
+
+// GitCompareAgainst says "相较于…"
+// in the language the app shows.
+func GitCompareAgainst() string {
+	return Catalog.Say("gitCompareAgainst", nil)
+}
+
+// GitCompareAgainst says "相较于…"
+// in the language of msgs.
+func (msgs Messages) GitCompareAgainst() string {
+	return Catalog.Format(msgs.locale, "gitCompareAgainst", nil)
+}
+
+// GitCompareAgainstTitle says "选择要与之比较的引用"
+// in the language the app shows.
+func GitCompareAgainstTitle() string {
+	return Catalog.Say("gitCompareAgainstTitle", nil)
+}
+
+// GitCompareAgainstTitle says "选择要与之比较的引用"
+// in the language of msgs.
+func (msgs Messages) GitCompareAgainstTitle() string {
+	return Catalog.Format(msgs.locale, "gitCompareAgainstTitle", nil)
+}
+
+// GitCompareFilesTitle says "比较 {base} ↔ {target}"
+// in the language the app shows.
+func GitCompareFilesTitle(base string, target string) string {
+	return Catalog.Say("gitCompareFilesTitle", map[string]any{"base": base, "target": target})
+}
+
+// GitCompareFilesTitle says "比较 {base} ↔ {target}"
+// in the language of msgs.
+func (msgs Messages) GitCompareFilesTitle(base string, target string) string {
+	return Catalog.Format(msgs.locale, "gitCompareFilesTitle", map[string]any{"base": base, "target": target})
+}
+
+// GitNoComparisonChangesBetween says "“{base}”和“{target}”之间没有更改。"
+// in the language the app shows.
+func GitNoComparisonChangesBetween(base string, target string) string {
+	return Catalog.Say("gitNoComparisonChangesBetween", map[string]any{"base": base, "target": target})
+}
+
+// GitNoComparisonChangesBetween says "“{base}”和“{target}”之间没有更改。"
+// in the language of msgs.
+func (msgs Messages) GitNoComparisonChangesBetween(base string, target string) string {
+	return Catalog.Format(msgs.locale, "gitNoComparisonChangesBetween", map[string]any{"base": base, "target": target})
+}
+
+// GitNoMergeBase says "无法找到可比较的合并基础"
+// in the language the app shows.
+func GitNoMergeBase() string {
+	return Catalog.Say("gitNoMergeBase", nil)
+}
+
+// GitNoMergeBase says "无法找到可比较的合并基础"
+// in the language of msgs.
+func (msgs Messages) GitNoMergeBase() string {
+	return Catalog.Format(msgs.locale, "gitNoMergeBase", nil)
+}
+
+// GitCopyCommitHash says "复制提交哈希"
+// in the language the app shows.
+func GitCopyCommitHash() string {
+	return Catalog.Say("gitCopyCommitHash", nil)
+}
+
+// GitCopyCommitHash says "复制提交哈希"
+// in the language of msgs.
+func (msgs Messages) GitCopyCommitHash() string {
+	return Catalog.Format(msgs.locale, "gitCopyCommitHash", nil)
+}
+
+// GitCopyCommitMessage says "复制提交消息"
+// in the language the app shows.
+func GitCopyCommitMessage() string {
+	return Catalog.Say("gitCopyCommitMessage", nil)
+}
+
+// GitCopyCommitMessage says "复制提交消息"
+// in the language of msgs.
+func (msgs Messages) GitCopyCommitMessage() string {
+	return Catalog.Format(msgs.locale, "gitCopyCommitMessage", nil)
+}
+
+// GitRecentCommits says "提交"
+// in the language the app shows.
+func GitRecentCommits() string {
+	return Catalog.Say("gitRecentCommits", nil)
+}
+
+// GitRecentCommits says "提交"
+// in the language of msgs.
+func (msgs Messages) GitRecentCommits() string {
+	return Catalog.Format(msgs.locale, "gitRecentCommits", nil)
+}
+
+// GitMultiDiffCommitTitle says "{hash} - {subject} ({count, number} 文件)"
+// in the language the app shows.
+func GitMultiDiffCommitTitle(hash string, subject string, count int) string {
+	return Catalog.Say("gitMultiDiffCommitTitle", map[string]any{"hash": hash, "subject": subject, "count": count})
+}
+
+// GitMultiDiffCommitTitle says "{hash} - {subject} ({count, number} 文件)"
+// in the language of msgs.
+func (msgs Messages) GitMultiDiffCommitTitle(hash string, subject string, count int) string {
+	return Catalog.Format(msgs.locale, "gitMultiDiffCommitTitle", map[string]any{"hash": hash, "subject": subject, "count": count})
+}
+
+// GitMultiDiffCompareTitle says "{base} ↔ {target} ({count, number} 文件)"
+// in the language the app shows.
+func GitMultiDiffCompareTitle(base string, target string, count int) string {
+	return Catalog.Say("gitMultiDiffCompareTitle", map[string]any{"base": base, "target": target, "count": count})
+}
+
+// GitMultiDiffCompareTitle says "{base} ↔ {target} ({count, number} 文件)"
+// in the language of msgs.
+func (msgs Messages) GitMultiDiffCompareTitle(base string, target string, count int) string {
+	return Catalog.Format(msgs.locale, "gitMultiDiffCompareTitle", map[string]any{"base": base, "target": target, "count": count})
+}
+
+// GitMultiDiffExpandAll says "展开所有文件"
+// in the language the app shows.
+func GitMultiDiffExpandAll() string {
+	return Catalog.Say("gitMultiDiffExpandAll", nil)
+}
+
+// GitMultiDiffExpandAll says "展开所有文件"
+// in the language of msgs.
+func (msgs Messages) GitMultiDiffExpandAll() string {
+	return Catalog.Format(msgs.locale, "gitMultiDiffExpandAll", nil)
+}
+
+// GitMultiDiffCollapseAll says "折叠所有文件"
+// in the language the app shows.
+func GitMultiDiffCollapseAll() string {
+	return Catalog.Say("gitMultiDiffCollapseAll", nil)
+}
+
+// GitMultiDiffCollapseAll says "折叠所有文件"
+// in the language of msgs.
+func (msgs Messages) GitMultiDiffCollapseAll() string {
+	return Catalog.Format(msgs.locale, "gitMultiDiffCollapseAll", nil)
 }
 
 // SearchReplaceStale says "搜索结果已变化，请重新搜索后重试。"
@@ -18860,4 +19232,268 @@ func ToggleCompactMode() string {
 // in the language of msgs.
 func (msgs Messages) ToggleCompactMode() string {
 	return Catalog.Format(msgs.locale, "toggleCompactMode", nil)
+}
+
+// Notifications says "通知"
+// in the language the app shows.
+func Notifications() string {
+	return Catalog.Say("notifications", nil)
+}
+
+// Notifications says "通知"
+// in the language of msgs.
+func (msgs Messages) Notifications() string {
+	return Catalog.Format(msgs.locale, "notifications", nil)
+}
+
+// NotificationsEmpty says "没有新通知"
+// in the language the app shows.
+func NotificationsEmpty() string {
+	return Catalog.Say("notificationsEmpty", nil)
+}
+
+// NotificationsEmpty says "没有新通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsEmpty() string {
+	return Catalog.Format(msgs.locale, "notificationsEmpty", nil)
+}
+
+// NotificationsNone says "没有通知"
+// in the language the app shows.
+func NotificationsNone() string {
+	return Catalog.Say("notificationsNone", nil)
+}
+
+// NotificationsNone says "没有通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsNone() string {
+	return Catalog.Format(msgs.locale, "notificationsNone", nil)
+}
+
+// NotificationsCount says "{count} 条通知"
+// in the language the app shows.
+func NotificationsCount(count string) string {
+	return Catalog.Say("notificationsCount", map[string]any{"count": count})
+}
+
+// NotificationsCount says "{count} 条通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsCount(count string) string {
+	return Catalog.Format(msgs.locale, "notificationsCount", map[string]any{"count": count})
+}
+
+// NotificationsUnread says "{count} 条新通知"
+// in the language the app shows.
+func NotificationsUnread(count string) string {
+	return Catalog.Say("notificationsUnread", map[string]any{"count": count})
+}
+
+// NotificationsUnread says "{count} 条新通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsUnread(count string) string {
+	return Catalog.Format(msgs.locale, "notificationsUnread", map[string]any{"count": count})
+}
+
+// NotificationsShow says "显示通知"
+// in the language the app shows.
+func NotificationsShow() string {
+	return Catalog.Say("notificationsShow", nil)
+}
+
+// NotificationsShow says "显示通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsShow() string {
+	return Catalog.Format(msgs.locale, "notificationsShow", nil)
+}
+
+// NotificationsHide says "隐藏通知"
+// in the language the app shows.
+func NotificationsHide() string {
+	return Catalog.Say("notificationsHide", nil)
+}
+
+// NotificationsHide says "隐藏通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsHide() string {
+	return Catalog.Format(msgs.locale, "notificationsHide", nil)
+}
+
+// NotificationsClearAll says "清除所有通知"
+// in the language the app shows.
+func NotificationsClearAll() string {
+	return Catalog.Say("notificationsClearAll", nil)
+}
+
+// NotificationsClearAll says "清除所有通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsClearAll() string {
+	return Catalog.Format(msgs.locale, "notificationsClearAll", nil)
+}
+
+// NotificationsToggleDoNotDisturb says "切换免打扰模式"
+// in the language the app shows.
+func NotificationsToggleDoNotDisturb() string {
+	return Catalog.Say("notificationsToggleDoNotDisturb", nil)
+}
+
+// NotificationsToggleDoNotDisturb says "切换免打扰模式"
+// in the language of msgs.
+func (msgs Messages) NotificationsToggleDoNotDisturb() string {
+	return Catalog.Format(msgs.locale, "notificationsToggleDoNotDisturb", nil)
+}
+
+// NotificationsEnableDoNotDisturb says "开启免打扰模式"
+// in the language the app shows.
+func NotificationsEnableDoNotDisturb() string {
+	return Catalog.Say("notificationsEnableDoNotDisturb", nil)
+}
+
+// NotificationsEnableDoNotDisturb says "开启免打扰模式"
+// in the language of msgs.
+func (msgs Messages) NotificationsEnableDoNotDisturb() string {
+	return Catalog.Format(msgs.locale, "notificationsEnableDoNotDisturb", nil)
+}
+
+// NotificationsDisableDoNotDisturb says "关闭免打扰模式"
+// in the language the app shows.
+func NotificationsDisableDoNotDisturb() string {
+	return Catalog.Say("notificationsDisableDoNotDisturb", nil)
+}
+
+// NotificationsDisableDoNotDisturb says "关闭免打扰模式"
+// in the language of msgs.
+func (msgs Messages) NotificationsDisableDoNotDisturb() string {
+	return Catalog.Format(msgs.locale, "notificationsDisableDoNotDisturb", nil)
+}
+
+// NotificationsDoNotDisturb says "通知 - 免打扰模式已开启"
+// in the language the app shows.
+func NotificationsDoNotDisturb() string {
+	return Catalog.Say("notificationsDoNotDisturb", nil)
+}
+
+// NotificationsDoNotDisturb says "通知 - 免打扰模式已开启"
+// in the language of msgs.
+func (msgs Messages) NotificationsDoNotDisturb() string {
+	return Catalog.Format(msgs.locale, "notificationsDoNotDisturb", nil)
+}
+
+// NotificationsDoNotDisturbUnread says "通知 - 免打扰模式已开启 ({count} 条新通知)"
+// in the language the app shows.
+func NotificationsDoNotDisturbUnread(count string) string {
+	return Catalog.Say("notificationsDoNotDisturbUnread", map[string]any{"count": count})
+}
+
+// NotificationsDoNotDisturbUnread says "通知 - 免打扰模式已开启 ({count} 条新通知)"
+// in the language of msgs.
+func (msgs Messages) NotificationsDoNotDisturbUnread(count string) string {
+	return Catalog.Format(msgs.locale, "notificationsDoNotDisturbUnread", map[string]any{"count": count})
+}
+
+// NotificationsDoNotDisturbBadge says "免打扰"
+// in the language the app shows.
+func NotificationsDoNotDisturbBadge() string {
+	return Catalog.Say("notificationsDoNotDisturbBadge", nil)
+}
+
+// NotificationsDoNotDisturbBadge says "免打扰"
+// in the language of msgs.
+func (msgs Messages) NotificationsDoNotDisturbBadge() string {
+	return Catalog.Format(msgs.locale, "notificationsDoNotDisturbBadge", nil)
+}
+
+// NotificationsSource says "来源: {source}"
+// in the language the app shows.
+func NotificationsSource(source string) string {
+	return Catalog.Say("notificationsSource", map[string]any{"source": source})
+}
+
+// NotificationsSource says "来源: {source}"
+// in the language of msgs.
+func (msgs Messages) NotificationsSource(source string) string {
+	return Catalog.Format(msgs.locale, "notificationsSource", map[string]any{"source": source})
+}
+
+// NotificationsExpand says "展开通知"
+// in the language the app shows.
+func NotificationsExpand() string {
+	return Catalog.Say("notificationsExpand", nil)
+}
+
+// NotificationsExpand says "展开通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsExpand() string {
+	return Catalog.Format(msgs.locale, "notificationsExpand", nil)
+}
+
+// NotificationsCollapse says "折叠通知"
+// in the language the app shows.
+func NotificationsCollapse() string {
+	return Catalog.Say("notificationsCollapse", nil)
+}
+
+// NotificationsCollapse says "折叠通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsCollapse() string {
+	return Catalog.Format(msgs.locale, "notificationsCollapse", nil)
+}
+
+// NotificationsManage says "管理通知"
+// in the language the app shows.
+func NotificationsManage() string {
+	return Catalog.Say("notificationsManage", nil)
+}
+
+// NotificationsManage says "管理通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsManage() string {
+	return Catalog.Format(msgs.locale, "notificationsManage", nil)
+}
+
+// NotificationsCopyText says "复制文本"
+// in the language the app shows.
+func NotificationsCopyText() string {
+	return Catalog.Say("notificationsCopyText", nil)
+}
+
+// NotificationsCopyText says "复制文本"
+// in the language of msgs.
+func (msgs Messages) NotificationsCopyText() string {
+	return Catalog.Format(msgs.locale, "notificationsCopyText", nil)
+}
+
+// NotificationsSilenceSource says "静默来自“{source}”的通知"
+// in the language the app shows.
+func NotificationsSilenceSource(source string) string {
+	return Catalog.Say("notificationsSilenceSource", map[string]any{"source": source})
+}
+
+// NotificationsSilenceSource says "静默来自“{source}”的通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsSilenceSource(source string) string {
+	return Catalog.Format(msgs.locale, "notificationsSilenceSource", map[string]any{"source": source})
+}
+
+// NotificationsUnsilenceSource says "取消静默来自“{source}”的通知"
+// in the language the app shows.
+func NotificationsUnsilenceSource(source string) string {
+	return Catalog.Say("notificationsUnsilenceSource", map[string]any{"source": source})
+}
+
+// NotificationsUnsilenceSource says "取消静默来自“{source}”的通知"
+// in the language of msgs.
+func (msgs Messages) NotificationsUnsilenceSource(source string) string {
+	return Catalog.Format(msgs.locale, "notificationsUnsilenceSource", map[string]any{"source": source})
+}
+
+// TitlebarAdminBrand says "MTE(pre beta)[管理员]"
+// in the language the app shows.
+func TitlebarAdminBrand() string {
+	return Catalog.Say("titlebarAdminBrand", nil)
+}
+
+// TitlebarAdminBrand says "MTE(pre beta)[管理员]"
+// in the language of msgs.
+func (msgs Messages) TitlebarAdminBrand() string {
+	return Catalog.Format(msgs.locale, "titlebarAdminBrand", nil)
 }

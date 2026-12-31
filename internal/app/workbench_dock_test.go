@@ -158,8 +158,10 @@ func TestDragSidebarSectionsAndProblemsAcrossContainers(t *testing.T) {
 		role  ui.AccessRole
 		label string
 	}{
-		{ui.RoleMenuButton, loc.GitFilterBranches()},
+		{ui.RoleButton, loc.GitFilterBranches()},
 		{ui.RoleButton, loc.GitLocateHead()},
+		{ui.RoleButton, loc.GitFetch()},
+		{ui.RoleButton, loc.GitPull()},
 		{ui.RoleButton, loc.GitRefreshHistory()},
 		{ui.RoleMenuButton, loc.GitMoreTimelineActions()},
 	} {

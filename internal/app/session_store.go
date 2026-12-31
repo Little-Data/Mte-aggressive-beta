@@ -21,11 +21,17 @@ import (
 // Sessions live beside settings, never in the repository. A single atomic
 // replacement commits the layout and every dirty buffer together.
 type workspaceSession struct {
-	Version int
-	Root    string
-	Files   []sessionFile
-	Layout  *sessionLayout
-	Aux     []*sessionLayout `json:",omitempty"`
+	Version          int
+	Root             string
+	Files            []sessionFile
+	Layout           *sessionLayout
+	Aux              []*sessionLayout                  `json:",omitempty"`
+	GitHistoryScopes map[string]sessionGitHistoryScope `json:",omitempty"`
+}
+
+type sessionGitHistoryScope struct {
+	Mode string   `json:",omitempty"`
+	Refs []string `json:",omitempty"`
 }
 
 type sessionFile struct {
@@ -82,7 +88,7 @@ func (s *workspaceSession) exceedsLimit() bool {
 
 func (s *workspaceSession) write(store settings.Store) error {
 	path := sessionPath(store, s.Root)
-	if len(s.Files) == 0 && s.Layout == nil && len(s.Aux) == 0 {
+	if len(s.Files) == 0 && s.Layout == nil && len(s.Aux) == 0 && len(s.GitHistoryScopes) == 0 {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -157,8 +163,14 @@ func readSession(store settings.Store, root string) (*workspaceSession, error) {
 	if err = json.Unmarshal(data, &s); err != nil {
 		return nil, err
 	}
-	if s.Version != 1 || s.Root != root || s.Layout == nil {
+	if s.Version != 1 || s.Root != root {
 		return nil, os.ErrInvalid
+	}
+	if s.Layout == nil {
+		if len(s.Files) != 0 || len(s.Aux) != 0 || len(s.GitHistoryScopes) == 0 {
+			return nil, os.ErrInvalid
+		}
+		return &s, nil
 	}
 	for _, f := range s.Files {
 		if f.Path == "" || (f.Untitled && (filepath.Base(f.Path) != f.Path || f.Image || f.EditorID != "")) ||

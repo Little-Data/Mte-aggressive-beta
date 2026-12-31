@@ -2,6 +2,7 @@ package app
 
 import (
 	"image/color"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -253,5 +254,30 @@ func TestGitChangesViewAndSortPersistence(t *testing.T) {
 		if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 			t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 		}
+	}
+}
+
+func TestGitChangesAddToGitignore(t *testing.T) {
+	root, _ := gitWorkspace(t)
+	write(t, root, "tmp/ignored.log", "noise\n")
+	a, tt := sourceApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("ignored.log") })
+
+	if err := tt.RightClick("ignored.log"); err != nil {
+		t.Fatal(err)
+	}
+	chooseMenuItem(t, tt, loc.GitAddToGitignore())
+	gitIdle(t, a, tt)
+
+	until(t, tt, func() bool { return !tt.HasExactText("ignored.log") && tt.HasExactText(".gitignore") })
+	gotBytes, err := os.ReadFile(filepath.Join(root, ".gitignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(gotBytes) != "/tmp/ignored.log\n" {
+		t.Fatalf("unexpected .gitignore content: %q", string(gotBytes))
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}
 }

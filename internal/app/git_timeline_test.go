@@ -3,6 +3,14 @@ package app
 import (
 	"bytes"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +20,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/gitview"
+	"mte/internal/loc"
 	"mte/internal/settings"
 )
 
@@ -30,6 +39,7 @@ func TestTimelineExpandAndCompare(t *testing.T) {
 	git("add", ".")
 	write(t, root, name, "working\n")
 	a, tt := sourceApp(t, root)
+	a.scm.historyScope.Set(gitview.HistoryScope{Mode: gitview.HistoryAll})
 	click(t, tt, "工作区更改")
 	until(t, tt, func() bool { return tt.HasExactText("update view") })
 	click(t, tt, "update view")
@@ -58,7 +68,7 @@ func TestTimelineExpandAndCompare(t *testing.T) {
 	if err := tt.RightClick("add view"); err != nil {
 		t.Fatal(err)
 	}
-	chooseMenuItem(t, tt, "复制提交 ID")
+	chooseMenuItem(t, tt, "复制提交哈希")
 	if got := tt.Clipboard(); got != git("rev-parse", "HEAD^") {
 		t.Fatalf("wrong commit ID %q", got)
 	}
@@ -106,14 +116,66 @@ func TestTimelineMergeParents(t *testing.T) {
 
 func TestTimelineScopeAndRefresh(t *testing.T) {
 	root, git := gitWorkspace(t)
+	git("tag", "v0.1.0")
 	git("switch", "-c", "side")
 	git("commit", "--allow-empty", "-m", "only on side")
+	git("switch", "-c", "extra")
+	git("commit", "--allow-empty", "-m", "only on extra")
 	git("switch", "main")
 	a, tt := sourceApp(t, root)
-	until(t, tt, func() bool { return tt.HasExactText("only on side") })
+	// Default scope is Auto: shows current branch (main) without unrelated branches,
+	// and toolbar shows Auto + Fetch / Pull / Publish Branch / Refresh.
+	until(t, tt, func() bool { return tt.HasExactText("base") && tt.HasExactText(loc.GitAuto()) })
+	if tt.HasExactText("only on side") || tt.HasExactText("only on extra") {
+		t.Fatalf("default auto scope leaked other branches: %q", tt.Texts())
+	}
+	for _, want := range []string{loc.GitFetch(), loc.GitPull(), loc.GitPublishBranch(), loc.GitRefreshHistory()} {
+		if !tt.HasExactText(want) {
+			t.Fatalf("missing timeline toolbar action %q: %q", want, tt.Texts())
+		}
+	}
+
+	// Open the multi-select ref picker and switch to All.
 	click(t, tt, "筛选分支")
-	chooseMenuItem(t, tt, "当前分支")
-	until(t, tt, func() bool { return tt.HasExactText("base") && !tt.HasExactText("only on side") })
+	until(t, tt, func() bool {
+		return a.picker.Peek() != nil && tt.HasExactText(loc.GitHistoryRefsAllDescription()) &&
+			tt.HasExactText(loc.GitHistoryRefsAutoDescription()) && tt.HasExactText("side") && tt.HasExactText("v0.1.0")
+	})
+	click(t, tt, loc.GitAll())
+	click(t, tt, loc.QuickPickConfirm())
+	until(t, tt, func() bool {
+		return tt.HasExactText(loc.GitAll()) && tt.HasExactText("only on side") && tt.HasExactText("only on extra")
+	})
+
+	// Multi-select specific refs ("side" + "v0.1.0") automatically unchecks All.
+	click(t, tt, "筛选分支")
+	until(t, tt, func() bool { return a.picker.Peek() != nil && tt.HasExactText("side") })
+	click(t, tt, "side")
+	click(t, tt, "v0.1.0")
+	click(t, tt, loc.QuickPickConfirm())
+	until(t, tt, func() bool {
+		return tt.HasExactText("side +1") && tt.HasExactText("only on side") && !tt.HasExactText("only on extra")
+	})
+
+	// Switch back to Auto via the ref picker.
+	click(t, tt, "筛选分支")
+	until(t, tt, func() bool { return a.picker.Peek() != nil && tt.HasExactText(loc.GitAuto()) })
+	click(t, tt, loc.GitAuto())
+	click(t, tt, loc.QuickPickConfirm())
+	until(t, tt, func() bool {
+		return tt.HasExactText(loc.GitAuto()) && tt.HasExactText("base") && !tt.HasExactText("only on side")
+	})
+
+	// More Timeline Actions menu exposes filter, locate, collapse, pull/publish/fetch actions.
+	click(t, tt, loc.GitMoreTimelineActions())
+	moreLabels := openMenuLabels(tt)
+	for _, want := range []string{loc.GitFilterBranches(), loc.GitLocateHead(), loc.GitCollapseCommits(), loc.GitPull(), loc.GitPublishMenu(), loc.GitFetch(), loc.GitFetchPrune(), loc.GitFetchAll()} {
+		if !strings.Contains(strings.Join(moreLabels, "\n"), want) {
+			t.Fatalf("more timeline menu missing %q: %q", want, moreLabels)
+		}
+	}
+	closeOpenMenu(tt)
+
 	click(t, tt, "定位当前提交")
 	tt.Key(0, ui.KeyEnter)
 	until(t, tt, func() bool { return tt.HasExactText("readme.md") })
@@ -231,9 +293,9 @@ func TestTimelineScrollClipsRowsBelowHeader(t *testing.T) {
 		if end == 0 || !bytes.Equal(before.Pix[:end], after.Pix[:end]) {
 			t.Fatalf("scroll painted a commit over the timeline toolbar (dark=%v)", dark)
 		}
-		click(t, tt, "筛选分支")
+		click(t, tt, "更多时间线操作")
 		if len(openMenuLabels(tt)) == 0 {
-			t.Fatal("timeline rows intercepted the filter button")
+			t.Fatal("timeline rows intercepted the more actions button")
 		}
 		closeOpenMenu(tt)
 	}
@@ -704,6 +766,7 @@ func TestTimelineRefBadgeScalesWithListWidth(t *testing.T) {
 	git("switch", "main")
 
 	a, tt := sourceApp(t, root)
+	a.scm.historyScope.Set(gitview.HistoryScope{Mode: gitview.HistoryAll})
 	tt.Resize(1400, 720)
 	until(t, tt, func() bool { return tt.HasExactText(branch) })
 	narrowRef, ok := tt.Find(branch)
@@ -786,5 +849,733 @@ func TestGitTimelineHeightDefaultAndPersistence(t *testing.T) {
 	restarted := newConfiguredApp(root, store)
 	if got := restarted.dock.gitTimelineHeight.Peek(); got != after {
 		t.Fatalf("timeline height did not persist across restart: got %.1f want %.1f", got, after)
+	}
+}
+
+func TestTimelineCommitContextMenuActions(t *testing.T) {
+	root, git := gitWorkspace(t)
+	bare := t.TempDir()
+	git("init", "--bare", bare)
+	git("remote", "add", "origin", bare)
+	git("remote", "add", "gh", "https://github.com/Open-Mte/Mte.git")
+	git("push", "-u", "origin", "main")
+	baseHash := git("rev-parse", "HEAD")
+
+	git("switch", "-c", "feat-pick")
+	write(t, root, "pick.txt", "picked content\n")
+	git("add", ".")
+	git("commit", "-m", "feat: add pick", "-m", "detailed pick body")
+	pickHash := git("rev-parse", "HEAD")
+
+	git("switch", "main")
+	write(t, root, "main.txt", "main content\n")
+	git("add", ".")
+	git("commit", "-m", "chore: main work")
+
+	a, tt := sourceApp(t, root)
+	a.scm.historyScope.Set(gitview.HistoryScope{Mode: gitview.HistoryAll})
+	click(t, tt, "工作区更改")
+	until(t, tt, func() bool {
+		if !tt.HasExactText("feat: add pick") || !tt.HasExactText("chore: main work") {
+			return false
+		}
+		_, ok := a.commitCards.remotesFor(root)
+		return ok
+	})
+
+	rightClickCommit := func(subject string) {
+		t.Helper()
+		tt.MoveTo(ui.Point{X: 1, Y: 1})
+		tt.Key(0, ui.KeyEscape)
+		tt.Frame()
+		if err := tt.RightClick(subject); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// On main (tracking origin/main): Compare with Remote is enabled, Compare with Merge Base is disabled.
+	rightClickCommit("feat: add pick")
+	labels := openMenuLabels(tt)
+	for _, want := range []string{
+		loc.GitOpenChanges(),
+		loc.GitOpenOnRemote("GitHub"),
+		loc.GitCheckout(),
+		loc.GitCheckoutDetachedCommit(),
+		loc.GitCreateMenu(),
+		loc.GitDeleteBranchSubmenu(),
+		loc.GitCreateTag(),
+		loc.GitCherryPick(),
+		loc.GitCompareWithRemote(),
+		loc.GitCompareWithMergeBase(),
+		loc.GitCompareAgainst(),
+		loc.GitCopyCommitHash(),
+		loc.GitCopyCommitMessage(),
+	} {
+		if !strings.Contains(strings.Join(labels, "\n"), want) {
+			t.Fatalf("commit context menu missing %q: %q", want, labels)
+		}
+	}
+	if found, enabled := menuItemEnabled(tt, loc.GitCompareWithRemote()); !found || !enabled {
+		t.Fatalf("on main with upstream, Compare with Remote = (found=%v, enabled=%v), want (true, true)", found, enabled)
+	}
+	if found, enabled := menuItemEnabled(tt, loc.GitCompareWithMergeBase()); !found || enabled {
+		t.Fatalf("on main tracking origin/main, Compare with Merge Base = (found=%v, enabled=%v), want (true, false)", found, enabled)
+	}
+
+	// Copy Commit Message copies full message (subject + body).
+	chooseMenuItem(t, tt, loc.GitCopyCommitMessage())
+	until(t, tt, func() bool { return tt.Clipboard() == "feat: add pick\n\ndetailed pick body" })
+
+	// Open Changes opens a multi-file diff editor tab directly (no file picker).
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitOpenChanges())
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.multiDiff != nil && d.multiDiff.target != nil &&
+			d.multiDiff.target.Hash == pickHash && len(d.multiDiff.entries) == 1 &&
+			d.multiDiff.entries[0].change.Path == "pick.txt" &&
+			d.multiDiff.entries[0].state.Peek().diff != nil
+	})
+	if a.picker.Peek() != nil {
+		t.Fatal("Open Changes should open multi-file diff tab directly without a file picker")
+	}
+
+	// Compare with Remote opens a multi-file diff editor tab directly comparing origin/main -> feat-pick.
+	a.closeCurrent()
+	tt.Frame()
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitCompareWithRemote())
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.multiDiff != nil && d.multiDiff.baseHash == baseHash &&
+			d.multiDiff.target != nil && d.multiDiff.target.Hash == pickHash &&
+			len(d.multiDiff.entries) == 1 && d.multiDiff.entries[0].change.Path == "pick.txt" &&
+			d.multiDiff.entries[0].state.Peek().diff != nil
+	})
+
+	// Create Tag at commit, then verify Delete Tag submenu removes it.
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitCreateTag())
+	until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
+	tt.Type("v0.9-pick")
+	tt.Key(0, ui.KeyEnter)
+	gitIdle(t, a, tt)
+	if got := git("rev-parse", "refs/tags/v0.9-pick"); got != pickHash {
+		t.Fatalf("tag v0.9-pick points to %q, want %q", got, pickHash)
+	}
+	until(t, tt, func() bool {
+		rightClickCommit("feat: add pick")
+		found := strings.Contains(strings.Join(openMenuLabels(tt), "\n"), loc.GitDeleteTagSubmenu())
+		closeOpenMenu(tt)
+		return found
+	})
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitDeleteTagSubmenu(), "v0.9-pick")
+	until(t, tt, func() bool { return a.scm.question.Peek() != nil })
+	click(t, tt, loc.Delete())
+	gitIdle(t, a, tt)
+	if tags := git("tag", "--list", "v0.9-pick"); tags != "" {
+		t.Fatalf("Delete Tag submenu did not remove v0.9-pick: %q", tags)
+	}
+
+	// Checkout feat-pick via Checkout submenu (no upstream -> Compare with Remote disabled, Compare with Merge Base enabled).
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitCheckout(), "feat-pick")
+	gitIdle(t, a, tt)
+	if got := git("branch", "--show-current"); got != "feat-pick" {
+		t.Fatalf("Checkout submenu did not switch to feat-pick: got %q", got)
+	}
+	until(t, tt, func() bool {
+		rightClickCommit("feat: add pick")
+		_, remoteOn := menuItemEnabled(tt, loc.GitCompareWithRemote())
+		_, baseOn := menuItemEnabled(tt, loc.GitCompareWithMergeBase())
+		closeOpenMenu(tt)
+		return !remoteOn && baseOn
+	})
+
+	// Compare with Merge Base on feat-pick opens multi-file diff tab comparing origin/main (baseHash) -> feat-pick (pickHash).
+	a.closeCurrent()
+	tt.Frame()
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitCompareWithMergeBase())
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.multiDiff != nil && d.multiDiff.baseHash == baseHash &&
+			d.multiDiff.target != nil && d.multiDiff.target.Hash == pickHash &&
+			len(d.multiDiff.entries) == 1 && d.multiDiff.entries[0].change.Path == "pick.txt" &&
+			d.multiDiff.entries[0].state.Peek().diff != nil
+	})
+
+	// Trying to delete the currently active branch does not delete it and does not open confirmation.
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitDeleteBranchSubmenu(), "feat-pick")
+	tt.Frame()
+	if a.scm.question.Peek() != nil {
+		t.Fatal("deleting active branch should show info notification instead of confirmation")
+	}
+	if got := git("branch", "--show-current"); got != "feat-pick" {
+		t.Fatalf("active branch unexpectedly changed: %q", got)
+	}
+
+	// Checkout (Detached) detaches HEAD to base commit.
+	rightClickCommit("base")
+	chooseMenuItem(t, tt, loc.GitCheckoutDetachedCommit())
+	gitIdle(t, a, tt)
+	if got := git("rev-parse", "HEAD"); got != baseHash {
+		t.Fatalf("Checkout (Detached) HEAD = %q, want %q", got, baseHash)
+	}
+	if got := git("branch", "--show-current"); got != "" {
+		t.Fatalf("expected detached HEAD, still on branch %q", got)
+	}
+
+	// Create Branch from base commit.
+	rightClickCommit("base")
+	chooseMenuItem(t, tt, loc.GitCreateMenu())
+	until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
+	tt.Type("from-base")
+	tt.Key(0, ui.KeyEnter)
+	gitIdle(t, a, tt)
+	if got := git("branch", "--show-current"); got != "from-base" {
+		t.Fatalf("Create Branch did not switch to from-base: got %q", got)
+	}
+	until(t, tt, func() bool { return tt.HasExactText("from-base") })
+
+	// Checkout main via Checkout submenu on chore: main work.
+	rightClickCommit("chore: main work")
+	chooseMenuItem(t, tt, loc.GitCheckout(), "main")
+	gitIdle(t, a, tt)
+	if got := git("branch", "--show-current"); got != "main" {
+		t.Fatalf("Checkout submenu did not switch to main: got %q", got)
+	}
+
+	// Delete Branch submenu removes non-current branch from-base on base commit after confirmation.
+	until(t, tt, func() bool {
+		rightClickCommit("base")
+		err := tryChooseMenuItem(tt, loc.GitDeleteBranchSubmenu(), "from-base")
+		if err != nil {
+			closeOpenMenu(tt)
+			return false
+		}
+		return true
+	})
+	until(t, tt, func() bool { return a.scm.question.Peek() != nil })
+	click(t, tt, loc.Delete())
+	gitIdle(t, a, tt)
+	if branches := git("branch", "--list", "from-base"); branches != "" {
+		t.Fatalf("Delete Branch did not remove from-base: %q", branches)
+	}
+
+	// Cherry-pick feat: add pick onto main.
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitCherryPick())
+	gitIdle(t, a, tt)
+	pickedBytes, err := os.ReadFile(filepath.Join(root, "pick.txt"))
+	if err != nil || string(pickedBytes) != "picked content\n" {
+		t.Fatalf("cherry-pick did not apply pick.txt: %q, %v", string(pickedBytes), err)
+	}
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestMultiDiffTabRendersMultipleFilesAndCollapseAll(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "a.go", "package a\n")
+	write(t, root, "sub/b.go", "package b\n")
+	write(t, root, "sub/c.txt", strings.Repeat("hello\n", 160))
+	git("add", ".")
+	git("commit", "-m", "multi file commit")
+
+	a, tt := sourceApp(t, root)
+	click(t, tt, "工作区更改")
+	until(t, tt, func() bool { return tt.HasExactText("multi file commit") })
+
+	if err := tt.RightClick("multi file commit"); err != nil {
+		t.Fatal(err)
+	}
+	chooseMenuItem(t, tt, loc.GitOpenChanges())
+	gitIdle(t, a, tt)
+
+	until(t, tt, func() bool {
+		d := a.current()
+		if d == nil || d.multiDiff == nil || len(d.multiDiff.entries) != 3 {
+			return false
+		}
+		for _, e := range d.multiDiff.entries {
+			if !e.state.Peek().loaded {
+				return false
+			}
+		}
+		return true
+	})
+	d := a.current()
+	if a.picker.Peek() != nil {
+		t.Fatal("multi-file Open Changes should not show file picker")
+	}
+	for _, e := range d.multiDiff.entries {
+		diff := e.state.Peek().diff
+		if diff == nil || !diff.FitContent || !diff.NoScrollbars || diff.ExpandUnchanged {
+			t.Fatalf("multi-diff entry %q should use FitContent, NoScrollbars, and collapsed unchanged regions by default", e.change.Path)
+		}
+	}
+	for _, name := range []string{"a.go", "b.go", "c.txt"} {
+		if !tt.HasExactText(name) {
+			t.Fatalf("multi-diff view missing file %q: %q", name, tt.Texts())
+		}
+	}
+
+	// Collapse All hides all entries; Expand All restores them.
+	click(t, tt, loc.GitMultiDiffCollapseAll())
+	if !d.multiDiff.allCollapsed() {
+		t.Fatal("Collapse All did not collapse all multi-diff entries")
+	}
+	click(t, tt, loc.GitMultiDiffExpandAll())
+	if d.multiDiff.allCollapsed() {
+		t.Fatal("Expand All did not expand multi-diff entries")
+	}
+
+	// Verify sticky file header stays pinned at top of the multi-diff viewport while scrolling through a tall file.
+	bHeaderBefore, ok := tt.Find("sub/b.go")
+	if !ok {
+		t.Fatal("sub/b.go header not found")
+	}
+	cHeaderBefore, ok := tt.Find("sub/c.txt")
+	if !ok {
+		t.Fatal("sub/c.txt header not found")
+	}
+	topY := a.tabs.active.Peek().body.Bounds().Y
+	// Scroll down into sub/c.txt (160 added lines) so a.go and sub/b.go scroll off while sub/c.txt sticks to the top.
+	scrollPt := ui.Point{X: cHeaderBefore.Center().X, Y: cHeaderBefore.Center().Y + 40}
+	for range 6 {
+		tt.Scroll(scrollPt, 0, 240)
+	}
+	tt.Frame()
+	if d.multiDiff.scroll.Y() <= 0 {
+		t.Fatalf("multi-diff scroll did not move: scrollY = %.1f", d.multiDiff.scroll.Y())
+	}
+	cHeaderAfter, ok := tt.Find("sub/c.txt")
+	if !ok {
+		t.Fatal("sub/c.txt header not found after scroll")
+	}
+	if delta := cHeaderAfter.Y - topY; delta < -2 || delta > 2 {
+		t.Fatalf("sticky sub/c.txt header Y = %.1f, want pinned near top %.1f (was %.1f; sub/b.go was %.1f; scrollY=%.1f)",
+			cHeaderAfter.Y, topY, cHeaderBefore.Y, bHeaderBefore.Y, d.multiDiff.scroll.Y())
+	}
+	// Scroll back to top so a.go is visible for clicking Open File.
+	for range 8 {
+		tt.Scroll(scrollPt, 0, -240)
+	}
+	tt.Frame()
+
+	// Clicking Open File on a file header opens the file at that commit read-only (not a single-file diff).
+	click(t, tt, loc.OpenFile())
+	until(t, tt, func() bool {
+		cur := a.current()
+		return cur != nil && cur.edit != nil && cur.edit.ReadOnly && cur.diff == nil && cur.multiDiff == nil &&
+			cur.commit != nil && cur.isGitPreview() && cur.buffer.String() == "package a\n"
+	})
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestCommitRefBadgesRules(t *testing.T) {
+	allScope := gitview.HistoryScope{Mode: gitview.HistoryAll}
+	autoScope := gitview.HistoryScope{Mode: gitview.HistoryAuto}
+
+	// 1. Local branch only -> single local badge.
+	localOnly := &gitview.Commit{LocalBranches: []string{"feature"}}
+	got := commitRefBadges(localOnly, nil, allScope, 2)
+	want := []commitRefBadge{{kind: refBadgeLocal, label: "feature", color: 2}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("local-only badges = %+v, want %+v", got, want)
+	}
+
+	// 2. Local + matching remote branch -> local badge + matching-color remote badge.
+	localAndRemote := &gitview.Commit{
+		LocalBranches:  []string{"abstract_notification_service"},
+		RemoteBranches: []string{"origin/abstract_notification_service"},
+	}
+	got = commitRefBadges(localAndRemote, nil, allScope, 3)
+	want = []commitRefBadge{
+		{kind: refBadgeLocal, label: "abstract_notification_service", color: 3},
+		{kind: refBadgeRemote, label: "origin/abstract_notification_service", color: 3},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("local+remote badges = %+v, want %+v", got, want)
+	}
+
+	// 3. Remote-only branch (no local branch) -> single remote badge (cloud icon inside pill, no duplicate).
+	remoteOnly := &gitview.Commit{
+		RemoteBranches: []string{"origin/feat/pagedfile"},
+		HasRemote:      true,
+	}
+	got = commitRefBadges(remoteOnly, nil, allScope, 1)
+	want = []commitRefBadge{{kind: refBadgeRemote, label: "origin/feat/pagedfile", color: 1}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("remote-only badges = %+v, want %+v", got, want)
+	}
+	// In Auto mode, unrelated remote-only commits show no badge.
+	if gotAuto := commitRefBadges(remoteOnly, &gitview.Status{Branch: "feat/issue-24"}, autoScope, 1); len(gotAuto) != 0 {
+		t.Fatalf("auto mode leaked unrelated remote badge: %+v", gotAuto)
+	}
+
+	// 4. HEAD + unrelated remote (origin/main) + other local (main) -> HEAD, distinct-color remote, local.
+	headMulti := &gitview.Commit{
+		Head:           true,
+		LocalBranches:  []string{"feat/issue-24", "main"},
+		RemoteBranches: []string{"origin/main"},
+	}
+	status := &gitview.Status{Branch: "feat/issue-24"}
+	got = commitRefBadges(headMulti, status, allScope, 0)
+	want = []commitRefBadge{
+		{kind: refBadgeHead, label: "feat/issue-24", color: 0},
+		{kind: refBadgeRemote, label: "origin/main", color: 1},
+		{kind: refBadgeLocal, label: "main", color: 0},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("HEAD+remote+local badges = %+v, want %+v", got, want)
+	}
+
+	// 5. Tag-only commit -> single tag badge.
+	tagOnly := &gitview.Commit{Tags: []string{"v0.1.8"}}
+	got = commitRefBadges(tagOnly, nil, allScope, 0)
+	want = []commitRefBadge{{kind: refBadgeTag, label: "v0.1.8", color: 0}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("tag-only badges = %+v, want %+v", got, want)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return fn(req) }
+
+func TestCommitAuthorAvatarURLAndHoverCard(t *testing.T) {
+	if got := commitAuthorAvatarURL("31614024+MaLuns@users.noreply.github.com"); got != "https://avatars.githubusercontent.com/u/31614024?s=40" {
+		t.Fatalf("github numeric noreply URL = %q", got)
+	}
+	if got := commitAuthorAvatarURL("Octocat@users.noreply.github.com"); got != "https://github.com/octocat.png?size=40" {
+		t.Fatalf("github login noreply URL = %q", got)
+	}
+	if got := commitAuthorAvatarURL("dev@openmte.dev"); !strings.HasPrefix(got, "https://www.gravatar.com/avatar/") || !strings.HasSuffix(got, "?s=40&d=404") {
+		t.Fatalf("gravatar URL = %q", got)
+	}
+	for _, skip := range []string{"", "not.committed.yet", "tests@example.com", "a@localhost", "invalid"} {
+		if got := commitAuthorAvatarURL(skip); got != "" {
+			t.Fatalf("commitAuthorAvatarURL(%q) = %q, want empty", skip, got)
+		}
+	}
+
+	var pngBuf bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.RGBA{R: 0x33, G: 0x88, B: 0xff, A: 0xff})
+	if err := png.Encode(&pngBuf, img); err != nil {
+		t.Fatal(err)
+	}
+	pngBytes := pngBuf.Bytes()
+
+	root, git := gitWorkspace(t)
+	git("config", "user.email", "31614024+MaLuns@users.noreply.github.com")
+	write(t, root, "a.txt", "hello\n")
+	git("add", ".")
+	git("commit", "-m", "avatar commit")
+	git("tag", "v0.2.0")
+
+	var requestedURL string
+	a := newApp(root)
+	a.avatarClient = &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			requestedURL = req.URL.String()
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"image/png"}},
+				Body:       io.NopCloser(bytes.NewReader(pngBytes)),
+			}, nil
+		}),
+	}
+	g, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g)
+	history := a.newTimeline()
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
+			history.header()
+			history.list()
+		})
+	}, 520, 320)
+	defer tt.Close()
+
+	until(t, tt, func() bool { return tt.HasExactText("avatar commit") })
+	rowEl, ok := tt.Find("avatar commit")
+	if !ok {
+		t.Fatal("commit row not found")
+	}
+	tt.MoveTo(rowEl.Center())
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+	until(t, tt, func() bool {
+		return tt.HasExactText("v0.2.0") && a.commitCards.avatar("31614024+maluns@users.noreply.github.com").src != nil
+	})
+	if requestedURL != "https://avatars.githubusercontent.com/u/31614024?s=40" {
+		t.Fatalf("requested avatar URL = %q", requestedURL)
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestCommitMessageCoAuthorsAndMarkdownFormatting(t *testing.T) {
+	body := strings.Join([]string{
+		"* feat(app): 抽象消息通知服务",
+		"",
+		"Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
+		"Agent-Logs-Url: https://github.com/copilot/tasks/5af626cb",
+		"---------",
+		"Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
+	}, "\n")
+
+	coAuthors := parseCommitCoAuthors(body)
+	wantCo := []commitCoAuthor{{Name: "copilot-swe-agent[bot]", Email: "198982749+Copilot@users.noreply.github.com"}}
+	if !slices.Equal(coAuthors, wantCo) {
+		t.Fatalf("coAuthors = %+v, want %+v", coAuthors, wantCo)
+	}
+
+	remote := gitview.RemoteCommitLink{
+		Provider: "GitHub",
+		URL:      "https://github.com/Open-Mte/Mte/commit/c8de8e6000000000000000000000000000000000",
+	}
+	subj := linkifyCommitLine("feat(app): 抽象消息通知服务 (#21) `keep #99`", remote)
+	if !strings.Contains(subj, "[#21](https://github.com/Open-Mte/Mte/issues/21)") || !strings.Contains(subj, "`keep #99`") {
+		t.Fatalf("formatted subject = %q", subj)
+	}
+
+	md := formatCommitMarkdown(body, remote)
+	for _, want := range []string{
+		"[198982749+Copilot@users.noreply.github.com](mailto:198982749+Copilot@users.noreply.github.com)",
+		"[https://github.com/copilot/tasks/5af626cb](https://github.com/copilot/tasks/5af626cb)",
+		"\n\n---\n",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("formatted body missing %q:\n%s", want, md)
+		}
+	}
+
+	// Render a squash commit with Co-authored-by in hover card and verify Co-author header appears.
+	root, git := gitWorkspace(t)
+	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	write(t, root, "note.txt", "hi\n")
+	git("add", ".")
+	git("commit", "-m", "feat(app): squash pr (#21)", "-m", body)
+
+	a := newApp(root)
+	a.avatarClient = &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(""))}, nil
+		}),
+	}
+	g, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g)
+	history := a.newTimeline()
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
+			history.header()
+			history.list()
+		})
+	}, 520, 420)
+	defer tt.Close()
+
+	until(t, tt, func() bool { return tt.HasExactText("feat(app): squash pr (#21)") })
+	rowEl, ok := tt.Find("feat(app): squash pr (#21)")
+	if !ok {
+		t.Fatal("squash commit row not found")
+	}
+	tt.MoveTo(rowEl.Center())
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+	until(t, tt, func() bool {
+		return tt.HasExactText("copilot-swe-agent[bot]") && tt.HasExactText("("+loc.GitCoAuthor()+")")
+	})
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestTimelineScopePersistenceAcrossRestartAndDeletedRef(t *testing.T) {
+	root, git := gitWorkspace(t)
+	git("switch", "-c", "side")
+	git("commit", "--allow-empty", "-m", "side commit")
+	git("switch", "-c", "ephemeral")
+	git("commit", "--allow-empty", "-m", "ephemeral commit")
+	git("switch", "main")
+	store := settings.Store{Dir: t.TempDir()}
+
+	// 1. Switch to All with 0 open editor tabs, close session, and verify persistence.
+	a1, tt1, c1 := sessionApp(t, root, store, "")
+	a1.panel.Set(source)
+	tt1.Frame()
+	until(t, tt1, func() bool { return tt1.HasExactText("base") && tt1.HasExactText(loc.GitAuto()) })
+	click(t, tt1, loc.GitFilterBranches())
+	until(t, tt1, func() bool { return a1.picker.Peek() != nil && tt1.HasExactText(loc.GitAll()) })
+	click(t, tt1, loc.GitAll())
+	click(t, tt1, loc.QuickPickConfirm())
+	until(t, tt1, func() bool { return tt1.HasExactText(loc.GitAll()) && tt1.HasExactText("side commit") })
+	closeSession(t, a1, tt1, c1)
+
+	saved, err := readSession(store, root)
+	if err != nil || saved == nil || saved.GitHistoryScopes[filepath.Clean(root)].Mode != "all" {
+		t.Fatalf("saved session missing All history scope: snap=%+v err=%v", saved, err)
+	}
+
+	// 2. Restart restores All automatically; then select specific ref "ephemeral" and save.
+	a2, tt2, c2 := sessionApp(t, root, store, "")
+	a2.panel.Set(source)
+	tt2.Frame()
+	until(t, tt2, func() bool {
+		return tt2.HasExactText(loc.GitAll()) && tt2.HasExactText("side commit") && tt2.HasExactText("ephemeral commit")
+	})
+	click(t, tt2, loc.GitFilterBranches())
+	until(t, tt2, func() bool { return a2.picker.Peek() != nil && tt2.HasExactText("ephemeral") })
+	click(t, tt2, "ephemeral")
+	click(t, tt2, loc.QuickPickConfirm())
+	until(t, tt2, func() bool {
+		return tt2.HasExactText("ephemeral") && tt2.HasExactText("ephemeral commit") && !tt2.HasExactText(loc.GitAll())
+	})
+	closeSession(t, a2, tt2, c2)
+
+	// 3. Delete "ephemeral" outside the app, restart -> falls back gracefully to Auto.
+	git("branch", "-D", "ephemeral")
+	a3, tt3, c3 := sessionApp(t, root, store, "")
+	a3.panel.Set(source)
+	tt3.Frame()
+	until(t, tt3, func() bool {
+		return tt3.HasExactText(loc.GitAuto()) && tt3.HasExactText("base") && !tt3.HasExactText("ephemeral commit")
+	})
+	if got := a3.scm.historyScope.Peek(); got.Mode != gitview.HistoryAuto {
+		t.Fatalf("expected fallback to Auto after deleted ref, got %+v", got)
+	}
+
+	// 4. Switching back to Auto with no open tabs removes the session file cleanly on close.
+	closeSession(t, a3, tt3, c3)
+	if after, err := readSession(store, root); err != nil || after != nil {
+		t.Fatalf("expected clean session removal after fallback to Auto: snap=%+v err=%v", after, err)
+	}
+
+	// 5. Per-repo scope map keeps independent scopes for multiple repositories.
+	a4 := newConfiguredApp(root, store)
+	repoA := filepath.Join(root, "repo-a")
+	repoB := filepath.Join(root, "repo-b")
+	a4.setHistoryScopeFor(repoA, gitview.HistoryScope{Mode: gitview.HistoryAll})
+	a4.setHistoryScopeFor(repoB, gitview.HistoryScope{Mode: gitview.HistoryRefs, Refs: []string{"refs/heads/dev"}})
+	snapScopes := a4.snapshotGitHistoryScopes()
+	a4.resetGitHistoryScopes()
+	if got := a4.historyScopeFor(repoA); got.Mode != gitview.HistoryAuto {
+		t.Fatalf("reset did not clear repoA scope: %+v", got)
+	}
+	a4.restoreGitHistoryScopes(snapScopes)
+	if got := a4.historyScopeFor(repoA); got.Mode != gitview.HistoryAll {
+		t.Fatalf("repoA restored scope = %+v, want All", got)
+	}
+	if got := a4.historyScopeFor(repoB); got.Mode != gitview.HistoryRefs || !slices.Equal(got.Refs, []string{"refs/heads/dev"}) {
+		t.Fatalf("repoB restored scope = %+v, want [refs/heads/dev]", got)
+	}
+}
+
+func TestTimelineAutoScrollsOnNewCommitPushAndRefresh(t *testing.T) {
+	root, git := gitWorkspace(t)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	git("init", "--bare", remote)
+	git("remote", "add", "origin", remote)
+	for i := 1; i <= 24; i++ {
+		git("commit", "--allow-empty", "-m", fmt.Sprintf("commit %02d", i))
+	}
+	git("push", "-u", "origin", "main")
+
+	a := newApp(root)
+	g, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g)
+	history := a.newTimeline()
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
+			history.header()
+			history.list()
+		})
+	}, 360, 220)
+	defer tt.Close()
+
+	until(t, tt, func() bool { return tt.HasExactText("commit 24") })
+	if first, _ := history.tree.Visible(); first != 0 {
+		t.Fatalf("initial first visible row = %d, want 0", first)
+	}
+
+	// 1. New commit while at the top must stay at row 0 and display the new commit
+	// immediately (rather than letting virtual list anchor-pinning hide it above).
+	git("commit", "--allow-empty", "-m", "brand new commit")
+	g2, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g2)
+	until(t, tt, func() bool {
+		first, _ := history.tree.Visible()
+		return first == 0 && tt.HasExactText("brand new commit")
+	})
+
+	// 2. Scroll down into older commits; an unchanged status refresh (like saving a file)
+	// must NOT yank the viewport back to the top.
+	history.tree.ScrollTo(12, s.Start)
+	tt.Frame()
+	if first, _ := history.tree.Visible(); first < 8 {
+		t.Fatalf("failed to scroll down: first=%d", first)
+	}
+	gSame, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&gSame)
+	tt.Advance(50 * time.Millisecond)
+	until(t, tt, func() bool { return len(history.rows.Peek()) == 26 })
+	if first, _ := history.tree.Visible(); first < 8 {
+		t.Fatalf("unchanged history refresh yanked scroll back to top: first=%d", first)
+	}
+
+	// 3. Pushing updates HEAD's remote refs (origin/main) and scrolls HEAD back into view.
+	git("push", "origin", "main")
+	gPushed, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&gPushed)
+	until(t, tt, func() bool {
+		first, _ := history.tree.Visible()
+		return first == 0 && tt.HasExactText("brand new commit")
+	})
+
+	// 4. Scroll down again and click the explicit Refresh History button:
+	// must reload history and scroll back to top even when scrolled down.
+	history.tree.ScrollTo(12, s.Start)
+	tt.Frame()
+	if first, _ := history.tree.Visible(); first < 8 {
+		t.Fatalf("failed to scroll down before refresh: first=%d", first)
+	}
+	git("commit", "--allow-empty", "-m", "after manual refresh")
+	click(t, tt, loc.GitRefreshHistory())
+	until(t, tt, func() bool {
+		first, _ := history.tree.Visible()
+		return first == 0 && tt.HasExactText("after manual refresh")
+	})
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}
 }

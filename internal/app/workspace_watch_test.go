@@ -155,3 +155,52 @@ func TestWorkspaceWatchIgnoresCollapsedDirectoryStaleCache(t *testing.T) {
 	click(t, tt, "sub")
 	until(t, tt, func() bool { return tt.HasText("b.txt") })
 }
+
+func TestWorkspaceWatchGitMetadataRefreshesTimeline(t *testing.T) {
+	root, git := gitWorkspace(t)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	git("init", "--bare", remote)
+	git("remote", "add", "origin", remote)
+	git("push", "-u", "origin", "main")
+
+	a := newApp(root)
+	a.panel.Set(source)
+	gitReady := make(chan struct{})
+	var gitOnce sync.Once
+	a.watchFiles = func(ctx context.Context, path string, opts mygo.FileWatchOptions) (*mygo.FileWatcher, error) {
+		opts.Debounce = 20 * time.Millisecond
+		opts.MaxDelay = 60 * time.Millisecond
+		w, err := mygo.WatchFiles(ctx, path, opts)
+		if err == nil && filepath.Base(path) == ".git" {
+			gitOnce.Do(func() { close(gitReady) })
+		}
+		return w, err
+	}
+	tt := ui.NewTester(a.view, 1050, 680)
+	t.Cleanup(func() {
+		if u := tt.Untracked(); len(u) > 0 {
+			t.Errorf("untracked reads: %v", u)
+		}
+		if u := tt.StaticEffects(); len(u) > 0 {
+			t.Errorf("static effects: %v", u)
+		}
+		tt.Close()
+	})
+
+	until(t, tt, func() bool { return tt.HasExactText("base") })
+	waitReady(t, gitReady)
+
+	// Commit outside the app touching only .git metadata (no working tree files).
+	git("commit", "--allow-empty", "-m", "terminal commit")
+	until(t, tt, func() bool {
+		g := a.git.Peek()
+		return g != nil && g.Ahead == 1 && tt.HasExactText("terminal commit")
+	})
+
+	// Push outside the app touching only .git/refs/remotes/origin/main.
+	git("push", "origin", "main")
+	until(t, tt, func() bool {
+		g := a.git.Peek()
+		return g != nil && g.Ahead == 0 && tt.HasExactText("terminal commit")
+	})
+}

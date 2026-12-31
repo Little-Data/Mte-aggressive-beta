@@ -1,0 +1,357 @@
+diff --git a/internal/windows/surface_drag.go b/internal/windows/surface_drag.go
+index 1111111..2222222 100644
+--- a/internal/windows/surface_drag.go
++++ b/internal/windows/surface_drag.go
+@@ -115,20 +115,21 @@ func initDataSource() {
+ 			if d.fileData != nil && f.Format == d.contents.Format {
+ 				return d.fileData(f, (*stgMedium)(native(medium)))
+ 			}
++			if m, ok := d.extra[f.Format]; ok {
++				if !extraFormatMatches(f, m) {
++					return dvFormatEtc
++				}
++				dup, ok := duplicateExtraMedium(f.Format, m)
++				if !ok {
++					return eFail
++				}
++				*(*stgMedium)(native(medium)) = dup
++				return sOK
++			}
+ 			if f.Format == cfBitmap && d.providers[cfBitmap] != nil {
+ 				return d.renderBitmap(f, (*stgMedium)(native(medium)))
+ 			}
+ 			if !validDataFormat(f) {
+ 				return dvFormatEtc
+ 			}
+-			if m, ok := d.extra[f.Format]; ok {
+-				if f.Tymed&tymedHGlobal == 0 {
+-					return dvFormatEtc
+-				}
+-				h, _, _ := procOleDuplicateData.Call(m.Handle, uintptr(f.Format), 0)
+-				if h == 0 {
+-					return eFail
+-				}
+-				*(*stgMedium)(native(medium)) = stgMedium{Tymed: tymedHGlobal, Handle: h}
+-				return sOK
+-			}
+ 			provider := d.providers[f.Format]
+ 			if provider == nil {
+ 				return dvFormatEtc
+@@ -167,13 +168,19 @@ func initDataSource() {
+ 			if d.fileData != nil && f.Format == d.contents.Format {
+ 				return d.fileData(f, nil)
+ 			}
++			if m, ok := d.extra[f.Format]; ok {
++				if extraFormatMatches(f, m) {
++					return sOK
++				}
++				return dvFormatEtc
++			}
+ 			if f.Format == cfBitmap && d.providers[cfBitmap] != nil {
+ 				if bitmapFormat(f) {
+ 					return sOK
+ 				}
+ 				return dvFormatEtc
+ 			}
+-			if validDataFormat(f) && (d.providers[f.Format] != nil || (f.Tymed&tymedHGlobal != 0 && d.extra[f.Format].Handle != 0)) {
++			if validDataFormat(f) && d.providers[f.Format] != nil {
+ 				return sOK
+ 			}
+ 			return dvFormatEtc
+@@ -186,15 +193,15 @@ func initDataSource() {
+ 		syscall.NewCallback(func(this, format, medium, owned uintptr) uintptr {
+ 			d := dragObjects[this]
+ 			f, m := *(*formatEtc)(native(format)), *(*stgMedium)(native(medium))
+-			if !validDataFormat(f) || m.Tymed != tymedHGlobal {
++			if !extraFormatMatches(f, m) {
+ 				return dvFormatEtc
+ 			}
+ 			if owned == 0 {
+-				h, _, _ := procOleDuplicateData.Call(m.Handle, uintptr(f.Format), 0)
+-				if h == 0 {
++				dup, ok := duplicateExtraMedium(f.Format, m)
++				if !ok {
+ 					return eFail
+ 				}
+-				m = stgMedium{Tymed: tymedHGlobal, Handle: h}
++				m = dup
+ 			}
+ 			if old, ok := d.extra[f.Format]; ok {
+ 				procReleaseStgMedium.Call(uintptr(unsafe.Pointer(&old)))
+@@ -211,17 +218,20 @@ func initDataSource() {
+ 			if direction != 1 {
+ 				return eNotImpl
+ 			}
++			d := dragObjects[this]
+ 			var formats []formatEtc
+-			for _, f := range dragObjects[this].formats {
++			for _, f := range d.formats {
+ 				format := nativeFormat(f)
+-				if provider := dragObjects[this].providers[f]; provider != nil && f == cfBitmap {
++				if m, ok := d.extra[f]; ok && m.Tymed != 0 {
++					format.Tymed = m.Tymed
++				} else if provider := d.providers[f]; provider != nil && f == cfBitmap {
+ 					format.Tymed = tymedGDI
+ 				} else if provider != nil {
+ 					format.Tymed |= tymedStream
+ 				}
+ 				formats = append(formats, format)
+ 			}
+-			if d := dragObjects[this]; d.fileData != nil {
++			if d.fileData != nil {
+ 				formats = append(formats, d.contents)
+ 			}
+ 			*(*uintptr)(native(out)) = newFormatEnum(formats, 0)
+@@ -312,6 +322,42 @@ func validDataFormat(f formatEtc) bool {
+ 	return f.Aspect == dvaspectContent && f.Index == -1 && f.Tymed&(tymedHGlobal|tymedStream) != 0
+ }
+ 
++func validExtraMedium(tymed uint32) bool {
++	return tymed == tymedHGlobal || tymed == tymedStream || tymed == tymedGDI
++}
++
++func extraFormatMatches(f formatEtc, m stgMedium) bool {
++	return f.Aspect == dvaspectContent && f.Index == -1 && validExtraMedium(m.Tymed) && f.Tymed&m.Tymed != 0 && m.Handle != 0
++}
++
++func duplicateExtraMedium(format uint16, m stgMedium) (stgMedium, bool) {
++	if m.Handle == 0 {
++		return stgMedium{}, false
++	}
++	switch m.Tymed {
++	case tymedHGlobal:
++		cf := uintptr(format)
++		if format == cfBitmap {
++			cf = 0
++		}
++		h, _, _ := procOleDuplicateData.Call(m.Handle, cf, 0)
++		if h == 0 {
++			return stgMedium{}, false
++		}
++		return stgMedium{Tymed: tymedHGlobal, Handle: h}, true
++	case tymedGDI:
++		h, _, _ := procOleDuplicateData.Call(m.Handle, cfBitmap, 0)
++		if h == 0 {
++			return stgMedium{}, false
++		}
++		return stgMedium{Tymed: tymedGDI, Handle: h}, true
++	case tymedStream:
++		addRef(m.Handle)
++		return stgMedium{Tymed: tymedStream, Handle: m.Handle}, true
++	default:
++		return stgMedium{}, false
++	}
++}
++
+ // bitmapFormat reports whether f asks for CF_BITMAP the one way it comes:
+ // as a GDI bitmap, not in memory.
+ func bitmapFormat(f formatEtc) bool {
+@@ -515,33 +561,67 @@ func dragHelper(iid *GUID) uintptr {
+ }
+ 
+ func (s *surface) dragImage(r platform.DragRequest, data uintptr) {
++	if r.Width <= 0 || r.Height <= 0 || len(r.Preview) < r.Width*r.Height*4 {
++		return
++	}
+ 	helper := dragHelper(&iidIDragSourceHelper)
+ 	if helper == 0 {
+ 		return
+ 	}
+ 	defer release(helper)
+ 	scale := float64(s.dpi()) / 96
++	if scale <= 0 {
++		scale = 1
++	}
+ 	w, h := max(int(float64(r.Width)*scale), 1), max(int(float64(r.Height)*scale), 1)
+ 	bi := bitmapInfoHeader{Width: int32(w), Height: -int32(h), Planes: 1, BitCount: 32}
+ 	bi.Size = uint32(unsafe.Sizeof(bi))
+ 	var bits uintptr
+ 	bmp, _, _ := procCreateDIBSection.Call(0, uintptr(unsafe.Pointer(&bi)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
+-	if bmp == 0 {
++	if bmp == 0 || bits == 0 {
++		if bmp != 0 {
++			procDeleteObject.Call(bmp)
++		}
+ 		return
+ 	}
+-	defer procDeleteObject.Call(bmp)
+ 	pix := unsafe.Slice((*byte)(native(bits)), w*h*4)
+-	for y := range h {
+-		for x := range w {
+-			i := (min(int(float64(y)/scale), r.Height-1)*r.Width + min(int(float64(x)/scale), r.Width-1)) * 4
+-			copy(pix[(y*w+x)*4:][:4], r.Preview[i:i+4])
+-		}
+-	}
++	copyDragImagePixels(pix, w, h, r.Preview, r.Width, r.Height, scale)
++	hotX := min(max(int(float64(r.HotX)*scale), 0), w-1)
++	hotY := min(max(int(float64(r.HotY)*scale), 0), h-1)
+ 	image := struct {
+ 		Size   point
+ 		Offset point
+ 		Bitmap uintptr
+ 		Key    uint32
+-	}{point{int32(w), int32(h)}, point{int32(float64(r.HotX) * scale), int32(float64(r.HotY) * scale)}, bmp, 0xFFFFFFFF}
+-	comCall(helper, 3, uintptr(unsafe.Pointer(&image)), data)
++	}{point{int32(w), int32(h)}, point{int32(hotX), int32(hotY)}, bmp, 0xFFFFFFFF}
++	// IDragSourceHelper::InitializeFromBitmap takes ownership of hbmpDragImage
++	// on success; only delete the bitmap if initialization fails.
++	if failed(comCall(helper, 3, uintptr(unsafe.Pointer(&image)), data)) {
++		procDeleteObject.Call(bmp)
++	}
++}
++
++// copyDragImagePixels scales premultiplied BGRA preview pixels into a
++// non-premultiplied 32-bit BGRA DIB buffer for IDragSourceHelper::InitializeFromBitmap,
++// which performs the RGB*alpha multiplication itself.
++func copyDragImagePixels(dst []byte, w, h int, src []byte, srcW, srcH int, scale float64) {
++	for y := range h {
++		sy := min(int(float64(y)/scale), srcH-1)
++		for x := range w {
++			sx := min(int(float64(x)/scale), srcW-1)
++			i := (sy*srcW + sx) * 4
++			j := (y*w + x) * 4
++			b, g, r, a := src[i], src[i+1], src[i+2], src[i+3]
++			switch a {
++			case 0:
++				dst[j], dst[j+1], dst[j+2], dst[j+3] = 0, 0, 0, 0
++			case 255:
++				dst[j], dst[j+1], dst[j+2], dst[j+3] = b, g, r, 255
++			default:
++				ai := int(a)
++				dst[j] = byte(min(255, (int(b)*255+ai/2)/ai))
++				dst[j+1] = byte(min(255, (int(g)*255+ai/2)/ai))
++				dst[j+2] = byte(min(255, (int(r)*255+ai/2)/ai))
++				dst[j+3] = a
++			}
++		}
++	}
+ }
+diff --git a/internal/windows/surface_drag_test.go b/internal/windows/surface_drag_test.go
+index 1111111..2222222 100644
+--- a/internal/windows/surface_drag_test.go
++++ b/internal/windows/surface_drag_test.go
+@@ -231,3 +231,123 @@ func TestOleEffectAndMods(t *testing.T) {
+ 		t.Fatalf("oleMods = %v; want Shift|Ctrl|Alt", got)
+ 	}
+ }
++
++func TestCopyDragImagePixelsUnpremultiplies(t *testing.T) {
++	// 2x1 premultiplied BGRA:
++	// pixel 0: fully transparent (stray RGB must become 0)
++	// pixel 1: 50% alpha (b=64, g=32, r=128, a=128 -> 128, 64, 255, 128)
++	// 2x2 test with opaque pixel and over-saturated clamp pixel.
++	src := []byte{
++		10, 20, 30, 0,
++		64, 32, 128, 128,
++		12, 34, 56, 255,
++		200, 128, 64, 128,
++	}
++	dst := make([]byte, 2*2*4)
++	copyDragImagePixels(dst, 2, 2, src, 2, 2, 1)
++	want := []byte{
++		0, 0, 0, 0,
++		128, 64, 255, 128,
++		12, 34, 56, 255,
++		255, 255, 128, 128,
++	}
++	if !bytes.Equal(dst, want) {
++		t.Fatalf("copyDragImagePixels = %v, want %v", dst, want)
++	}
++}
++
++func TestDragDataObjectExtraMediums(t *testing.T) {
++	runtime.LockOSThread()
++	defer runtime.UnlockOSThread()
++	dropOnce.Do(initDropTarget)
++
++	obj := newTransferData(transfer.TextData("hello"), "", false, false)
++	defer release(obj)
++
++	// TYMED_ISTREAM via SetData (owned=1) -> QueryGetData + GetData round-trip.
++	streamFmt := uint16(registerClipboardFormat("application/vnd.mygo.extra-stream"))
++	streamPayload := []byte("drag-context-stream")
++	stm := memStream(streamPayload)
++	if stm == 0 {
++		t.Fatal("memStream returned 0")
++	}
++	feStream := formatEtc{Format: streamFmt, Aspect: dvaspectContent, Index: -1, Tymed: tymedStream}
++	medStream := stgMedium{Tymed: tymedStream, Handle: stm}
++	if hr := comCall(obj, dataSetData, uintptr(unsafe.Pointer(&feStream)), uintptr(unsafe.Pointer(&medStream)), 1); failed(hr) {
++		release(stm)
++		t.Fatal(hresultError("SetData(TYMED_ISTREAM)", hr))
++	}
++	if hr := comCall(obj, dataQueryGetData, uintptr(unsafe.Pointer(&feStream))); failed(hr) {
++		t.Fatal(hresultError("QueryGetData(TYMED_ISTREAM)", hr))
++	}
++	var gotStream stgMedium
++	if hr := comCall(obj, dataGetData, uintptr(unsafe.Pointer(&feStream)), uintptr(unsafe.Pointer(&gotStream))); failed(hr) {
++		t.Fatal(hresultError("GetData(TYMED_ISTREAM)", hr))
++	}
++	defer procReleaseStgMedium.Call(uintptr(unsafe.Pointer(&gotStream)))
++	if gotStream.Tymed != tymedStream || gotStream.Handle == 0 {
++		t.Fatalf("GetData(TYMED_ISTREAM) returned %+v", gotStream)
++	}
++	if got, err := readDragStream(gotStream.Handle); err != nil || !bytes.Equal(got, streamPayload) {
++		t.Fatalf("readDragStream = %q, %v; want %q", got, err, streamPayload)
++	}
++
++	// TYMED_GDI via SetData (owned=0) -> QueryGetData + GetData returns a valid bitmap copy.
++	bi := bitmapInfoHeader{Width: 2, Height: -2, Planes: 1, BitCount: 32}
++	bi.Size = uint32(unsafe.Sizeof(bi))
++	var bits uintptr
++	bmp, _, _ := procCreateDIBSection.Call(0, uintptr(unsafe.Pointer(&bi)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
++	if bmp == 0 {
++		t.Fatal("CreateDIBSection returned 0")
++	}
++	defer procDeleteObject.Call(bmp)
++	gdiFmt := uint16(registerClipboardFormat("application/vnd.mygo.extra-gdi"))
++	feGDI := formatEtc{Format: gdiFmt, Aspect: dvaspectContent, Index: -1, Tymed: tymedGDI}
++	medGDI := stgMedium{Tymed: tymedGDI, Handle: bmp}
++	if hr := comCall(obj, dataSetData, uintptr(unsafe.Pointer(&feGDI)), uintptr(unsafe.Pointer(&medGDI)), 0); failed(hr) {
++		t.Fatal(hresultError("SetData(TYMED_GDI)", hr))
++	}
++	if hr := comCall(obj, dataQueryGetData, uintptr(unsafe.Pointer(&feGDI))); failed(hr) {
++		t.Fatal(hresultError("QueryGetData(TYMED_GDI)", hr))
++	}
++	var gotGDI stgMedium
++	if hr := comCall(obj, dataGetData, uintptr(unsafe.Pointer(&feGDI)), uintptr(unsafe.Pointer(&gotGDI))); failed(hr) {
++		t.Fatal(hresultError("GetData(TYMED_GDI)", hr))
++	}
++	defer procReleaseStgMedium.Call(uintptr(unsafe.Pointer(&gotGDI)))
++	if gotGDI.Tymed != tymedGDI || gotGDI.Handle == 0 {
++		t.Fatalf("GetData(TYMED_GDI) returned %+v", gotGDI)
++	}
++}
++
++func TestDragImageInitializesHelper(t *testing.T) {
++	runtime.LockOSThread()
++	defer runtime.UnlockOSThread()
++	dropOnce.Do(initDropTarget)
++
++	helper := dragHelper(&iidIDragSourceHelper)
++	if helper == 0 {
++		t.Skip("CLSID_DragDropHelper unavailable")
++	}
++	release(helper)
++
++	obj := newTransferData(transfer.TextData("tab"), "", false, false)
++	defer release(obj)
++
++	preview := bytes.Repeat([]byte{40, 80, 120, 255}, 16*8)
++	s := &surface{w: &window{}}
++	s.dragImage(platform.DragRequest{
++		Preview: preview,
++		Width:   16,
++		Height:  8,
++		HotX:    4,
++		HotY:    4,
++	}, obj)
++
++	bitsFmt := uint16(registerClipboardFormat("DragImageBits"))
++	fe := nativeFormat(bitsFmt)
++	var med stgMedium
++	if hr := comCall(obj, dataGetData, uintptr(unsafe.Pointer(&fe)), uintptr(unsafe.Pointer(&med))); failed(hr) {
++		t.Fatalf("expected DragImageBits on IDataObject after dragImage: %v", hresultError("GetData(DragImageBits)", hr))
++	}
++	procReleaseStgMedium.Call(uintptr(unsafe.Pointer(&med)))
++}
