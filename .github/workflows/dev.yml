@@ -49,9 +49,10 @@ jobs:
             exit 1
           fi
 
-          # The version is MAJOR.MINOR.PATCH, or the dev tag a previous build
-          # wrote back; the notes come from the base version's CHANGELOG.md
-          # section either way.
+          # The version is MAJOR.MINOR.PATCH, or the dev tag a previous
+          # build wrote back, which the workflow fills from the commit as
+          # dev.YYYYMMDD.<7-digit commit>; the notes come from the base
+          # version's CHANGELOG.md section either way.
           version=$(jq -er '.version | strings' mygo.json)
           semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
           if [[ "$version" =~ ^$semver$ ]]; then
@@ -64,7 +65,7 @@ jobs:
               exit 1
             fi
           else
-            echo "::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD.<commit>."
+            echo "::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD.<7-digit commit>, which the workflow fills from the build commit."
             exit 1
           fi
           if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte-prebeta' ]]; then

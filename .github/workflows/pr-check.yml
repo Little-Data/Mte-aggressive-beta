@@ -49,7 +49,7 @@ jobs:
               exit 1
             fi
           else
-            echo '::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD.<commit>.'
+            echo '::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD.<7-digit commit>, which the workflow fills from the build commit.'
             exit 1
           fi
           if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte-prebeta' ]]; then
