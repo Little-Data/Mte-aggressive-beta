@@ -49,9 +49,22 @@ jobs:
             exit 1
           fi
 
-          base=$(jq -er '.version | strings' mygo.json)
-          if [[ ! "$base" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::Set the base version in mygo.json using MAJOR.MINOR.PATCH."
+          # The version is MAJOR.MINOR.PATCH, or the dev tag a previous build
+          # wrote back; the notes come from the base version's CHANGELOG.md
+          # section either way.
+          version=$(jq -er '.version | strings' mygo.json)
+          semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+          if [[ "$version" =~ ^$semver$ ]]; then
+            base="$version"
+          elif [[ "$version" =~ ^dev\.[0-9]{8}\.[0-9a-f]{7}$ ]]; then
+            base=$(grep -m1 -E '^## \[?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' CHANGELOG.md \
+              | sed -E 's/^## \[?v?//; s/[^0-9.].*$//')
+            if [[ -z "$base" ]]; then
+              echo '::error::CHANGELOG.md has no MAJOR.MINOR.PATCH section for the notes.'
+              exit 1
+            fi
+          else
+            echo "::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD.<commit>."
             exit 1
           fi
           if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte-prebeta' ]]; then
@@ -291,3 +304,25 @@ jobs:
               --notes-file update-notes/release-notes.md
           fi
           gh release upload "$RELEASE_TAG" release/* --clobber
+
+      - name: Write the dev version back to the repository
+        if: github.ref_type == 'branch'
+        shell: bash
+        env:
+          DEV_VERSION: ${{ needs.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch origin "$GITHUB_REF_NAME"
+          git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
+          grep -qE '^  "version": "[^"]+",$' mygo.json
+          sed -i -E 's|^  "version": "[^"]+",$|  "version": "'"$DEV_VERSION"'",|' mygo.json
+          jq -e --arg v "$DEV_VERSION" '.version == $v' mygo.json > /dev/null
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git diff --quiet -- mygo.json; then
+            echo "mygo.json already records $DEV_VERSION"
+            exit 0
+          fi
+          git add mygo.json
+          git commit -m "build: record dev version $DEV_VERSION"
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"

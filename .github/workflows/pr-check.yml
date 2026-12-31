@@ -36,8 +36,20 @@ jobs:
             exit 1
           fi
           version=$(jq -er '.version | strings' mygo.json)
-          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo '::error::Set the base version in mygo.json using MAJOR.MINOR.PATCH without leading zeros.'
+          semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+          if [[ "$version" =~ ^$semver$ ]]; then
+            base="$version"
+          elif [[ "$version" =~ ^dev\.[0-9]{8}\.[0-9a-f]{7}$ ]]; then
+            # A dev build wrote its version back; the notes come from the
+            # newest CHANGELOG.md section.
+            base=$(grep -m1 -E '^## \[?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' CHANGELOG.md \
+              | sed -E 's/^## \[?v?//; s/[^0-9.].*$//')
+            if [[ -z "$base" ]]; then
+              echo '::error::CHANGELOG.md has no MAJOR.MINOR.PATCH section for the notes.'
+              exit 1
+            fi
+          else
+            echo '::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD.<commit>.'
             exit 1
           fi
           if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte-prebeta' ]]; then
@@ -56,7 +68,7 @@ jobs:
             echo '::error::The updates.publicKey field in mygo.json must be set.'
             exit 1
           fi
-          go run ./.github/scripts/releasenotes -version "$version" > /dev/null
+          go run ./.github/scripts/releasenotes -version "$base" > /dev/null
 
   check:
     name: Check (${{ matrix.runner }})
