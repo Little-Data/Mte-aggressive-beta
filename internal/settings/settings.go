@@ -14,6 +14,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo"
+
 	"mte/internal/loc"
 	"mte/internal/osutil"
 	"mte/internal/pathutil"
@@ -128,7 +130,8 @@ func Default() (Store, error) {
 	if err != nil {
 		return Store{}, err
 	}
-	return Store{Dir: filepath.Join(dir, "MTE")}, nil
+	// The app name keeps this fork's user data apart from the original's.
+	return Store{Dir: filepath.Join(dir, mygo.App.Name())}, nil
 }
 
 // WorkspaceDirName is the project-local directory holding workspace settings.

@@ -13,6 +13,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  metadata:
+    name: Validate repository metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Validate mygo.json and CHANGELOG.md
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(jq -er '.name | strings' mygo.json)" != 'MTE(pre beta)' ]]; then
+            echo '::error::The application name in mygo.json must be MTE(pre beta).'
+            exit 1
+          fi
+          version=$(jq -er '.version | strings' mygo.json)
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo '::error::Set the base version in mygo.json using MAJOR.MINOR.PATCH without leading zeros.'
+            exit 1
+          fi
+          if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte-prebeta' ]]; then
+            echo '::error::The slug in mygo.json must be mte-prebeta.'
+            exit 1
+          fi
+          if [[ "$(jq -er '.updates.tagPrefix | strings' mygo.json)" != 'dev.' ]]; then
+            echo '::error::The update tag prefix in mygo.json must be dev. for dev.YYYYMMDD.<commit> tags.'
+            exit 1
+          fi
+          if [[ "$(jq -er '.updates.github | strings' mygo.json)" != "$GITHUB_REPOSITORY" ]]; then
+            echo '::error::The update repository in mygo.json must match the current GitHub repository.'
+            exit 1
+          fi
+          if [[ -z "$(jq -er '.updates.publicKey | strings' mygo.json)" ]]; then
+            echo '::error::The updates.publicKey field in mygo.json must be set.'
+            exit 1
+          fi
+          go run ./.github/scripts/releasenotes -version "$version" > /dev/null
+
   check:
     name: Check (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
@@ -27,27 +72,3 @@ jobs:
 
       - name: Check application
         uses: ./.github/actions/check-release
-
-      - name: Validate release metadata
-        if: matrix.runner == 'ubuntu-24.04'
-        shell: bash
-        run: |
-          set -euo pipefail
-          version=$(jq -er '.version | strings' mygo.json)
-          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo '::error::Set a release version in mygo.json using MAJOR.MINOR.PATCH without leading zeros or prerelease suffixes.'
-            exit 1
-          fi
-          if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte' ]]; then
-            echo '::error::The slug in mygo.json must be mte.'
-            exit 1
-          fi
-          if [[ "$(jq -er '.updates.github | strings' mygo.json)" != "$GITHUB_REPOSITORY" ]]; then
-            echo '::error::The update repository in mygo.json must match the current GitHub repository.'
-            exit 1
-          fi
-          if [[ -z "$(jq -er '.updates.publicKey | strings' mygo.json)" ]]; then
-            echo '::error::The updates.publicKey field in mygo.json must be set.'
-            exit 1
-          fi
-          go run ./.github/scripts/releasenotes -version "$version" > /dev/null

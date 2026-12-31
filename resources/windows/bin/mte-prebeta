@@ -12,11 +12,11 @@ while [ -L "$target" ]; do
 done
 
 bin_dir="$(CDPATH= cd -- "$(dirname -- "$target")" && pwd -P)"
-contents_dir="$(CDPATH= cd -- "$bin_dir/../.." && pwd -P)"
-app_bin="$contents_dir/MacOS/MTE"
+app_dir="$(CDPATH= cd -- "$bin_dir/.." && pwd -P)"
+app_bin="$app_dir/MTE(pre beta).exe"
 
-if [ ! -x "$app_bin" ]; then
-	echo "mte: MTE executable not found at $app_bin" >&2
+if [ ! -f "$app_bin" ]; then
+	echo "mte-prebeta: MTE(pre beta) executable not found at $app_bin" >&2
 	exit 1
 fi
 

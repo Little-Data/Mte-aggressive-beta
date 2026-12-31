@@ -118,13 +118,13 @@ func (msgs Messages) UpdateAutoCheck() string {
 	return Catalog.Format(msgs.locale, "updateAutoCheck", nil)
 }
 
-// UpdateAutoCheckDescription says "后台定期检查 MTE 的新版本更新。"
+// UpdateAutoCheckDescription says "后台定期检查 MTE(pre beta) 的新版本更新。"
 // in the language the app shows.
 func UpdateAutoCheckDescription() string {
 	return Catalog.Say("updateAutoCheckDescription", nil)
 }
 
-// UpdateAutoCheckDescription says "后台定期检查 MTE 的新版本更新。"
+// UpdateAutoCheckDescription says "后台定期检查 MTE(pre beta) 的新版本更新。"
 // in the language of msgs.
 func (msgs Messages) UpdateAutoCheckDescription() string {
 	return Catalog.Format(msgs.locale, "updateAutoCheckDescription", nil)
@@ -202,13 +202,13 @@ func (msgs Messages) UpdateUpToDateTitle() string {
 	return Catalog.Format(msgs.locale, "updateUpToDateTitle", nil)
 }
 
-// UpdateUpToDateDetail says "MTE {version} 已是当前最新版本。"
+// UpdateUpToDateDetail says "MTE(pre beta) {version} 已是当前最新版本。"
 // in the language the app shows.
 func UpdateUpToDateDetail(version string) string {
 	return Catalog.Say("updateUpToDateDetail", map[string]any{"version": version})
 }
 
-// UpdateUpToDateDetail says "MTE {version} 已是当前最新版本。"
+// UpdateUpToDateDetail says "MTE(pre beta) {version} 已是当前最新版本。"
 // in the language of msgs.
 func (msgs Messages) UpdateUpToDateDetail(version string) string {
 	return Catalog.Format(msgs.locale, "updateUpToDateDetail", map[string]any{"version": version})
@@ -238,25 +238,25 @@ func (msgs Messages) UpdateUnavailableDetail() string {
 	return Catalog.Format(msgs.locale, "updateUnavailableDetail", nil)
 }
 
-// UpdateAvailableTitle says "发现 MTE 新版本"
+// UpdateAvailableTitle says "发现 MTE(pre beta) 新版本"
 // in the language the app shows.
 func UpdateAvailableTitle() string {
 	return Catalog.Say("updateAvailableTitle", nil)
 }
 
-// UpdateAvailableTitle says "发现 MTE 新版本"
+// UpdateAvailableTitle says "发现 MTE(pre beta) 新版本"
 // in the language of msgs.
 func (msgs Messages) UpdateAvailableTitle() string {
 	return Catalog.Format(msgs.locale, "updateAvailableTitle", nil)
 }
 
-// UpdateAvailableDetail says "MTE {latest} 现已发布，你当前使用的是 {current}。"
+// UpdateAvailableDetail says "MTE(pre beta) {latest} 现已发布，你当前使用的是 {current}。"
 // in the language the app shows.
 func UpdateAvailableDetail(latest string, current string) string {
 	return Catalog.Say("updateAvailableDetail", map[string]any{"latest": latest, "current": current})
 }
 
-// UpdateAvailableDetail says "MTE {latest} 现已发布，你当前使用的是 {current}。"
+// UpdateAvailableDetail says "MTE(pre beta) {latest} 现已发布，你当前使用的是 {current}。"
 // in the language of msgs.
 func (msgs Messages) UpdateAvailableDetail(latest string, current string) string {
 	return Catalog.Format(msgs.locale, "updateAvailableDetail", map[string]any{"latest": latest, "current": current})
@@ -322,13 +322,13 @@ func (msgs Messages) UpdateDownloadingTitle() string {
 	return Catalog.Format(msgs.locale, "updateDownloadingTitle", nil)
 }
 
-// UpdateDownloadingDetail says "正在下载 MTE {version}…"
+// UpdateDownloadingDetail says "正在下载 MTE(pre beta) {version}…"
 // in the language the app shows.
 func UpdateDownloadingDetail(version string) string {
 	return Catalog.Say("updateDownloadingDetail", map[string]any{"version": version})
 }
 
-// UpdateDownloadingDetail says "正在下载 MTE {version}…"
+// UpdateDownloadingDetail says "正在下载 MTE(pre beta) {version}…"
 // in the language of msgs.
 func (msgs Messages) UpdateDownloadingDetail(version string) string {
 	return Catalog.Format(msgs.locale, "updateDownloadingDetail", map[string]any{"version": version})
@@ -358,13 +358,13 @@ func (msgs Messages) UpdateInstallingTitle() string {
 	return Catalog.Format(msgs.locale, "updateInstallingTitle", nil)
 }
 
-// UpdateInstallingDetail says "正在校验签名并准备 MTE {version}，请稍候…"
+// UpdateInstallingDetail says "正在校验签名并准备 MTE(pre beta) {version}，请稍候…"
 // in the language the app shows.
 func UpdateInstallingDetail(version string) string {
 	return Catalog.Say("updateInstallingDetail", map[string]any{"version": version})
 }
 
-// UpdateInstallingDetail says "正在校验签名并准备 MTE {version}，请稍候…"
+// UpdateInstallingDetail says "正在校验签名并准备 MTE(pre beta) {version}，请稍候…"
 // in the language of msgs.
 func (msgs Messages) UpdateInstallingDetail(version string) string {
 	return Catalog.Format(msgs.locale, "updateInstallingDetail", map[string]any{"version": version})
@@ -382,13 +382,13 @@ func (msgs Messages) UpdateReadyTitle() string {
 	return Catalog.Format(msgs.locale, "updateReadyTitle", nil)
 }
 
-// UpdateReadyDetail says "MTE {version} 已安装完成，重启 MTE 即可使用新版本。"
+// UpdateReadyDetail says "MTE(pre beta) {version} 已安装完成，重启 MTE(pre beta) 即可使用新版本。"
 // in the language the app shows.
 func UpdateReadyDetail(version string) string {
 	return Catalog.Say("updateReadyDetail", map[string]any{"version": version})
 }
 
-// UpdateReadyDetail says "MTE {version} 已安装完成，重启 MTE 即可使用新版本。"
+// UpdateReadyDetail says "MTE(pre beta) {version} 已安装完成，重启 MTE(pre beta) 即可使用新版本。"
 // in the language of msgs.
 func (msgs Messages) UpdateReadyDetail(version string) string {
 	return Catalog.Format(msgs.locale, "updateReadyDetail", map[string]any{"version": version})
@@ -2398,13 +2398,13 @@ func (msgs Messages) DisplayLanguage() string {
 	return Catalog.Format(msgs.locale, "displayLanguage", nil)
 }
 
-// DisplayLanguageDescription says "选择 MTE 的界面语言。部分系统对话框文字在重启 MTE 后更新。"
+// DisplayLanguageDescription says "选择 MTE(pre beta) 的界面语言。部分系统对话框文字在重启 MTE(pre beta) 后更新。"
 // in the language the app shows.
 func DisplayLanguageDescription() string {
 	return Catalog.Say("displayLanguageDescription", nil)
 }
 
-// DisplayLanguageDescription says "选择 MTE 的界面语言。部分系统对话框文字在重启 MTE 后更新。"
+// DisplayLanguageDescription says "选择 MTE(pre beta) 的界面语言。部分系统对话框文字在重启 MTE(pre beta) 后更新。"
 // in the language of msgs.
 func (msgs Messages) DisplayLanguageDescription() string {
 	return Catalog.Format(msgs.locale, "displayLanguageDescription", nil)
@@ -12946,13 +12946,13 @@ func (msgs Messages) GitIntegratedAskPass() string {
 	return Catalog.Format(msgs.locale, "gitIntegratedAskPass", nil)
 }
 
-// GitIntegratedAskPassDescription says "使用 MTE 内置输入框处理 Git HTTPS 凭据、SSH …"
+// GitIntegratedAskPassDescription says "使用 MTE(pre beta) 内置输入框处理 Git HTTPS 凭据、SSH …"
 // in the language the app shows.
 func GitIntegratedAskPassDescription() string {
 	return Catalog.Say("gitIntegratedAskPassDescription", nil)
 }
 
-// GitIntegratedAskPassDescription says "使用 MTE 内置输入框处理 Git HTTPS 凭据、SSH …"
+// GitIntegratedAskPassDescription says "使用 MTE(pre beta) 内置输入框处理 Git HTTPS 凭据、SSH …"
 // in the language of msgs.
 func (msgs Messages) GitIntegratedAskPassDescription() string {
 	return Catalog.Format(msgs.locale, "gitIntegratedAskPassDescription", nil)
@@ -15946,145 +15946,145 @@ func (msgs Messages) CmdShellCommand() string {
 	return Catalog.Format(msgs.locale, "cmdShellCommand", nil)
 }
 
-// CmdInstallCLI says "在 PATH 中安装“mte”命令"
+// CmdInstallCLI says "在 PATH 中安装“mte-prebeta”命令"
 // in the language the app shows.
 func CmdInstallCLI() string {
 	return Catalog.Say("cmdInstallCLI", nil)
 }
 
-// CmdInstallCLI says "在 PATH 中安装“mte”命令"
+// CmdInstallCLI says "在 PATH 中安装“mte-prebeta”命令"
 // in the language of msgs.
 func (msgs Messages) CmdInstallCLI() string {
 	return Catalog.Format(msgs.locale, "cmdInstallCLI", nil)
 }
 
-// CmdUninstallCLI says "从 PATH 中卸载“mte”命令"
+// CmdUninstallCLI says "从 PATH 中卸载“mte-prebeta”命令"
 // in the language the app shows.
 func CmdUninstallCLI() string {
 	return Catalog.Say("cmdUninstallCLI", nil)
 }
 
-// CmdUninstallCLI says "从 PATH 中卸载“mte”命令"
+// CmdUninstallCLI says "从 PATH 中卸载“mte-prebeta”命令"
 // in the language of msgs.
 func (msgs Messages) CmdUninstallCLI() string {
 	return Catalog.Format(msgs.locale, "cmdUninstallCLI", nil)
 }
 
-// CliInstalled says "已在 {path} 中安装“mte”命令。"
+// CliInstalled says "已在 {path} 中安装“mte-prebeta”命令。"
 // in the language the app shows.
 func CliInstalled(path string) string {
 	return Catalog.Say("cliInstalled", map[string]any{"path": path})
 }
 
-// CliInstalled says "已在 {path} 中安装“mte”命令。"
+// CliInstalled says "已在 {path} 中安装“mte-prebeta”命令。"
 // in the language of msgs.
 func (msgs Messages) CliInstalled(path string) string {
 	return Catalog.Format(msgs.locale, "cliInstalled", map[string]any{"path": path})
 }
 
-// CliInstalledNeedPath says "已在 {path} 中安装“mte”命令，请将 {dir} 添加到 PATH 环境变量。"
+// CliInstalledNeedPath says "已在 {path} 中安装“mte-prebeta”命令，请将 {dir} 添加到 PATH 环境变量。"
 // in the language the app shows.
 func CliInstalledNeedPath(path string, dir string) string {
 	return Catalog.Say("cliInstalledNeedPath", map[string]any{"path": path, "dir": dir})
 }
 
-// CliInstalledNeedPath says "已在 {path} 中安装“mte”命令，请将 {dir} 添加到 PATH 环境变量。"
+// CliInstalledNeedPath says "已在 {path} 中安装“mte-prebeta”命令，请将 {dir} 添加到 PATH 环境变量。"
 // in the language of msgs.
 func (msgs Messages) CliInstalledNeedPath(path string, dir string) string {
 	return Catalog.Format(msgs.locale, "cliInstalledNeedPath", map[string]any{"path": path, "dir": dir})
 }
 
-// CliUninstalled says "已从 {path} 卸载“mte”命令。"
+// CliUninstalled says "已从 {path} 卸载“mte-prebeta”命令。"
 // in the language the app shows.
 func CliUninstalled(path string) string {
 	return Catalog.Say("cliUninstalled", map[string]any{"path": path})
 }
 
-// CliUninstalled says "已从 {path} 卸载“mte”命令。"
+// CliUninstalled says "已从 {path} 卸载“mte-prebeta”命令。"
 // in the language of msgs.
 func (msgs Messages) CliUninstalled(path string) string {
 	return Catalog.Format(msgs.locale, "cliUninstalled", map[string]any{"path": path})
 }
 
-// CliNotInstalled says "未在 {path} 找到已安装的“mte”命令。"
+// CliNotInstalled says "未在 {path} 找到已安装的“mte-prebeta”命令。"
 // in the language the app shows.
 func CliNotInstalled(path string) string {
 	return Catalog.Say("cliNotInstalled", map[string]any{"path": path})
 }
 
-// CliNotInstalled says "未在 {path} 找到已安装的“mte”命令。"
+// CliNotInstalled says "未在 {path} 找到已安装的“mte-prebeta”命令。"
 // in the language of msgs.
 func (msgs Messages) CliNotInstalled(path string) string {
 	return Catalog.Format(msgs.locale, "cliNotInstalled", map[string]any{"path": path})
 }
 
-// CliInstallCanceled says "已取消安装或卸载“mte”命令。"
+// CliInstallCanceled says "已取消安装或卸载“mte-prebeta”命令。"
 // in the language the app shows.
 func CliInstallCanceled() string {
 	return Catalog.Say("cliInstallCanceled", nil)
 }
 
-// CliInstallCanceled says "已取消安装或卸载“mte”命令。"
+// CliInstallCanceled says "已取消安装或卸载“mte-prebeta”命令。"
 // in the language of msgs.
 func (msgs Messages) CliInstallCanceled() string {
 	return Catalog.Format(msgs.locale, "cliInstallCanceled", nil)
 }
 
-// CliInstallFailed says "安装“mte”命令失败：{detail}"
+// CliInstallFailed says "安装“mte-prebeta”命令失败：{detail}"
 // in the language the app shows.
 func CliInstallFailed(detail string) string {
 	return Catalog.Say("cliInstallFailed", map[string]any{"detail": detail})
 }
 
-// CliInstallFailed says "安装“mte”命令失败：{detail}"
+// CliInstallFailed says "安装“mte-prebeta”命令失败：{detail}"
 // in the language of msgs.
 func (msgs Messages) CliInstallFailed(detail string) string {
 	return Catalog.Format(msgs.locale, "cliInstallFailed", map[string]any{"detail": detail})
 }
 
-// CliUninstallFailed says "卸载“mte”命令失败：{detail}"
+// CliUninstallFailed says "卸载“mte-prebeta”命令失败：{detail}"
 // in the language the app shows.
 func CliUninstallFailed(detail string) string {
 	return Catalog.Say("cliUninstallFailed", map[string]any{"detail": detail})
 }
 
-// CliUninstallFailed says "卸载“mte”命令失败：{detail}"
+// CliUninstallFailed says "卸载“mte-prebeta”命令失败：{detail}"
 // in the language of msgs.
 func (msgs Messages) CliUninstallFailed(detail string) string {
 	return Catalog.Format(msgs.locale, "cliUninstallFailed", map[string]any{"detail": detail})
 }
 
-// CliSystemManaged says "“mte”命令位于 {path}，由系统包管理器管理，请通过包管理器卸载。"
+// CliSystemManaged says "“mte-prebeta”命令位于 {path}，由系统包管理器管理，请通过包管理器卸载。"
 // in the language the app shows.
 func CliSystemManaged(path string) string {
 	return Catalog.Say("cliSystemManaged", map[string]any{"path": path})
 }
 
-// CliSystemManaged says "“mte”命令位于 {path}，由系统包管理器管理，请通过包管理器卸载。"
+// CliSystemManaged says "“mte-prebeta”命令位于 {path}，由系统包管理器管理，请通过包管理器卸载。"
 // in the language of msgs.
 func (msgs Messages) CliSystemManaged(path string) string {
 	return Catalog.Format(msgs.locale, "cliSystemManaged", map[string]any{"path": path})
 }
 
-// CliTargetConflict says "{path} 已存在且不属于 MTE，为避免覆盖已取消操作。"
+// CliTargetConflict says "{path} 已存在且不属于 MTE(pre beta)，为避免覆盖已取消操作。"
 // in the language the app shows.
 func CliTargetConflict(path string) string {
 	return Catalog.Say("cliTargetConflict", map[string]any{"path": path})
 }
 
-// CliTargetConflict says "{path} 已存在且不属于 MTE，为避免覆盖已取消操作。"
+// CliTargetConflict says "{path} 已存在且不属于 MTE(pre beta)，为避免覆盖已取消操作。"
 // in the language of msgs.
 func (msgs Messages) CliTargetConflict(path string) string {
 	return Catalog.Format(msgs.locale, "cliTargetConflict", map[string]any{"path": path})
 }
 
-// CliSourceMissing says "未找到 MTE 命令行入口脚本，请从打包后的应用运行此命令。"
+// CliSourceMissing says "未找到 MTE(pre beta) 命令行入口脚本，请从打包后的应用运行此命令。"
 // in the language the app shows.
 func CliSourceMissing() string {
 	return Catalog.Say("cliSourceMissing", nil)
 }
 
-// CliSourceMissing says "未找到 MTE 命令行入口脚本，请从打包后的应用运行此命令。"
+// CliSourceMissing says "未找到 MTE(pre beta) 命令行入口脚本，请从打包后的应用运行此命令。"
 // in the language of msgs.
 func (msgs Messages) CliSourceMissing() string {
 	return Catalog.Format(msgs.locale, "cliSourceMissing", nil)
@@ -16102,73 +16102,73 @@ func (msgs Messages) CmdSystemMenu() string {
 	return Catalog.Format(msgs.locale, "cmdSystemMenu", nil)
 }
 
-// CmdInstallContextMenu says "添加“通过 MTE 打开”右键菜单"
+// CmdInstallContextMenu says "添加“通过 MTE(pre beta) 打开”右键菜单"
 // in the language the app shows.
 func CmdInstallContextMenu() string {
 	return Catalog.Say("cmdInstallContextMenu", nil)
 }
 
-// CmdInstallContextMenu says "添加“通过 MTE 打开”右键菜单"
+// CmdInstallContextMenu says "添加“通过 MTE(pre beta) 打开”右键菜单"
 // in the language of msgs.
 func (msgs Messages) CmdInstallContextMenu() string {
 	return Catalog.Format(msgs.locale, "cmdInstallContextMenu", nil)
 }
 
-// CmdUninstallContextMenu says "移除“通过 MTE 打开”右键菜单"
+// CmdUninstallContextMenu says "移除“通过 MTE(pre beta) 打开”右键菜单"
 // in the language the app shows.
 func CmdUninstallContextMenu() string {
 	return Catalog.Say("cmdUninstallContextMenu", nil)
 }
 
-// CmdUninstallContextMenu says "移除“通过 MTE 打开”右键菜单"
+// CmdUninstallContextMenu says "移除“通过 MTE(pre beta) 打开”右键菜单"
 // in the language of msgs.
 func (msgs Messages) CmdUninstallContextMenu() string {
 	return Catalog.Format(msgs.locale, "cmdUninstallContextMenu", nil)
 }
 
-// ContextMenuOpenWithMTE says "通过 MTE 打开"
+// ContextMenuOpenWithMTE says "通过 MTE(pre beta) 打开"
 // in the language the app shows.
 func ContextMenuOpenWithMTE() string {
 	return Catalog.Say("contextMenuOpenWithMTE", nil)
 }
 
-// ContextMenuOpenWithMTE says "通过 MTE 打开"
+// ContextMenuOpenWithMTE says "通过 MTE(pre beta) 打开"
 // in the language of msgs.
 func (msgs Messages) ContextMenuOpenWithMTE() string {
 	return Catalog.Format(msgs.locale, "contextMenuOpenWithMTE", nil)
 }
 
-// ContextMenuInstalled says "已添加“通过 MTE 打开”右键菜单。"
+// ContextMenuInstalled says "已添加“通过 MTE(pre beta) 打开”右键菜单。"
 // in the language the app shows.
 func ContextMenuInstalled() string {
 	return Catalog.Say("contextMenuInstalled", nil)
 }
 
-// ContextMenuInstalled says "已添加“通过 MTE 打开”右键菜单。"
+// ContextMenuInstalled says "已添加“通过 MTE(pre beta) 打开”右键菜单。"
 // in the language of msgs.
 func (msgs Messages) ContextMenuInstalled() string {
 	return Catalog.Format(msgs.locale, "contextMenuInstalled", nil)
 }
 
-// ContextMenuUninstalled says "已移除“通过 MTE 打开”右键菜单。"
+// ContextMenuUninstalled says "已移除“通过 MTE(pre beta) 打开”右键菜单。"
 // in the language the app shows.
 func ContextMenuUninstalled() string {
 	return Catalog.Say("contextMenuUninstalled", nil)
 }
 
-// ContextMenuUninstalled says "已移除“通过 MTE 打开”右键菜单。"
+// ContextMenuUninstalled says "已移除“通过 MTE(pre beta) 打开”右键菜单。"
 // in the language of msgs.
 func (msgs Messages) ContextMenuUninstalled() string {
 	return Catalog.Format(msgs.locale, "contextMenuUninstalled", nil)
 }
 
-// ContextMenuNotInstalled says "当前未注册“通过 MTE 打开”右键菜单。"
+// ContextMenuNotInstalled says "当前未注册“通过 MTE(pre beta) 打开”右键菜单。"
 // in the language the app shows.
 func ContextMenuNotInstalled() string {
 	return Catalog.Say("contextMenuNotInstalled", nil)
 }
 
-// ContextMenuNotInstalled says "当前未注册“通过 MTE 打开”右键菜单。"
+// ContextMenuNotInstalled says "当前未注册“通过 MTE(pre beta) 打开”右键菜单。"
 // in the language of msgs.
 func (msgs Messages) ContextMenuNotInstalled() string {
 	return Catalog.Format(msgs.locale, "contextMenuNotInstalled", nil)
@@ -16282,13 +16282,13 @@ func (msgs Messages) WorkspaceTrustTitle(folder string) string {
 	return Catalog.Format(msgs.locale, "workspaceTrustTitle", map[string]any{"folder": folder})
 }
 
-// WorkspaceTrustDetail says "信任此目录后，MTE …"
+// WorkspaceTrustDetail says "信任此目录后，MTE(pre beta) …"
 // in the language the app shows.
 func WorkspaceTrustDetail(path string) string {
 	return Catalog.Say("workspaceTrustDetail", map[string]any{"path": path})
 }
 
-// WorkspaceTrustDetail says "信任此目录后，MTE …"
+// WorkspaceTrustDetail says "信任此目录后，MTE(pre beta) …"
 // in the language of msgs.
 func (msgs Messages) WorkspaceTrustDetail(path string) string {
 	return Catalog.Format(msgs.locale, "workspaceTrustDetail", map[string]any{"path": path})

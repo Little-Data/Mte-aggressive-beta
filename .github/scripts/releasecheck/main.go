@@ -78,7 +78,13 @@ func check(directory, configuration, version string, platforms []string) error {
 	if prefix == "" {
 		prefix = "v"
 	}
-	base := "https://github.com/" + c.Updates.GitHub + "/releases/download/" + url.PathEscape(prefix+version) + "/"
+	// A dev version already carries the tag prefix (dev.20261231.4150b5);
+	// do not prefix it a second time.
+	tag := version
+	if !strings.HasPrefix(tag, prefix) {
+		tag = prefix + tag
+	}
+	base := "https://github.com/" + c.Updates.GitHub + "/releases/download/" + url.PathEscape(tag) + "/"
 	for _, platform := range platforms {
 		if platform != "darwin/arm64" && platform != "darwin/amd64" && platform != "windows/amd64" && platform != "linux/amd64" {
 			return fmt.Errorf("unsupported release platform %q", platform)

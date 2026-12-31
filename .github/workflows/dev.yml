@@ -1,0 +1,293 @@
+name: Dev Build
+
+# Builds the multi-platform dev packages from source and publishes them as a
+# prerelease tagged dev.YYYYMMDD.<7-digit commit>. Trigger it manually and
+# pick the branch to build from with "Use workflow from".
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-build
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan dev tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
+      base: ${{ steps.plan.outputs.base }}
+      branch: ${{ steps.plan.outputs.branch }}
+    steps:
+      - name: Check out the selected branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Plan the dev release
+        id: plan
+        shell: bash
+        env:
+          UPDATE_KEY_CONFIGURED: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+
+          sha=$(git rev-parse HEAD)
+          tag="dev.$(date -u +%Y%m%d).$(printf '%s' "$sha" | cut -c1-7)"
+          if [[ ! "$tag" =~ ^dev\.[0-9]{8}\.[0-9a-f]{7}$ ]]; then
+            echo "::error::Dev tags must look like dev.20261231.4150b5, got $tag."
+            exit 1
+          fi
+
+          base=$(jq -er '.version | strings' mygo.json)
+          if [[ ! "$base" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Set the base version in mygo.json using MAJOR.MINOR.PATCH."
+            exit 1
+          fi
+          if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte-prebeta' ]]; then
+            echo "::error::The slug in mygo.json must be mte-prebeta."
+            exit 1
+          fi
+          if [[ "$(jq -er '.updates.tagPrefix | strings' mygo.json)" != 'dev.' ]]; then
+            echo "::error::The update tag prefix in mygo.json must be dev."
+            exit 1
+          fi
+          if [[ "$(jq -er '.updates.github | strings' mygo.json)" != "$GITHUB_REPOSITORY" ]]; then
+            echo "::error::The update repository in mygo.json must match the current GitHub repository."
+            exit 1
+          fi
+          if [[ -z "$(jq -er '.updates.publicKey | strings' mygo.json)" ]]; then
+            echo "::error::The updates.publicKey field in mygo.json must be set."
+            exit 1
+          fi
+          if [[ "$UPDATE_KEY_CONFIGURED" != 'true' ]]; then
+            echo "::error::Add the MYGO_UPDATER_PRIVATE_KEY repository secret before building signed updates."
+            exit 1
+          fi
+
+          # The release notes and the update manifests read CHANGELOG.md.
+          go run ./.github/scripts/releasenotes -version "$base" > /dev/null
+
+          # Allow re-running a failed build of the same commit on the same day.
+          existing=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" | awk 'NR==1 {print $1}')
+          if [[ -n "$existing" && "$existing" != "$sha" ]]; then
+            echo "::error::The tag $tag already exists on another commit."
+            exit 1
+          fi
+
+          branch="$GITHUB_REF_NAME"
+          printf 'tag=%s\nsha=%s\nbase=%s\nbranch=%s\n' \
+            "$tag" "$sha" "$base" "$branch" >> "$GITHUB_OUTPUT"
+          echo "Planned $tag of $branch ($sha)"
+
+  build:
+    name: Build (${{ matrix.artifact }})
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platforms: darwin/arm64
+            artifact: macos-arm64
+            app-arch: arm64
+          - runner: macos-15
+            platforms: darwin/amd64
+            artifact: macos-amd64
+            app-arch: x86_64
+          - runner: windows-2025
+            platforms: windows/amd64
+            artifact: windows
+            app-arch: ''
+          - runner: ubuntu-24.04
+            platforms: linux/amd64
+            artifact: linux
+            app-arch: ''
+    defaults:
+      run:
+        shell: bash
+    env:
+      CGO_ENABLED: '0'
+      BUILD_PLATFORMS: ${{ matrix.platforms }}
+      RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+      BASE_VERSION: ${{ needs.plan.outputs.base }}
+    steps:
+      - name: Check out the planned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Prepare patched MyGo workspace
+        run: go run ./cmd/prepare-mygo
+
+      - name: Set the dev version and release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The notes of the dev version are the CHANGELOG.md section of the
+          # base version, under the dev tag heading.
+          {
+            printf '## %s\n\n' "$RELEASE_TAG"
+            go run ./.github/scripts/releasenotes -version "$BASE_VERSION"
+          } > dev-notes.md
+          jq --arg version "$RELEASE_TAG" \
+            '.version = $version | .updates.changelog = "dev-notes.md"' \
+            mygo.json > mygo.dev.json
+          mv mygo.dev.json mygo.json
+
+      - name: Build macOS application and DMG
+        if: runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          go tool mygo build -platform "$BUILD_PLATFORMS"
+          target="${BUILD_PLATFORMS/\//-}"
+          app="build/$target/MTE(pre beta).app"
+          test "$(lipo -archs "$app/Contents/MacOS/MTE(pre beta)")" = "${{ matrix.app-arch }}"
+          codesign --verify --deep --strict "$app"
+          test -s "build/$target/mte-prebeta-$RELEASE_TAG-${target#*-}.dmg"
+
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: go tool mygo build -platform "$BUILD_PLATFORMS"
+
+      - name: Build Linux packages
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: go tool mygo build -platform "$BUILD_PLATFORMS"
+
+      - name: Verify and collect update files
+        run: |
+          set -euo pipefail
+          mkdir -p build/release
+          shopt -s nullglob
+          case "$RUNNER_OS" in
+            macOS)
+              for out in build/darwin-*/; do
+                cp "$out"update-*.json "$out"mte-prebeta-"$RELEASE_TAG"-*.tar.gz "$out"*.dmg "$out"install.sh build/release/
+              done
+              ;;
+            Windows)
+              for out in build/windows-*/; do
+                cp "$out"update-*.json "$out"mte-prebeta-"$RELEASE_TAG"-*.tar.gz "$out"*-setup-*.exe build/release/
+              done
+              ;;
+            Linux)
+              for out in build/linux-*/; do
+                cp "$out"update-*.json "$out"mte-prebeta-"$RELEASE_TAG"-*.tar.gz "$out"*.deb "$out"*.rpm build/release/
+              done
+              ;;
+          esac
+          go run ./.github/scripts/releasecheck \
+            -dir build/release -version "$RELEASE_TAG" -platforms "$BUILD_PLATFORMS"
+
+      - name: Upload build files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dev-${{ matrix.artifact }}
+          path: build/release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish prerelease
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+      RELEASE_SHA: ${{ needs.plan.outputs.sha }}
+      RELEASE_BRANCH: ${{ needs.plan.outputs.branch }}
+      BASE_VERSION: ${{ needs.plan.outputs.base }}
+    steps:
+      - name: Check out the planned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Download build files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: dev-*
+          path: release
+          merge-multiple: true
+
+      - name: Read release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p update-notes
+          {
+            printf '## MTE(pre beta) %s\n\n' "$RELEASE_TAG"
+            printf -- '- Branch: `%s`\n- Commit: `%s`\n\n' \
+              "$RELEASE_BRANCH" "$RELEASE_SHA"
+            go run ./.github/scripts/releasenotes -version "$BASE_VERSION"
+          } > update-notes/release-notes.md
+
+      - name: Verify all platforms and generate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          go run ./.github/scripts/releasecheck -dir release -version "$RELEASE_TAG"
+          test -s release/install.sh
+          shopt -s nullglob
+          dmgs=(release/*.dmg);    [[ ${#dmgs[@]} -eq 2 ]]
+          exes=(release/*-setup-*.exe); [[ ${#exes[@]} -eq 1 ]]
+          debs=(release/*.deb);    [[ ${#debs[@]} -eq 1 ]]
+          rpms=(release/*.rpm);    [[ ${#rpms[@]} -eq 1 ]]
+          (cd release && LC_ALL=C sha256sum * > SHA256SUMS)
+
+      - name: Publish the dev prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          title="MTE(pre beta) $RELEASE_TAG"
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --title "$title" \
+              --notes-file update-notes/release-notes.md \
+              --prerelease
+          else
+            gh release create "$RELEASE_TAG" \
+              --target "$RELEASE_SHA" \
+              --prerelease --latest=false \
+              --title "$title" \
+              --notes-file update-notes/release-notes.md
+          fi
+          gh release upload "$RELEASE_TAG" release/* --clobber

@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	cliCommandName             = "mte"
+	cliCommandName             = "mte-prebeta"
 	cliFlagMode                = "--mte-cli"
 	cliFlagLaunched            = "--mte-launched"
 	cliFlagStdinFile           = "--mte-stdin-file"
@@ -450,7 +450,7 @@ func cliVersionText() string {
 	if v == "" {
 		v = "dev"
 	}
-	return "MTE " + v
+	return "MTE(pre beta) " + v
 }
 
 func cliUsageText() string {

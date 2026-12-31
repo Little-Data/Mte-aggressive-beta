@@ -427,7 +427,7 @@ func (a *app) exportProfileUI() {
 	var exportFilters []mygo.FileFilter
 	if a.platform() != "darwin" {
 		exportFilters = []mygo.FileFilter{
-			{Name: "MTE Profile / JSON (*.json)", Extensions: []string{"json"}},
+			{Name: "MTE(pre beta) Profile / JSON (*.json)", Extensions: []string{"json"}},
 			{Name: formatSaveFilterName(loc.AllFiles(), []string{"*"}), Extensions: []string{"*"}},
 		}
 	}
@@ -479,7 +479,7 @@ func (a *app) importProfileUI() {
 				Title:       loc.ProfileImportTitle(),
 				ButtonLabel: loc.Open(),
 				Filters: []mygo.FileFilter{
-					{Name: "MTE Profile / JSON", Extensions: []string{"json"}},
+					{Name: "MTE(pre beta) Profile / JSON", Extensions: []string{"json"}},
 				},
 			})
 			dlgErr = err

@@ -165,9 +165,9 @@ func newWindowManager(store settings.Store, history *openHistory) *windowManager
 
 func windowTitle(root string) string {
 	if root != "" {
-		return filepath.Base(root) + " — MTE"
+		return filepath.Base(root) + " — MTE(pre beta)"
 	}
-	return "MTE"
+	return "MTE(pre beta)"
 }
 
 func parseLaunchArgs(args []string, workingDir string) (paths []string, newWindow bool) {

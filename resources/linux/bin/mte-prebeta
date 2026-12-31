@@ -13,10 +13,10 @@ done
 
 bin_dir="$(CDPATH= cd -- "$(dirname -- "$target")" && pwd -P)"
 app_dir="$(CDPATH= cd -- "$bin_dir/.." && pwd -P)"
-app_bin="$app_dir/MTE.exe"
+app_bin="$app_dir/mte"
 
-if [ ! -f "$app_bin" ]; then
-	echo "mte: MTE executable not found at $app_bin" >&2
+if [ ! -x "$app_bin" ]; then
+	echo "mte-prebeta: MTE(pre beta) executable not found at $app_bin" >&2
 	exit 1
 fi
 

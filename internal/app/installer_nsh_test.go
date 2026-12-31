@@ -48,11 +48,11 @@ func TestWindowsInstallerIncludeScript(t *testing.T) {
 		`!macro customInstall`,
 		`${If} $MteInstallAddToPath == ${BST_CHECKED}`,
 		`${If} $MteInstallContextMenu == ${BST_CHECKED}`,
-		`ExecWait '"$INSTDIR\MTE.exe" --mte-install-file-associations="$MteSelectedExtensions"'`,
+		`ExecWait '"$INSTDIR\MTE(pre beta).exe" --mte-install-file-associations="$MteSelectedExtensions"'`,
 		`!macro customUnInstall`,
-		`ExecWait '"$INSTDIR\MTE.exe" --mte-uninstall-path'`,
-		`ExecWait '"$INSTDIR\MTE.exe" --mte-uninstall-context-menu'`,
-		`ExecWait '"$INSTDIR\MTE.exe" --mte-uninstall-file-associations'`,
+		`ExecWait '"$INSTDIR\MTE(pre beta).exe" --mte-uninstall-path'`,
+		`ExecWait '"$INSTDIR\MTE(pre beta).exe" --mte-uninstall-context-menu'`,
+		`ExecWait '"$INSTDIR\MTE(pre beta).exe" --mte-uninstall-file-associations'`,
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("%s missing expected line/macro %q", path, want)

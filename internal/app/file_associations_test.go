@@ -33,8 +33,8 @@ func TestWindowsFileAssociationEntriesAndCleanup(t *testing.T) {
 		t.Fatalf("expected 3 entries, got %d", len(entries))
 	}
 
-	if entries[0].progID != "com.example.mte.md" ||
-		entries[0].classKey != `Software\Classes\com.example.mte.md` ||
+	if entries[0].progID != "com.example.mte.prebeta.md" ||
+		entries[0].classKey != `Software\Classes\com.example.mte.prebeta.md` ||
 		entries[0].description != "Markdown Document" ||
 		entries[0].icon != `C:\Apps\MTE\MTE.exe,0` ||
 		entries[0].command != `"C:\Apps\MTE\MTE.exe" "%1"` ||
@@ -44,36 +44,36 @@ func TestWindowsFileAssociationEntriesAndCleanup(t *testing.T) {
 	if entries[1].description != "Text and Source Code" {
 		t.Fatalf("unexpected txt description: %q", entries[1].description)
 	}
-	if entries[2].progID != "com.example.mte.mdx" ||
+	if entries[2].progID != "com.example.mte.prebeta.mdx" ||
 		entries[2].description != "MDX File" ||
 		entries[2].openWithKey != `Software\Classes\.mdx\OpenWithProgids` {
 		t.Fatalf("unexpected custom mdx entry: %+v", entries[2])
 	}
 
-	ext, ok := windowsFileAssociationExtFromProgID("com.example.mte.prisma")
+	ext, ok := windowsFileAssociationExtFromProgID("com.example.mte.prebeta.prisma")
 	if !ok || ext != "prisma" {
 		t.Fatalf("expected prisma from ProgID, got ok=%v ext=%q", ok, ext)
 	}
-	extUpper, ok := windowsFileAssociationExtFromProgID("COM.EXAMPLE.MTE.MDX")
+	extUpper, ok := windowsFileAssociationExtFromProgID("COM.EXAMPLE.MTE.PREBETA.MDX")
 	if !ok || extUpper != "mdx" {
 		t.Fatalf("expected case-insensitive ProgID match, got ok=%v ext=%q", ok, extUpper)
 	}
-	for _, bad := range []string{"com.example.mte.", "com.other.app.txt", "com.example.mte.bad/ext", "txtfile"} {
+	for _, bad := range []string{"com.example.mte.prebeta.", "com.other.app.txt", "com.example.mte.prebeta.bad/ext", "txtfile"} {
 		if gotExt, ok := windowsFileAssociationExtFromProgID(bad); ok {
 			t.Fatalf("expected %q to be rejected, got %q", bad, gotExt)
 		}
 	}
 
-	owKey, progIDVal, delKeys := windowsFileAssociationCleanupKeys("com.example.mte.mdx", "mdx")
-	if owKey != `Software\Classes\.mdx\OpenWithProgids` || progIDVal != "com.example.mte.mdx" {
+	owKey, progIDVal, delKeys := windowsFileAssociationCleanupKeys("com.example.mte.prebeta.mdx", "mdx")
+	if owKey != `Software\Classes\.mdx\OpenWithProgids` || progIDVal != "com.example.mte.prebeta.mdx" {
 		t.Fatalf("unexpected cleanup OpenWith target: %q / %q", owKey, progIDVal)
 	}
 	wantDel := []string{
-		`Software\Classes\com.example.mte.mdx\shell\open\command`,
-		`Software\Classes\com.example.mte.mdx\shell\open`,
-		`Software\Classes\com.example.mte.mdx\shell`,
-		`Software\Classes\com.example.mte.mdx\DefaultIcon`,
-		`Software\Classes\com.example.mte.mdx`,
+		`Software\Classes\com.example.mte.prebeta.mdx\shell\open\command`,
+		`Software\Classes\com.example.mte.prebeta.mdx\shell\open`,
+		`Software\Classes\com.example.mte.prebeta.mdx\shell`,
+		`Software\Classes\com.example.mte.prebeta.mdx\DefaultIcon`,
+		`Software\Classes\com.example.mte.prebeta.mdx`,
 	}
 	if !slices.Equal(delKeys, wantDel) {
 		t.Fatalf("cleanup deleteKeys = %v, want %v", delKeys, wantDel)

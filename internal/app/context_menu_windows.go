@@ -25,11 +25,11 @@ var (
 func installSystemContextMenu() (string, error) {
 	exe, err := os.Executable()
 	if err != nil || exe == "" {
-		return "", errors.New("cannot locate MTE executable")
+		return "", errors.New("cannot locate MTE(pre beta) executable")
 	}
 	label := loc.ContextMenuOpenWithMTE()
 	if label == "" {
-		label = "Open with MTE"
+		label = "Open with MTE(pre beta)"
 	}
 	for _, entry := range windowsContextMenuEntries(exe, label) {
 		k, _, err := registry.CreateKey(registry.CURRENT_USER, entry.keyPath, registry.SET_VALUE)

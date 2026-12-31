@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	contextMenuManagedMarker    = "# Managed by MTE"
-	linuxKDEServiceMenuFilename = "mte-open.desktop"
-	linuxNautilusScriptFilename = "Open with MTE"
+	contextMenuManagedMarker    = "# Managed by MTE(pre beta)"
+	linuxKDEServiceMenuFilename = "mte-prebeta-open.desktop"
+	linuxNautilusScriptFilename = "Open with MTE(pre beta)"
 )
 
 type windowsContextMenuSpec struct {
@@ -63,19 +63,19 @@ func windowsContextMenuEntries(exePath, label string) []windowsContextMenuSpec {
 	dirCmd := fmt.Sprintf(`"%s" "%%V"`, exePath)
 	return []windowsContextMenuSpec{
 		{
-			keyPath: `Software\Classes\*\shell\MTE`,
+			keyPath: `Software\Classes\*\shell\MTE(pre beta)`,
 			label:   label,
 			icon:    icon,
 			command: fileCmd,
 		},
 		{
-			keyPath: `Software\Classes\Directory\shell\MTE`,
+			keyPath: `Software\Classes\Directory\shell\MTE(pre beta)`,
 			label:   label,
 			icon:    icon,
 			command: dirCmd,
 		},
 		{
-			keyPath: `Software\Classes\Directory\Background\shell\MTE`,
+			keyPath: `Software\Classes\Directory\Background\shell\MTE(pre beta)`,
 			label:   label,
 			icon:    icon,
 			command: dirCmd,
@@ -102,9 +102,9 @@ Actions=openInMTE;
 X-KDE-Priority=TopLevel
 
 [Desktop Action openInMTE]
-Name=Open with MTE
-Name[zh_CN]=通过 MTE 打开
-Icon=mte
+Name=Open with MTE(pre beta)
+Name[zh_CN]=通过 MTE(pre beta) 打开
+Icon=mte-prebeta
 Exec=%s %%F
 `, contextMenuManagedMarker, desktopExecEscape(execPath))
 }

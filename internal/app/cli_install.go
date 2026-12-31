@@ -90,9 +90,9 @@ func isMTESymlink(target, expectedSource string) (isSymlink bool, ownedByMTE boo
 		return true, true, nil
 	}
 	lower := strings.ToLower(filepath.ToSlash(cleanDest))
-	if strings.Contains(lower, "mte.app/") ||
-		strings.HasSuffix(lower, "/bin/mte") && strings.Contains(lower, "mte") ||
-		strings.HasSuffix(lower, "/mte") && strings.Contains(lower, "mte") {
+	if strings.Contains(lower, "mte(pre beta).app/") ||
+		strings.HasSuffix(lower, "/bin/mte-prebeta") ||
+		strings.HasSuffix(lower, "/mte-prebeta") {
 		return true, true, nil
 	}
 	return true, false, nil

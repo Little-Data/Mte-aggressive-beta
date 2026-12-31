@@ -54,13 +54,13 @@ func auxWindowTitle(root string, d *document) string {
 	}
 	switch {
 	case name != "" && base != "":
-		return name + " — " + base + " — MTE"
+		return name + " — " + base + " — MTE(pre beta)"
 	case name != "":
-		return name + " — MTE"
+		return name + " — MTE(pre beta)"
 	case base != "":
-		return base + " — MTE"
+		return base + " — MTE(pre beta)"
 	default:
-		return "MTE"
+		return "MTE(pre beta)"
 	}
 }
 
@@ -244,9 +244,9 @@ func (w *auxWindow) titlebar() {
 					return name
 				}
 				if root != "" {
-					return filepath.Base(root) + "  —  MTE"
+					return filepath.Base(root) + "  —  MTE(pre beta)"
 				}
-				return "MTE"
+				return "MTE(pre beta)"
 			}).Style(single, s.FontSize(12), s.FontWeight(s.Medium))
 		}, func() {
 			ui.ButtonBase().Style(fixedRow, s.Justify(s.Center), searchStyle, s.Height(25), s.Gap(7), s.Radius(6), a.themeStyle(tpSearchBtn)).
@@ -258,12 +258,12 @@ func (w *auxWindow) titlebar() {
 				icon(searchIcon, 14).Style(s.Opacity(0.75))
 				ui.Text(func() string {
 					if root := a.root.Get(); root != "" {
-						return filepath.Base(root) + "  —  MTE"
+						return filepath.Base(root) + "  —  MTE(pre beta)"
 					}
 					if d := w.current(); d != nil {
-						return d.title() + "  —  MTE"
+						return d.title() + "  —  MTE(pre beta)"
 					}
-					return "MTE"
+					return "MTE(pre beta)"
 				}).Style(single, s.FontSize(12))
 			})
 		})

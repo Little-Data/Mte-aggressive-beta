@@ -975,13 +975,15 @@ func formatUpdateVersion(version string) string {
 	if v == "" {
 		return ""
 	}
-	if strings.HasPrefix(v, "v") || strings.HasPrefix(v, "V") {
+	if strings.HasPrefix(v, "v") || strings.HasPrefix(v, "V") || strings.HasPrefix(v, "dev.") {
 		return v
 	}
 	return "v" + v
 }
 
 func (m *windowManager) installUpdater(bootPrefs *preferenceState) {
+	// Dev builds are published as prereleases of the dev.<date>.<commit> tags.
+	mygo.Updater.SetPrereleases(true)
 	svc := newUpdateService(defaultUpdateBackend(), nil)
 	if bootPrefs != nil && bootPrefs.loadErr[userScope] == nil {
 		svc.syncTheme(themeSourceFor(bootPrefs.themes, bootPrefs.value(colorTheme, userScope)))

@@ -267,7 +267,7 @@ func runCLILauncher(req cliRequest, workingDir string, deps cliRuntimeDeps) int 
 		if waitFile != "" {
 			_ = removeCLITempFile(waitFile, cliTempWait)
 		}
-		fmt.Fprintf(deps.stderr, "%s: failed to launch MTE: %v\n", cliCommandName, err)
+		fmt.Fprintf(deps.stderr, "%s: failed to launch MTE(pre beta): %v\n", cliCommandName, err)
 		return 1
 	}
 

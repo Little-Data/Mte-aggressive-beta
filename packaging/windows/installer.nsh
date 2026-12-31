@@ -2,14 +2,14 @@
 !include "LogicLib.nsh"
 
 LangString MTE_TASKS_TITLE ${LANG_SIMPCHINESE} "选择附加任务"
-LangString MTE_TASKS_SUBTITLE ${LANG_SIMPCHINESE} "您希望安装程序在安装 MTE 时执行哪些附加任务？"
+LangString MTE_TASKS_SUBTITLE ${LANG_SIMPCHINESE} "您希望安装程序在安装 MTE(pre beta) 时执行哪些附加任务？"
 LangString MTE_TASKS_INTRO ${LANG_SIMPCHINESE} "选择您希望执行的附加任务，然后继续安装。"
-LangString MTE_TASK_ADD_PATH ${LANG_SIMPCHINESE} "将 mte 命令添加到 PATH"
-LangString MTE_TASK_CONTEXT_MENU ${LANG_SIMPCHINESE} "添加“通过 MTE 打开”到资源管理器右键菜单"
-LangString MTE_TASK_FILE_ASSOC ${LANG_SIMPCHINESE} "将 MTE 注册为文件编辑器（下一步可勾选任意扩展名）"
+LangString MTE_TASK_ADD_PATH ${LANG_SIMPCHINESE} "将 mte-prebeta 命令添加到 PATH"
+LangString MTE_TASK_CONTEXT_MENU ${LANG_SIMPCHINESE} "添加“通过 MTE(pre beta) 打开”到资源管理器右键菜单"
+LangString MTE_TASK_FILE_ASSOC ${LANG_SIMPCHINESE} "将 MTE(pre beta) 注册为文件编辑器（下一步可勾选任意扩展名）"
 LangString MTE_TASK_FILE_ASSOC_HINT ${LANG_SIMPCHINESE} "提示：勾选后可在下一页自由勾选扩展名或输入自定义扩展名；注册后可能导致 Windows 重新询问部分文件的打开方式。"
 LangString MTE_ASSOC_TITLE ${LANG_SIMPCHINESE} "选择关联的文件扩展名"
-LangString MTE_ASSOC_SUBTITLE ${LANG_SIMPCHINESE} "选择希望在“打开方式”中关联到 MTE 的文件扩展名。"
+LangString MTE_ASSOC_SUBTITLE ${LANG_SIMPCHINESE} "选择希望在“打开方式”中关联到 MTE(pre beta) 的文件扩展名。"
 LangString MTE_ASSOC_INTRO ${LANG_SIMPCHINESE} "勾选需要关联的扩展名："
 LangString MTE_ASSOC_SELECT_BASIC ${LANG_SIMPCHINESE} "常用文本"
 LangString MTE_ASSOC_SELECT_ALL ${LANG_SIMPCHINESE} "全选"
@@ -17,14 +17,14 @@ LangString MTE_ASSOC_CLEAR_ALL ${LANG_SIMPCHINESE} "全不选"
 LangString MTE_ASSOC_CUSTOM_LABEL ${LANG_SIMPCHINESE} "自定义其他扩展名（逗号或空格分隔，如 .mdx, .prisma）："
 
 LangString MTE_TASKS_TITLE ${LANG_ENGLISH} "Select Additional Tasks"
-LangString MTE_TASKS_SUBTITLE ${LANG_ENGLISH} "Which additional tasks should be performed while installing MTE?"
+LangString MTE_TASKS_SUBTITLE ${LANG_ENGLISH} "Which additional tasks should be performed while installing MTE(pre beta)?"
 LangString MTE_TASKS_INTRO ${LANG_ENGLISH} "Select the additional tasks you would like Setup to perform, then continue."
-LangString MTE_TASK_ADD_PATH ${LANG_ENGLISH} "Add mte command to PATH"
-LangString MTE_TASK_CONTEXT_MENU ${LANG_ENGLISH} "Add 'Open with MTE' to Explorer context menu"
-LangString MTE_TASK_FILE_ASSOC ${LANG_ENGLISH} "Register MTE as a file editor (choose extensions on the next page)"
+LangString MTE_TASK_ADD_PATH ${LANG_ENGLISH} "Add mte-prebeta command to PATH"
+LangString MTE_TASK_CONTEXT_MENU ${LANG_ENGLISH} "Add 'Open with MTE(pre beta)' to Explorer context menu"
+LangString MTE_TASK_FILE_ASSOC ${LANG_ENGLISH} "Register MTE(pre beta) as a file editor (choose extensions on the next page)"
 LangString MTE_TASK_FILE_ASSOC_HINT ${LANG_ENGLISH} "Note: On the next page you can pick any built-in or custom extensions. Registering file types may cause Windows to ask again how to open some files."
 LangString MTE_ASSOC_TITLE ${LANG_ENGLISH} "Select File Extensions"
-LangString MTE_ASSOC_SUBTITLE ${LANG_ENGLISH} "Choose which file extensions to register with MTE."
+LangString MTE_ASSOC_SUBTITLE ${LANG_ENGLISH} "Choose which file extensions to register with MTE(pre beta)."
 LangString MTE_ASSOC_INTRO ${LANG_ENGLISH} "Select extensions to associate:"
 LangString MTE_ASSOC_SELECT_BASIC ${LANG_ENGLISH} "Basic"
 LangString MTE_ASSOC_SELECT_ALL ${LANG_ENGLISH} "Select All"
@@ -301,10 +301,10 @@ FunctionEnd
 
 !macro customInstall
   ${If} $MteInstallAddToPath == ${BST_CHECKED}
-    ExecWait '"$INSTDIR\MTE.exe" --mte-install-path'
+    ExecWait '"$INSTDIR\MTE(pre beta).exe" --mte-install-path'
   ${EndIf}
   ${If} $MteInstallContextMenu == ${BST_CHECKED}
-    ExecWait '"$INSTDIR\MTE.exe" --mte-install-context-menu'
+    ExecWait '"$INSTDIR\MTE(pre beta).exe" --mte-install-context-menu'
   ${EndIf}
   ${If} $MteInstallFileAssociations == ${BST_CHECKED}
     StrCpy $MteSelectedExtensions ""
@@ -320,13 +320,13 @@ FunctionEnd
     Call MteStripUnsafeChars
     Pop $MteSelectedExtensions
     ${If} $MteSelectedExtensions != ""
-      ExecWait '"$INSTDIR\MTE.exe" --mte-install-file-associations="$MteSelectedExtensions"'
+      ExecWait '"$INSTDIR\MTE(pre beta).exe" --mte-install-file-associations="$MteSelectedExtensions"'
     ${EndIf}
   ${EndIf}
 !macroend
 
 !macro customUnInstall
-  ExecWait '"$INSTDIR\MTE.exe" --mte-uninstall-path'
-  ExecWait '"$INSTDIR\MTE.exe" --mte-uninstall-context-menu'
-  ExecWait '"$INSTDIR\MTE.exe" --mte-uninstall-file-associations'
+  ExecWait '"$INSTDIR\MTE(pre beta).exe" --mte-uninstall-path'
+  ExecWait '"$INSTDIR\MTE(pre beta).exe" --mte-uninstall-context-menu'
+  ExecWait '"$INSTDIR\MTE(pre beta).exe" --mte-uninstall-file-associations'
 !macroend

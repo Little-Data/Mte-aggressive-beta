@@ -1,6 +1,6 @@
-# MTE Benchmarks
+# MTE(pre beta) Benchmarks
 
-基于 [MyGo Benchmarks](https://mygo.run/zh/benchmarks) 口径的 MTE 性能基准测试脚本（当前仅支持 macOS），默认输出结构化 JSON 到 `website/assets/benchmarks.json`。
+基于 [MyGo Benchmarks](https://mygo.run/zh/benchmarks) 口径的 MTE(pre beta) 性能基准测试脚本（当前仅支持 macOS），默认输出结构化 JSON 到 `website/assets/benchmarks.json`。
 
 ## 运行
 
@@ -11,7 +11,7 @@
 go run ./benchmarks/run
 
 # 复用已有二进制
-go run ./benchmarks/run -bin build/dev/darwin-arm64/MTE.app/Contents/MacOS/MTE
+go run ./benchmarks/run -bin "build/dev/darwin-arm64/MTE(pre beta).app/Contents/MacOS/MTE(pre beta)"
 
 # 按需指定场景、轮次或大文件大小
 go run ./benchmarks/run -only startup,workspace,timeline -runs 3 -large-mb 50

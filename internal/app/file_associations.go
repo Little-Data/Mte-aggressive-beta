@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	windowsFileAssociationProgIDPrefix = "com.example.mte."
+	windowsFileAssociationProgIDPrefix = "com.example.mte.prebeta."
 	windowsFileAssociationMaxExtLen    = 32
 )
 
