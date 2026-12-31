@@ -63,9 +63,9 @@ type windowManager struct {
 	chooseFolder    func(parent *mygo.Window, defaultPath string, done func(string))
 
 	// Hooks overridden in headless tests.
-	openWindow  func(a *app, opts mygo.WindowOptions, restoreSession bool, files []string)
-	focusWindow func(a *app)
-	closeWindow func(a *app)
+	openWindow        func(a *app, opts mygo.WindowOptions, restoreSession bool, files []string)
+	focusWindow       func(a *app)
+	closeWindow       func(a *app)
 	updateTitle       func(a *app, title string)
 	setWinMenu        func(a *app, menu *mygo.Menu)
 	setWinTheme       func(a *app, mode mygo.ThemeSource)

@@ -74,45 +74,45 @@ type app struct {
 	treeRefresh        *ui.Signal[int]
 	watchFiles         watchFilesFunc
 
-	tabs              editorTabs
-	focusedAux        *auxWindow
-	modalHost         *ui.Signal[*auxWindow]
-	auxHooks          *auxWindowHooks
-	nativeTabDrag   *bool
-	draggedTab      *document
-	draggedTabHandled bool
-	terminals       terminalPanel
-	dock            *workbenchDock
-	output          *outputManager
-	trust           *workspaceTrustManager
-	lsp             *lspManager
-	formatter       *formatterManager
-	markdownClient  *http.Client                                 // Optional HTTP client override for tests.
-	avatarClient    *http.Client                                 // Optional HTTP client override for commit avatar tests.
-	openVideo       func(path string) (*ui.VideoPlayer, error)   // Optional video opener override for tests.
-	openAudio       func(path string) (*audioOpenResult, error)  // Optional audio opener override for tests.
-	mdImages        *markdownImageStore
-	loading         *ui.Signal[bool]
-	cancelLoad      context.CancelFunc
-	picker          *ui.Signal[*statusPicker]
-	quick           quickOpenState
-	confirm             *ui.Signal[bool]
-	pending             []*document
-	pendingGuard        []*document
-	pendingInitialTasks []cliOpenTask
+	tabs                  editorTabs
+	focusedAux            *auxWindow
+	modalHost             *ui.Signal[*auxWindow]
+	auxHooks              *auxWindowHooks
+	nativeTabDrag         *bool
+	draggedTab            *document
+	draggedTabHandled     bool
+	terminals             terminalPanel
+	dock                  *workbenchDock
+	output                *outputManager
+	trust                 *workspaceTrustManager
+	lsp                   *lspManager
+	formatter             *formatterManager
+	markdownClient        *http.Client                                // Optional HTTP client override for tests.
+	avatarClient          *http.Client                                // Optional HTTP client override for commit avatar tests.
+	openVideo             func(path string) (*ui.VideoPlayer, error)  // Optional video opener override for tests.
+	openAudio             func(path string) (*audioOpenResult, error) // Optional audio opener override for tests.
+	mdImages              *markdownImageStore
+	loading               *ui.Signal[bool]
+	cancelLoad            context.CancelFunc
+	picker                *ui.Signal[*statusPicker]
+	quick                 quickOpenState
+	confirm               *ui.Signal[bool]
+	pending               []*document
+	pendingGuard          []*document
+	pendingInitialTasks   []cliOpenTask
 	saveDialog            func(string) (string, error)
 	pickProfileExportPath func(string) (string, error)
 	pickProfileImportPath func() (string, error)
-	session         sessionState
-	nav             navigationHistory
-	disk            diskMonitor
-	notifications   *notificationService
-	proceed         func()
-	allowClose      bool
-	updateAvailable *ui.Signal[string]
-	checkUpdates    func()
-	setAutoCheck    func(bool)
-	setAutoDownload func(bool)
+	session               sessionState
+	nav                   navigationHistory
+	disk                  diskMonitor
+	notifications         *notificationService
+	proceed               func()
+	allowClose            bool
+	updateAvailable       *ui.Signal[string]
+	checkUpdates          func()
+	setAutoCheck          func(bool)
+	setAutoDownload       func(bool)
 }
 
 func newApp(root string) *app {

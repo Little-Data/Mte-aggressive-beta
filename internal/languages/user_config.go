@@ -19,26 +19,26 @@ const maxUserLanguageFileBytes = 256 << 10 // 256 KiB
 // UserLanguageConfig describes a Tier-1 user override or custom language
 // definition loaded from <configDir>/languages.json or <configDir>/languages/*.json.
 type UserLanguageConfig struct {
-	Name           string               `json:"name"`
-	Disabled       bool                 `json:"disabled,omitempty"`
-	Extends        string               `json:"extends,omitempty"`
-	Aliases        []string             `json:"aliases,omitempty"`
-	Extensions     []string             `json:"extensions,omitempty"`
-	Filenames      []string             `json:"filenames,omitempty"`
-	Prefixes       []string             `json:"prefixes,omitempty"`
-	Interpreters   []string             `json:"interpreters,omitempty"`
-	LineComment    string               `json:"lineComment,omitempty"`
-	BlockComment   []string             `json:"blockComment,omitempty"`
-	Brackets       []UserBracketPair    `json:"brackets,omitempty"`
-	AutoClose      []UserBracketPair    `json:"autoClose,omitempty"`
-	IncreaseIndent string               `json:"increaseIndent,omitempty"`
-	DecreaseIndent string               `json:"decreaseIndent,omitempty"`
-	IndentScopes   *bool                `json:"indentScopes,omitempty"`
-	WordChars      string               `json:"wordChars,omitempty"`
-	TabSize        int                  `json:"tabSize,omitempty"`
-	HardTabs       *bool                `json:"hardTabs,omitempty"`
-	Limn           string               `json:"limn,omitempty"`
-	Rules          *UserLexerRules      `json:"rules,omitempty"`
+	Name           string            `json:"name"`
+	Disabled       bool              `json:"disabled,omitempty"`
+	Extends        string            `json:"extends,omitempty"`
+	Aliases        []string          `json:"aliases,omitempty"`
+	Extensions     []string          `json:"extensions,omitempty"`
+	Filenames      []string          `json:"filenames,omitempty"`
+	Prefixes       []string          `json:"prefixes,omitempty"`
+	Interpreters   []string          `json:"interpreters,omitempty"`
+	LineComment    string            `json:"lineComment,omitempty"`
+	BlockComment   []string          `json:"blockComment,omitempty"`
+	Brackets       []UserBracketPair `json:"brackets,omitempty"`
+	AutoClose      []UserBracketPair `json:"autoClose,omitempty"`
+	IncreaseIndent string            `json:"increaseIndent,omitempty"`
+	DecreaseIndent string            `json:"decreaseIndent,omitempty"`
+	IndentScopes   *bool             `json:"indentScopes,omitempty"`
+	WordChars      string            `json:"wordChars,omitempty"`
+	TabSize        int               `json:"tabSize,omitempty"`
+	HardTabs       *bool             `json:"hardTabs,omitempty"`
+	Limn           string            `json:"limn,omitempty"`
+	Rules          *UserLexerRules   `json:"rules,omitempty"`
 }
 
 // UserBracketPair configures bracket matching or auto-closing in user JSON.
@@ -50,23 +50,23 @@ type UserBracketPair struct {
 
 // UserLexerRules is the JSON representation of editor.LexerRules.
 type UserLexerRules struct {
-	LineComments  []string           `json:"lineComments,omitempty"`
-	BlockComments [][]string         `json:"blockComments,omitempty"`
-	NestComments  bool               `json:"nestComments,omitempty"`
-	Strings       []UserStringRule   `json:"strings,omitempty"`
-	Words         map[string]string  `json:"words,omitempty"`
-	FoldCase      bool               `json:"foldCase,omitempty"`
-	IdentChars    string             `json:"identChars,omitempty"`
-	CapitalTypes  bool               `json:"capitalTypes,omitempty"`
-	Calls         bool               `json:"calls,omitempty"`
-	Keys          bool               `json:"keys,omitempty"`
-	AssignKeys    bool               `json:"assignKeys,omitempty"`
-	Decorator     string             `json:"decorator,omitempty"`
-	Directives    bool               `json:"directives,omitempty"`
-	Regexps       bool               `json:"regexps,omitempty"`
-	Variables     bool               `json:"variables,omitempty"`
-	Lifetimes     bool               `json:"lifetimes,omitempty"`
-	Operators     string             `json:"operators,omitempty"`
+	LineComments  []string          `json:"lineComments,omitempty"`
+	BlockComments [][]string        `json:"blockComments,omitempty"`
+	NestComments  bool              `json:"nestComments,omitempty"`
+	Strings       []UserStringRule  `json:"strings,omitempty"`
+	Words         map[string]string `json:"words,omitempty"`
+	FoldCase      bool              `json:"foldCase,omitempty"`
+	IdentChars    string            `json:"identChars,omitempty"`
+	CapitalTypes  bool              `json:"capitalTypes,omitempty"`
+	Calls         bool              `json:"calls,omitempty"`
+	Keys          bool              `json:"keys,omitempty"`
+	AssignKeys    bool              `json:"assignKeys,omitempty"`
+	Decorator     string            `json:"decorator,omitempty"`
+	Directives    bool              `json:"directives,omitempty"`
+	Regexps       bool              `json:"regexps,omitempty"`
+	Variables     bool              `json:"variables,omitempty"`
+	Lifetimes     bool              `json:"lifetimes,omitempty"`
+	Operators     string            `json:"operators,omitempty"`
 }
 
 // UserStringRule is the JSON representation of editor.StringRule.

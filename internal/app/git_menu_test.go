@@ -343,7 +343,9 @@ func TestGitMenuCommitAmendSignedOffAndAbortRebase(t *testing.T) {
 
 	click(t, tt, loc.GitMoreActions())
 	chooseMenuItem(t, tt, loc.GitCommit(), loc.GitAbortRebase())
-	until(t, tt, func() bool { return a.scm.question.Peek() != nil && a.scm.question.Peek().title == loc.GitAbortRebaseQuestion() })
+	until(t, tt, func() bool {
+		return a.scm.question.Peek() != nil && a.scm.question.Peek().title == loc.GitAbortRebaseQuestion()
+	})
 	for _, n := range tt.AccessAll() {
 		if n.Role == ui.RoleButton && n.Name == loc.GitAbortRebase() && n.Bounds.Y > 200 && n.Bounds.Y < 560 {
 			tt.ClickAt(n.Bounds.Center())

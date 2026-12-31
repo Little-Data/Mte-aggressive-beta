@@ -260,7 +260,7 @@ func TestRegexLineAlignedChunkingForLongSingleLineMatches(t *testing.T) {
 	// Build lines where a single-line regex match spans 420 bytes (> default 256-byte regex overlap)
 	// and sits across small 560-byte chunk boundaries.
 	prefix := strings.Repeat("short-normal-line-padding\n", 14) // 364 bytes
-	longMatch := "START_" + strings.Repeat("x", 400) + "_END"    // 410 bytes
+	longMatch := "START_" + strings.Repeat("x", 400) + "_END"   // 410 bytes
 	suffix := "\n" + strings.Repeat("trailing-line-padding-text\n", 15)
 	data := []byte(prefix + longMatch + suffix)
 	wantStart := int64(len(prefix))
@@ -305,7 +305,7 @@ func TestRegexLineAlignedChunkingForLongSingleLineMatches(t *testing.T) {
 func TestLongNonASCIICaseInsensitiveLiteralOverlap(t *testing.T) {
 	// >300-byte Chinese + ASCII literal with CaseSensitive: false crosses small chunk cut.
 	pattern := strings.Repeat("测试数据ABC", 30) // 450 bytes
-	prefix := strings.Repeat("前缀填充", 50)      // 600 bytes
+	prefix := strings.Repeat("前缀填充", 50)     // 600 bytes
 	suffix := strings.Repeat("后缀填充", 50)
 	doc := prefix + strings.ToLower(pattern) + suffix
 

@@ -4,7 +4,7 @@
 
 **基线**：本分支的导入点是上游 `a10d2af`「chore: update minimum Go version」。**生成合并补丁时用 `a10d2af` 作为 diff 左端**。
 
-> **合并记录**：2026-12-31 已合并上游 `a10d2af..af54936`（28 个提交，止于 `chore(release): prepare 0.1.9`），111 个文件经 `git apply --3way` 合入、5 处冲突按本文件解决。该次合并中：上游 `3569d58`（开发模式独立配置目录 MTE-Dev）**未合入**；`.github/` 下全部上游改动（含新增的 PR Dependency Review 检查）**未合入**——工作流不跟随上游。
+> **合并记录**（仅保留最新一条，历史合并以 git 历史为准）：2026-12-31 已同步上游 `af54936..f9812b9`（4 个提交：gofmt 全量格式化、x/net v0.62.0 安全升级、Codicons 图标规范、PR CI——其中 `.github` 的 CI 改动未合入），262 个文件经 `git apply --3way` 合入、1 处冲突（cli.go 常量块对齐）按本文件解决，上游带回的品牌旧测试断言已改为 `MTE(pre beta)`。
 
 ## 合并上游的约定（必读）
 

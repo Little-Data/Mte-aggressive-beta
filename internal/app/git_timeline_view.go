@@ -1133,10 +1133,10 @@ func (t *gitTimeline) commitLine(n *timelineNode, el ui.Element) {
 	if len(c.Parents) > 1 {
 		ui.ButtonBase().Label(loc.GitChooseParent()).Tooltip(loc.GitCompareParent(shortCommitHash(n.parent))).
 			Style(action, s.Width(18), s.Height(19)).Menu(func(m *ui.Menu) {
-				t.closeHover()
-				t.app.stylePopupMenu(m)
-				t.parentOptions(m, n)
-			}).
+			t.closeHover()
+			t.app.stylePopupMenu(m)
+			t.parentOptions(m, n)
+		}).
 			Children(func() { icon(diffIcon, 14) })
 	}
 	badges := commitRefBadges(c, t.statusPeek(), n.scope, n.graph.color)
@@ -1653,7 +1653,7 @@ func (a *app) renderCommitCoAuthors(detailSig *ui.Signal[timelineCommitDetail]) 
 				ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(5)).Children(func() {
 					a.renderCommitAuthorAvatar(co.Email)
 					ui.Text(co.Name).Style(single, s.FontSize(12.5), s.FontWeight(s.Semibold), a.fg(tpLink))
-					ui.Text("(" + loc.GitCoAuthor() + ")").Style(single, s.FontSize(12), s.Italic(true), s.TextColor(muted))
+					ui.Text("("+loc.GitCoAuthor()+")").Style(single, s.FontSize(12), s.Italic(true), s.TextColor(muted))
 				})
 			}
 		})
@@ -2043,7 +2043,7 @@ func (a *app) renderCommitHoverCardBody(spec commitHoverCardSpec) {
 						}
 						spec.openSettings()
 					}).Children(func() {
-					icon(manageIcon, 14).Style(a.fg(tpLink))
+					icon(gearIcon, 14).Style(a.fg(tpLink))
 				})
 			}
 		})

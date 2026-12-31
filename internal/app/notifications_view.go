@@ -396,7 +396,7 @@ func (a *app) notificationRowView(it *notificationItem, isToast bool) {
 						gear.OnFocus(func(in bool) { svc.setToastFocus(it, in) })
 					}
 					gear.Children(func() {
-						icon(manageIcon, 14)
+						icon(gearIcon, 14)
 					})
 				}
 

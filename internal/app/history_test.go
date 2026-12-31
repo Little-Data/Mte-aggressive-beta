@@ -166,7 +166,9 @@ func TestRecentHistoryGranularity(t *testing.T) {
 	a.saveDialog = func(string) (string, error) { return inWorkspaceDest, nil }
 	openPreferenceFile(t, a, tt, "a.txt")
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyS)
-	until(t, tt, func() bool { return a.current() != nil && a.current().path == inWorkspaceDest && !a.current().saving.Peek() })
+	until(t, tt, func() bool {
+		return a.current() != nil && a.current().path == inWorkspaceDest && !a.current().saving.Peek()
+	})
 	if got := a.history.recent.Peek(); !slices.Equal(got, want) {
 		t.Fatalf("in-workspace Save As polluted recent history: %+v", got)
 	}
@@ -174,7 +176,9 @@ func TestRecentHistoryGranularity(t *testing.T) {
 	outsideDest := filepath.Join(otherDir, "exported.txt")
 	a.saveDialog = func(string) (string, error) { return outsideDest, nil }
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyS)
-	until(t, tt, func() bool { return a.current() != nil && a.current().path == outsideDest && !a.current().saving.Peek() })
+	until(t, tt, func() bool {
+		return a.current() != nil && a.current().path == outsideDest && !a.current().saving.Peek()
+	})
 	want = []settings.RecentPath{{Path: outsideDest}, {Path: standalone}, {Path: root, Dir: true}}
 	if got := a.history.recent.Peek(); !slices.Equal(got, want) {
 		t.Fatalf("outside Save As missing from recent history: got %+v, want %+v", got, want)

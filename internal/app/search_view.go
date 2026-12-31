@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	searchToolStyle     = s.Of(s.Width(22), s.Height(22), s.Radius(3))
-	searchFieldStyle    = s.Of(fixedRow, s.Width(s.Fill), s.Height(26), s.PaddingX(2), s.Radius(3),
+	searchToolStyle  = s.Of(s.Width(22), s.Height(22), s.Radius(3))
+	searchFieldStyle = s.Of(fixedRow, s.Width(s.Fill), s.Height(26), s.PaddingX(2), s.Radius(3),
 		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 		s.FocusWithin(s.BorderColor(s.Palette.Focus)))
 	searchToggleStyle = s.Of(action, s.Width(22), s.Height(21), s.Radius(3), s.TextColor(ink),

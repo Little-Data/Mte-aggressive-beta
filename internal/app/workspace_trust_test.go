@@ -117,7 +117,9 @@ func TestWorkspaceTrustTabShowsAllAndCRUD(t *testing.T) {
 	})
 	tt.Type("not/abs/on/blur")
 	click(t, tt, loc.WorkspaceTrustHeaderTrusted())
-	until(t, tt, func() bool { return tt.HasExactText(loc.WorkspaceTrustErrorInvalidPath()) && tt.HasExactText(editedDir) })
+	until(t, tt, func() bool {
+		return tt.HasExactText(loc.WorkspaceTrustErrorInvalidPath()) && tt.HasExactText(editedDir)
+	})
 	click(t, tt, loc.Close())
 	tt.Frame()
 

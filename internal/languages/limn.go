@@ -163,13 +163,13 @@ type limnHighlighter struct {
 	grammar       *limn.Grammar
 	scopeHeaderer editor.ScopeHeaderer
 	text          editor.Snapshot
-	restarts    []int
-	checkpoints []limnCP               // sorted by line; segment starts implicitly use zero Checkpoint
-	lineToks    map[int][]editor.Token // bounded sparse cache of tokenized lines
-	cachedLines int                    // count of entries in lineToks with len(toks) > 0
-	frontier    int                    // lines [0, frontier) have up-to-date tokens and start states
-	confirmed   int                    // lines [0, confirmed) had valid start states before pending edits
-	dirty       int                    // highest line index touched by an edit since last full sync (-1 if none)
+	restarts      []int
+	checkpoints   []limnCP               // sorted by line; segment starts implicitly use zero Checkpoint
+	lineToks      map[int][]editor.Token // bounded sparse cache of tokenized lines
+	cachedLines   int                    // count of entries in lineToks with len(toks) > 0
+	frontier      int                    // lines [0, frontier) have up-to-date tokens and start states
+	confirmed     int                    // lines [0, confirmed) had valid start states before pending edits
+	dirty         int                    // highest line index touched by an edit since last full sync (-1 if none)
 }
 
 func newLimnHighlighter(langName string, reg *limn.Registry, g *limn.Grammar, dynKind dynamicEmbedKind, snap editor.Snapshot) *limnHighlighter {

@@ -223,7 +223,7 @@ func dockViewIcon(id workbenchViewID) uiIcon {
 	case viewProblems:
 		return diagWarningIcon
 	case viewOutput:
-		return outputFilterIcon
+		return outputIcon
 	case viewTerminal:
 		return terminalIcon
 	default:
@@ -236,25 +236,25 @@ func isGitView(id workbenchViewID) bool {
 }
 
 type workbenchDock struct {
-	zones             *ui.Signal[map[dockZone][]workbenchViewID]
-	modes             *ui.Signal[map[dockZone]dockLayoutMode]
-	bottomActive      *ui.Signal[workbenchViewID]
-	rightActive       *ui.Signal[workbenchViewID]
-	sidebarActive     *ui.Signal[map[dockZone]workbenchViewID]
+	zones               *ui.Signal[map[dockZone][]workbenchViewID]
+	modes               *ui.Signal[map[dockZone]dockLayoutMode]
+	bottomActive        *ui.Signal[workbenchViewID]
+	rightActive         *ui.Signal[workbenchViewID]
+	sidebarActive       *ui.Signal[map[dockZone]workbenchViewID]
 	rightVisible        *ui.Signal[bool]
 	rightWidth          *ui.Signal[float32]
 	gitTimelineHeight   *ui.Signal[float32]
 	dragging            *ui.Signal[workbenchViewID]
-	folded            map[workbenchViewID]*ui.Signal[bool]
-	outlineCollapse   *ui.Signal[int]
+	folded              map[workbenchViewID]*ui.Signal[bool]
+	outlineCollapse     *ui.Signal[int]
 	fileTimelineLocal   *ui.Signal[bool]
 	fileTimelineGit     *ui.Signal[bool]
 	timelineDetailWidth *ui.Signal[float32]
 	gitTimeline         *gitTimeline
-	workbenchArea     ui.Element
-	editorAreaEl      ui.Element
-	savePending       chan struct{}
-	reloading         bool
+	workbenchArea       ui.Element
+	editorAreaEl        ui.Element
+	savePending         chan struct{}
+	reloading           bool
 }
 
 type dockLayoutSnapshot struct {

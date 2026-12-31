@@ -677,7 +677,9 @@ func TestExplorerOpenGitChangesAndTimeline(t *testing.T) {
 	write(t, root, "both.txt", "working\n")
 
 	a, tt := testApp(t, root)
-	until(t, tt, func() bool { return a.git.Peek() != nil && len(a.git.Peek().Changes) == 2 && tt.HasExactText("both.txt") })
+	until(t, tt, func() bool {
+		return a.git.Peek() != nil && len(a.git.Peek().Changes) == 2 && tt.HasExactText("both.txt")
+	})
 
 	cleanMenu := explorerMenu(t, tt, "clean.txt")
 	if slices.Contains(cleanMenu, loc.GitOpenChanges()) || slices.Contains(cleanMenu, loc.CmdOpenStaged()) {
@@ -708,7 +710,9 @@ func TestExplorerOpenGitChangesAndTimeline(t *testing.T) {
 	}
 	explorerMenu(t, tt, "clean.txt")
 	chooseExplorerItem(t, tt, loc.FilesOpenTimeline())
-	until(t, tt, func() bool { return !a.timelineFolded.Peek() && a.current() != nil && a.current().title() == "clean.txt" && tt.HasText("initial commit") })
+	until(t, tt, func() bool {
+		return !a.timelineFolded.Peek() && a.current() != nil && a.current().title() == "clean.txt" && tt.HasText("initial commit")
+	})
 }
 
 func clickRowWith(t *testing.T, tt *ui.Tester, target string, mods ui.Modifiers) {
@@ -843,7 +847,9 @@ func TestExplorerMultiSelectActions(t *testing.T) {
 
 	// Multi-delete with one dirty file warns with counts, then moves both to trash.
 	click(t, tt, "a.txt")
-	until(t, tt, func() bool { return a.current() != nil && a.current().path == filepath.Join(root, "dest", "a.txt") && a.current().edit.Focused() })
+	until(t, tt, func() bool {
+		return a.current() != nil && a.current().path == filepath.Join(root, "dest", "a.txt") && a.current().edit.Focused()
+	})
 	tt.Type("edited ")
 	if !a.current().modified() {
 		t.Fatal("failed to edit moved a.txt")

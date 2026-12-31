@@ -48,7 +48,7 @@ var (
 		s.Radius(6), s.Overflow(s.Clip), s.BorderWidth(1), s.BorderColor(pickBorder),
 		s.Shadow(pickPanelShadow))
 	pickInputBox = s.Of(s.Width(s.Fill), s.Padding(6, 6, 4, 6), s.NoShrink(true))
-	pickInput = s.Of(s.Width(s.Fill), s.Height(26), s.PaddingX(6), s.Radius(3),
+	pickInput    = s.Of(s.Width(s.Fill), s.Height(26), s.PaddingX(6), s.Radius(3),
 		s.FontSize(13), s.TextColor(ink), s.Background(s.Palette.Surface),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Focus), s.NoShrink(true))
 	pickRowLayout = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.PaddingX(8), s.Gap(6),

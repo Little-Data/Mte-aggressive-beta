@@ -293,8 +293,8 @@ func (t *treeActions) shortcuts(selected func() workspace.Entry, open func(works
 		}
 	}
 	actions := map[string]func(){
-		"explorer.openToSide":       withTargets(func(entries []workspace.Entry) { t.openManyToSide(fileEntries(entries)) }),
-		"explorer.reveal":           func() { t.reveal(selected()) },
+		"explorer.openToSide": withTargets(func(entries []workspace.Entry) { t.openManyToSide(fileEntries(entries)) }),
+		"explorer.reveal":     func() { t.reveal(selected()) },
 		"explorer.copyPath": func() {
 			if targets := t.selectedTargets(selected); len(targets) > 0 {
 				t.copyPaths(targets, false)

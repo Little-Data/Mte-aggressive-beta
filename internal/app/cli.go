@@ -12,11 +12,11 @@ import (
 )
 
 const (
-	cliCommandName             = "mte-prebeta"
-	cliFlagMode                = "--mte-cli"
-	cliFlagLaunched            = "--mte-launched"
-	cliFlagStdinFile           = "--mte-stdin-file"
-	cliFlagWaitFile            = "--mte-wait-file"
+	cliCommandName                   = "mte-prebeta"
+	cliFlagMode                      = "--mte-cli"
+	cliFlagLaunched                  = "--mte-launched"
+	cliFlagStdinFile                 = "--mte-stdin-file"
+	cliFlagWaitFile                  = "--mte-wait-file"
 	cliFlagInstallPath               = "--mte-install-path"
 	cliFlagUninstallPath             = "--mte-uninstall-path"
 	cliFlagInstallContextMenu        = "--mte-install-context-menu"
@@ -45,10 +45,10 @@ type cliDiffTarget struct {
 }
 
 type cliRequest struct {
-	cliMode              bool
-	launched             bool
-	showHelp             bool
-	showVersion          bool
+	cliMode                    bool
+	launched                   bool
+	showHelp                   bool
+	showVersion                bool
 	installPath                bool
 	uninstallPath              bool
 	installContextMenu         bool
@@ -56,14 +56,14 @@ type cliRequest struct {
 	installFileAssociations    bool
 	installFileAssociationsRaw string
 	uninstallFileAssociations  bool
-	windowMode           cliWindowMode
-	gotoMode      bool
-	wait          bool
-	readStdin     bool
-	stdinFiles    []string
-	waitFile      string
-	targets       []cliFileTarget
-	diffs         []cliDiffTarget
+	windowMode                 cliWindowMode
+	gotoMode                   bool
+	wait                       bool
+	readStdin                  bool
+	stdinFiles                 []string
+	waitFile                   string
+	targets                    []cliFileTarget
+	diffs                      []cliDiffTarget
 }
 
 func (r cliRequest) hasContent() bool {

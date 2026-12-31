@@ -172,7 +172,7 @@ func (a *app) symbolCrumbs(g *editorGroup, d *document) {
 func (a *app) symbolCrumb(g *editorGroup, d *document, data *ui.Signal[*fileOutline], sym symbols.Symbol) {
 	open := ui.NewSignal(false)
 	mark := symbolMark(sym.Kind)
-	button := ui.ButtonBase().Label(sym.Name).Tooltip(mark.label() + " · " + sym.Name).KeepFocus().
+	button := ui.ButtonBase().Label(sym.Name).Tooltip(mark.label()+" · "+sym.Name).KeepFocus().
 		Style(a.themeStyle(tpCrumbStyle), s.TextColor(ink), a.whenTheme(open.Get, tpFGBright)).OnClick(func() {
 		a.selectGroup(g)
 		g.focus()

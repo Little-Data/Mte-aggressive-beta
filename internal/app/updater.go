@@ -89,17 +89,17 @@ func (s updatePersistedState) same(o updatePersistedState) bool {
 }
 
 type updateBackend struct {
-	enabled      func() bool
-	check        func(ctx context.Context) (*updateRelease, error)
-	relaunch     func()
+	enabled     func() bool
+	check       func(ctx context.Context) (*updateRelease, error)
+	relaunch    func()
 	appVersion  func() string
 	stateDir    func() (string, error)
 	now         func() time.Time
-	afterFunc    func(time.Duration, func()) *time.Timer
-	runOnMain    func(func())
-	onPowerWake  func(func()) func()
-	interval     time.Duration
-	firstWait    time.Duration
+	afterFunc   func(time.Duration, func()) *time.Timer
+	runOnMain   func(func())
+	onPowerWake func(func()) func()
+	interval    time.Duration
+	firstWait   time.Duration
 }
 
 func defaultUpdateBackend() updateBackend {
@@ -120,11 +120,11 @@ func defaultUpdateBackend() updateBackend {
 		appVersion:  mygo.App.Version,
 		stateDir:    func() (string, error) { return mygo.App.Path(mygo.PathUserData) },
 		now:         time.Now,
-		afterFunc:    time.AfterFunc,
-		runOnMain:    mygo.RunOnMain,
-		onPowerWake:  mygo.Power.OnResume,
-		interval:     defaultUpdateInterval,
-		firstWait:    updateFirstCheckWait,
+		afterFunc:   time.AfterFunc,
+		runOnMain:   mygo.RunOnMain,
+		onPowerWake: mygo.Power.OnResume,
+		interval:    defaultUpdateInterval,
+		firstWait:   updateFirstCheckWait,
 	}
 }
 

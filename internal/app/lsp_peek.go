@@ -961,7 +961,7 @@ func (p *lspPeek) renderHeader() {
 					dir := filepath.Dir(p.a.relative(t.path))
 					return dir == "." || dir == ""
 				}).Style(single, small, s.MinWidth(0))
-				ui.Text("— " + p.titleSummary()).Style(single, small, s.NoShrink(true))
+				ui.Text("— "+p.titleSummary()).Style(single, small, s.NoShrink(true))
 			})
 		iconButton(findPreviousIcon, loc.LspPeekPrevious(), func() { p.step(-1) }).Style(s.Width(22), s.Height(22))
 		iconButton(findNextIcon, loc.LspPeekNext(), func() { p.step(1) }).Style(s.Width(22), s.Height(22))

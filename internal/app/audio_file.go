@@ -66,18 +66,18 @@ type mygoAudioPlayer struct {
 	p *audio.Player
 }
 
-func (m *mygoAudioPlayer) Play()                       { m.p.Play() }
-func (m *mygoAudioPlayer) Pause()                      { m.p.Pause() }
-func (m *mygoAudioPlayer) Playing() bool               { return m.p.Playing() }
-func (m *mygoAudioPlayer) Seek(d time.Duration)        { m.p.Seek(d) }
-func (m *mygoAudioPlayer) Position() time.Duration     { return m.p.Position() }
-func (m *mygoAudioPlayer) Duration() time.Duration     { return m.p.Duration() }
-func (m *mygoAudioPlayer) SetVolume(v float64)         { m.p.SetVolume(v) }
-func (m *mygoAudioPlayer) SetLoop(on bool)             { m.p.SetLoop(on) }
-func (m *mygoAudioPlayer) SetSpeed(r float64)          { m.p.SetSpeed(r) }
-func (m *mygoAudioPlayer) OnEnd(fn func()) func()      { return m.p.OnEnd(fn) }
-func (m *mygoAudioPlayer) Err() error                  { return m.p.Err() }
-func (m *mygoAudioPlayer) Close() error                { m.p.Close(); return nil }
+func (m *mygoAudioPlayer) Play()                   { m.p.Play() }
+func (m *mygoAudioPlayer) Pause()                  { m.p.Pause() }
+func (m *mygoAudioPlayer) Playing() bool           { return m.p.Playing() }
+func (m *mygoAudioPlayer) Seek(d time.Duration)    { m.p.Seek(d) }
+func (m *mygoAudioPlayer) Position() time.Duration { return m.p.Position() }
+func (m *mygoAudioPlayer) Duration() time.Duration { return m.p.Duration() }
+func (m *mygoAudioPlayer) SetVolume(v float64)     { m.p.SetVolume(v) }
+func (m *mygoAudioPlayer) SetLoop(on bool)         { m.p.SetLoop(on) }
+func (m *mygoAudioPlayer) SetSpeed(r float64)      { m.p.SetSpeed(r) }
+func (m *mygoAudioPlayer) OnEnd(fn func()) func()  { return m.p.OnEnd(fn) }
+func (m *mygoAudioPlayer) Err() error              { return m.p.Err() }
+func (m *mygoAudioPlayer) Close() error            { m.p.Close(); return nil }
 
 func openLocalAudioStream(path string) (*audioOpenResult, error) {
 	f, err := os.Open(path)
