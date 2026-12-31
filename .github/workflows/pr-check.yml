@@ -41,12 +41,37 @@ jobs:
             echo '::error::Set the version in mygo.json to MAJOR.MINOR.PATCH or dev.YYYYMMDD[.<7-digit commit>].'
             exit 1
           fi
+          # section_of prints the CHANGELOG.md section covering v: v itself,
+          # or a partial dev.YYYYMMDD heading before a completed dev version.
+          section_of() {
+            local probe="$1"
+            while :; do
+              if go run ./.github/scripts/releasenotes -version "$probe" > /dev/null 2>&1; then
+                printf '%s' "$probe"
+                return 0
+              fi
+              [[ "$probe" == *.* ]] || return 1
+              probe="${probe%.*}"
+            done
+          }
+
           # The release notes read the version's own CHANGELOG.md section
-          # when it has one, else the newest MAJOR.MINOR.PATCH section.
-          notes="$version"
-          if ! go run ./.github/scripts/releasenotes -version "$notes" > /dev/null 2>&1; then
-            notes=$(grep -m1 -E '^## \[?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' CHANGELOG.md \
-              | sed -E 's/^## \[?v?//; s/[^0-9.].*$//' || true)
+          # when it has one, else the newest dev section, else the newest
+          # MAJOR.MINOR.PATCH section.
+          devnotes=$(grep -m1 -E '^## dev\.[0-9]' CHANGELOG.md | sed -E 's/^## ([^ ]+).*/\1/' || true)
+          base=$(grep -m1 -E '^## \[?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' CHANGELOG.md \
+            | sed -E 's/^## \[?v?//; s/[^0-9.].*$//' || true)
+          notes=""
+          for candidate in "$version" "$devnotes" "$base"; do
+            [[ -n "$candidate" ]] || continue
+            if notes=$(section_of "$candidate"); then
+              break
+            fi
+            notes=""
+          done
+          if [[ -z "$notes" ]]; then
+            echo '::error::CHANGELOG.md has no section for the release notes.'
+            exit 1
           fi
           if [[ "$(jq -er '.slug | strings' mygo.json)" != 'mte-prebeta' ]]; then
             echo '::error::The slug in mygo.json must be mte-prebeta.'
@@ -64,7 +89,6 @@ jobs:
             echo '::error::The updates.publicKey field in mygo.json must be set.'
             exit 1
           fi
-          go run ./.github/scripts/releasenotes -version "$notes" > /dev/null
 
   check:
     name: Check (${{ matrix.runner }})

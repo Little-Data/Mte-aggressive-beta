@@ -88,16 +88,33 @@ jobs:
             exit 1
           fi
 
+          # section_of prints the CHANGELOG.md section covering v: v itself,
+          # or a partial dev.YYYYMMDD heading before a completed dev version.
+          section_of() {
+            local probe="$1"
+            while :; do
+              if go run ./.github/scripts/releasenotes -version "$probe" > /dev/null 2>&1; then
+                printf '%s' "$probe"
+                return 0
+              fi
+              [[ "$probe" == *.* ]] || return 1
+              probe="${probe%.*}"
+            done
+          }
+
           # The release notes and the update manifests read CHANGELOG.md:
-          # this tag's own section when present, else the repository
-          # version's section, else the newest MAJOR.MINOR.PATCH section.
-          if go run ./.github/scripts/releasenotes -version "$tag" > /dev/null 2>&1; then
-            notes="$tag"
-          elif go run ./.github/scripts/releasenotes -version "$version" > /dev/null 2>&1; then
-            notes="$version"
-          elif [[ -n "$base" ]] && go run ./.github/scripts/releasenotes -version "$base" > /dev/null 2>&1; then
-            notes="$base"
-          else
+          # this tag's section, the repository version's, the newest dev
+          # section, or the newest MAJOR.MINOR.PATCH section — first found.
+          devnotes=$(grep -m1 -E '^## dev\.[0-9]' CHANGELOG.md | sed -E 's/^## ([^ ]+).*/\1/' || true)
+          notes=""
+          for candidate in "$tag" "$version" "$devnotes" "$base"; do
+            [[ -n "$candidate" ]] || continue
+            if notes=$(section_of "$candidate"); then
+              break
+            fi
+            notes=""
+          done
+          if [[ -z "$notes" ]]; then
             echo "::error::CHANGELOG.md has no section for the release notes."
             exit 1
           fi
