@@ -12502,6 +12502,18 @@ func (msgs Messages) GitStageHunk() string {
 	return Catalog.Format(msgs.locale, "gitStageHunk", nil)
 }
 
+// GitRevertHunk says "还原此更改块"
+// in the language the app shows.
+func GitRevertHunk() string {
+	return Catalog.Say("gitRevertHunk", nil)
+}
+
+// GitRevertHunk says "还原此更改块"
+// in the language of msgs.
+func (msgs Messages) GitRevertHunk() string {
+	return Catalog.Format(msgs.locale, "gitRevertHunk", nil)
+}
+
 // GitStageLines says "暂存所选范围"
 // in the language the app shows.
 func GitStageLines() string {

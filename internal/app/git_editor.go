@@ -695,6 +695,20 @@ func (a *app) diffStageActions(d *document) {
 	}
 	diff.HunkActions = true
 	diff.RenderHunkActions = func(_ ui.Element, target *editor.DiffHunkActions) {
+		if target.Side == editor.DiffOld {
+			// Revert at the old side's right edge: back to the single
+			// change this hunk shows, without touching the rest.
+			if !ch.Staged {
+				a.gitTextButton(loc.GitRevertHunk(), func() {
+					if root == a.gitRoot() {
+						a.applyDiffLines(d, revertRanges, []editor.DiffHunk{target.Hunk})
+					}
+				}).Style(s.Background(s.Palette.Surface), s.Height(18), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
+					Disabled(a.scm.busy)
+			}
+			return
+		}
+		// Stage at the viewer's right edge, where it always sat.
 		a.gitTextButton(block, func() {
 			if root == a.gitRoot() {
 				a.applyDiffLines(d, id, []editor.DiffHunk{target.Hunk})

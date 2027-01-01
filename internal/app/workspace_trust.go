@@ -448,8 +448,8 @@ func (a *app) statusWorkspaceTrust() {
 			KeepFocus().
 			OnClick(a.openWorkspaceTrust).
 			Children(func() {
-				icon(lockIcon, 13).Style(s.TextColor(func() s.Color { return a.theme.sig.Get().amber }))
-				ui.Text(loc.WorkspaceTrustRestricted()).Style(s.NoWrap(true), s.TextColor(func() s.Color { return a.theme.sig.Get().amber }))
+				icon(lockIcon, 13).Style(s.TextColor(func() s.Color { return a.theme.sig.Get().statusBarFG }))
+				ui.Text(loc.WorkspaceTrustRestricted()).Style(s.NoWrap(true), s.TextColor(func() s.Color { return a.theme.sig.Get().statusBarFG }))
 			})
 	})
 }

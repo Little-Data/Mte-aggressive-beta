@@ -1038,6 +1038,7 @@
   "localHistoryEnabled": "文件本地历史",
   "localHistoryEnabledDescription": "在这台设备上保留本地保存记录，总容量上限为 64 MiB。",
   "gitStageHunk": "暂存此更改块",
+  "gitRevertHunk": "还原此更改块",
   "gitStageLines": "暂存所选范围",
   "gitPeekChange": "预览此处更改",
   "gitChangePosition": "第 {current} 处更改，共 {total} 处",
