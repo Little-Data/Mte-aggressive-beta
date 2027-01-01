@@ -148,7 +148,7 @@ index a6cb269..9cf961c 100644
  		}
  	}
 diff --git a/ui/editor/diffview.go b/ui/editor/diffview.go
-index 367751b..b2189ab 100644
+index 367751b..c6b2090 100644
 --- a/ui/editor/diffview.go
 +++ b/ui/editor/diffview.go
 @@ -94,10 +94,12 @@ type DiffState struct {
@@ -177,8 +177,27 @@ index 367751b..b2189ab 100644
  		noInvisibles:  d.NoInvisibleCharacters,
  		noCaretFind:   d.NoCaretFind,
  		renderFindBar: d.RenderFindBar, renderGoToLine: d.RenderGoToLine,
+@@ -1143,6 +1145,18 @@ func (d *DiffState) activeHunk() int {
+ 			if j := d.model.hunkAtNew(ed.hoverLine); j >= 0 {
+ 				return j
+ 			}
++			// The rows a deletion's filler spans have no line of the
++			// new text to hold; they still belong to that deletion.
++			for n := ed.hoverLine - 1; n >= 0; n-- {
++				j := d.model.hunkAtNew(n)
++				if j < 0 {
++					continue
++				}
++				if h := d.model.hunks[j]; h.B0 == h.B1 {
++					return j
++				}
++				break // a real change: the hover is past the filler
++			}
+ 			continue
+ 		}
+ 		if j := side.hunkOf(ed.hoverLine); j >= 0 {
 diff --git a/ui/editor/diffmount.go b/ui/editor/diffmount.go
-index 4ce3a7f..4be8dfc 100644
+index 4ce3a7f..3492102 100644
 --- a/ui/editor/diffmount.go
 +++ b/ui/editor/diffmount.go
 @@ -260,6 +260,22 @@ func (p *diffPlacer) Place(w, h float32) {
@@ -204,8 +223,109 @@ index 4ce3a7f..4be8dfc 100644
  	// The handle last, over the separators that span the sides.
  	// Its line (at (dividerGrip-1)/2 in it) in the middle of the gap.
  	d.grip.Place(ws[0]+(gap-1)/2-(dividerGrip-1)/2, 0, dividerGrip, h)
+@@ -863,19 +879,56 @@ func (d *DiffState) placeHunkActions(ed *editor, x float32) {
+ 		render = DefaultHunkActions
+ 	}
+ 	hunk := DiffHunk{hk.A0, hk.A1, hk.B0, hk.B1}
+-	key := fmt.Sprint("hunk actions ", active, " ", hunk)
+-	n := d.elem(key, func(e ui.Element) {
++	// The stage side sits at the viewer's right edge, as it always did;
++	// revert sits at the old side's right edge, so the two never overlap.
++	rightKey := fmt.Sprint("hunk actions right ", active, " ", hunk)
++	nr := d.elem(rightKey, func(e ui.Element) {
+ 		// Span the full row height so moving the pointer from the change
+ 		// to actions placed on the row above or below crosses no gap.
+ 		e.Style(style.Direction(style.Horizontal), style.Align(style.Start), style.Padding(2, 0, 0, 0), style.Cursor(style.CursorDefault)).OnPress(func(bool) {})
+-		d.hold(e, overPart{key: key, hunk: active, line: -1})
++		d.hold(e, overPart{key: rightKey, hunk: active, line: -1})
+ 		bar := ui.Box().Style(style.Direction(style.Horizontal))
+-		bar.Children(func() { render(bar, &DiffHunkActions{Index: active, Hunk: hunk, d: d}) })
++		bar.Children(func() { render(bar, &DiffHunkActions{Index: active, Hunk: hunk, Side: DiffNew, d: d}) })
+ 	})
+-	bw, bh := n.el.MeasureWithin(ed.r.W, v.lineHeight+2)
+-	left := ed.r.W - ed.trackWidth() - 6 - bw
+-	top = d.clearOfText(ed, hk, top, left, max(bh-2, 0))
+-	n.place(x+left, float32(top-ed.scrollY), bw, max(bh, v.lineHeight))
++	bwr, bhr := nr.el.MeasureWithin(ed.r.W, v.lineHeight+2)
++	// The viewer's right edge in absolute coordinates: ed.r.X is
++	// relative to its side, while d.width is the whole box.
++	rightX := d.width - ed.trackWidth() - 6 - bwr
++	rightTop, rightOK := d.clearOfText(ed, hk, top, rightX, max(bhr-2, 0))
++	if rightOK {
++		nr.place(rightX, float32(rightTop-ed.scrollY), bwr, max(bhr, v.lineHeight))
++	} else {
++		// No row clear of text: keep the actions off the text entirely.
++		nr.drop()
++		delete(d.elems, rightKey)
++	}
++	leftKey := fmt.Sprint("hunk actions left ", active, " ", hunk)
++	nl := d.elem(leftKey, func(e ui.Element) {
++		e.Style(style.Direction(style.Horizontal), style.Align(style.Start), style.Padding(2, 0, 0, 0), style.Cursor(style.CursorDefault)).OnPress(func(bool) {})
++		d.hold(e, overPart{key: leftKey, hunk: active, line: -1})
++		bar := ui.Box().Style(style.Direction(style.Horizontal))
++		bar.Children(func() { render(bar, &DiffHunkActions{Index: active, Hunk: hunk, Side: DiffOld, d: d}) })
++	})
++	bwl, bhl := nl.el.MeasureWithin(ed.r.W, v.lineHeight+2)
++	// The old side's right edge: the split's first column, the same in
++	// unified, whose split width is only set once placed.
++	w := d.split.width
++	if w <= 0 {
++		w = d.width
++	}
++	oldRight := d.split.widths(w)[0]
++	if oldRight <= 0 {
++		oldRight = w / 2
++	}
++	// Keep revert clear of the stage bar as well as of the text.
++	leftX := min(oldRight, rightX-4) - bwl
++	leftTop, leftOK := d.clearOfText(ed, hk, top, leftX, max(bhl-2, 0))
++	if leftOK && leftX >= 0 {
++		nl.place(leftX, float32(leftTop-ed.scrollY), bwl, max(bhl, v.lineHeight))
++	} else {
++		nl.drop()
++		delete(d.elems, leftKey)
++	}
+ }
+ 
+ // maxActionRows is how many rows below a change's first one its actions
+@@ -885,8 +938,9 @@ const maxActionRows = 12
+ // clearOfText returns the top of the row nearest the change's first one,
+ // at top, where its actions, from left of ed's box on and height high,
+ // cover no text: in the change, or on the row above or below it, which the
+-// pointer reaches without leaving the two. It is top when there is none.
+-func (d *DiffState) clearOfText(ed *editor, hk diff.Hunk, top float64, left, height float32) float64 {
++// pointer reaches without leaving the two. It reports false when there is
++// none, so the caller can keep the actions off the text entirely.
++func (d *DiffState) clearOfText(ed *editor, hk diff.Hunk, top float64, left, height float32) (float64, bool) {
+ 	h := &ed.view.heights
+ 	lh := float64(ed.view.lineHeight)
+ 	bottom := top
+@@ -903,19 +957,19 @@ func (d *DiffState) clearOfText(ed *editor, hk diff.Hunk, top float64, left, hei
+ 		return y >= y0 && y+2+float64(height) <= y1
+ 	}
+ 	if clear(top) {
+-		return top
++		return top, true
+ 	}
+ 	for i := 1; i <= maxActionRows && top+float64(i)*lh < bottom-0.5; i++ {
+ 		if y := top + float64(i)*lh; shows(y) && clear(y) {
+-			return y
++			return y, true
+ 		}
+ 	}
+ 	for _, y := range [2]float64{top - lh, bottom} {
+ 		if shows(y) && clear(y) {
+-			return y
++			return y, true
+ 		}
+ 	}
+-	return top
++	return 0, false
+ }
+ 
+ // textUnder reports whether text of ed, or a block showing something,
 diff --git a/ui/editor/paint.go b/ui/editor/paint.go
-index 21d8359..7e53332 100644
+index 21d8359..b458d22 100644
 --- a/ui/editor/paint.go
 +++ b/ui/editor/paint.go
 @@ -79,7 +79,7 @@ func (ed *editor) layout(w, h, scale float32) {
@@ -294,10 +414,16 @@ index 21d8359..7e53332 100644
  		if ed.find.open {
  			last := float32(-10)
  			for i, m := range ed.find.matches {
-@@ -1436,6 +1450,23 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+@@ -1434,7 +1448,28 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+ 					continue
+ 				}
  				last = yy
- 				mark(y, v.lineHeight, 3, 4, ct.CurrentMatch)
- 			}
+-				mark(y, v.lineHeight, 3, 4, ct.CurrentMatch)
++				// The translucent match color blends into a light
++				// track: the bar's marks draw opaque either theme.
++				cm := ct.CurrentMatch
++				mark(y, v.lineHeight, 3, 4, style.RGBA(cm.R, cm.G, cm.B, 1))
++			}
 +		} else {
 +			ed.updateSelOccs()
 +			if p := ed.primary(); len(ed.sels) == 1 && !p.empty() {
@@ -312,13 +438,13 @@ index 21d8359..7e53332 100644
 +						continue
 +					}
 +					last = yy
-+					mark(y, v.lineHeight, 3, 4, ct.CurrentMatch)
++					cm := ct.CurrentMatch
++					mark(y, v.lineHeight, 3, 4, style.RGBA(cm.R, cm.G, cm.B, 1))
 +				}
-+			}
+ 			}
  		}
  		// App marks and diagnostics on the right, with diagnostics above.
- 		if isDiff && len(ds.d.ScrollMarks) != 0 {
-@@ -1459,12 +1490,6 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+@@ -1459,12 +1494,6 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
  		if !shown {
  			return
  		}
@@ -447,7 +573,7 @@ index fc89a42..1377b8f 100644
 +
 +// TEMP diagnostic for bars over the minimap and the old bar position.
 diff --git a/ui/editor/scrollmarks_test.go b/ui/editor/scrollmarks_test.go
-index 3e06d92..f435628 100644
+index 3e06d92..b6706f6 100644
 --- a/ui/editor/scrollmarks_test.go
 +++ b/ui/editor/scrollmarks_test.go
 @@ -72,7 +72,7 @@ func TestDiffScrollbarDeletedFile(t *testing.T) {
@@ -459,7 +585,7 @@ index 3e06d92..f435628 100644
  			d.SetPatch(files[0])
  			tt := newScrollMarkTester(t, func() { DiffView(d).Style(fillStyle) })
  			ed := &d.eds[1]
-@@ -312,3 +312,32 @@ func assertNoScrollMark(t *testing.T, tt *ui.Tester, unwanted style.Color) {
+@@ -312,3 +312,33 @@ func assertNoScrollMark(t *testing.T, tt *ui.Tester, unwanted style.Color) {
  		}
  	}
  }
@@ -480,8 +606,9 @@ index 3e06d92..f435628 100644
 +		t.Fatalf("occurrences of the selection = %d, want 4", len(ed.selOccs))
 +	}
 +	// The second line's beta, other than the selection, marks on the
-+	// bar: its translucent match color over the light background.
-+	checkScrollMark(t, tt, ed, st.LineTop(1), 5, style.RGB(255, 203, 140))
++	// bar: its match color drawn opaque, so a light track cannot blend
++	// it away.
++	checkScrollMark(t, tt, ed, st.LineTop(1), 5, style.RGB(255, 140, 0))
 +
 +	// Clearing the selection takes the marks away.
 +	st.Select(0, 0)
@@ -512,3 +639,119 @@ index 6836388..6957db5 100644
  	switch ev.Kind {
  	case ui.PointerPress:
  		if ev.Button == 0 {
+diff --git a/ui/editor/diffparts_test.go b/ui/editor/diffparts_test.go
+index 38ceabc..1ffd6c9 100644
+--- a/ui/editor/diffparts_test.go
++++ b/ui/editor/diffparts_test.go
+@@ -208,15 +208,16 @@ func TestHunkActionsKeepOffTheText(t *testing.T) {
+ 		layout   DiffLayout
+ 		wrap     bool
+ 		row      float64 // the row they are on, from the change's first
++		none     bool    // no row clear of text: the actions stay away
+ 	}{
+-		{"short", "a\nb\nc", "a\nB\nc", DiffSplit, false, 0},
+-		{"second line", "a\nb\nc\nd", "a\n" + long + "\nshort\nd", DiffSplit, false, 1},
+-		{"above", "a\nb\nc", "a\n" + long + "\nc", DiffSplit, false, -1},
+-		{"below", long + "\nb\nc", long + "\n" + long + "1\nc", DiffSplit, false, 1},
+-		{"nowhere", long + "\nb\n" + long, long + "\n" + long + "1\n" + long, DiffSplit, false, 0},
+-		{"unified deleted", "a\n" + long + "\nc", "a\nb\nc", DiffUnified, false, 1},
+-		{"unified deletion alone", long + "\n" + long + "1\nc", long + "\nc", DiffUnified, false, 1},
+-		{"wrapped", long + "\n" + long, long + "\n" + strings.Repeat("x", 100) + "\n" + long, DiffUnified, true, 1},
++		{"short", "a\nb\nc", "a\nB\nc", DiffSplit, false, 0, false},
++		{"second line", "a\nb\nc\nd", "a\n" + long + "\nshort\nd", DiffSplit, false, 1, false},
++		{"above", "a\nb\nc", "a\n" + long + "\nc", DiffSplit, false, -1, false},
++		{"below", long + "\nb\nc", long + "\n" + long + "1\nc", DiffSplit, false, 1, false},
++		{"nowhere", long + "\nb\n" + long, long + "\n" + long + "1\n" + long, DiffSplit, false, 0, true},
++		{"unified deleted", "a\n" + long + "\nc", "a\nb\nc", DiffUnified, false, 1, false},
++		{"unified deletion alone", long + "\n" + long + "1\nc", long + "\nc", DiffUnified, false, 1, false},
++		{"wrapped", long + "\n" + long, long + "\n" + strings.Repeat("x", 100) + "\n" + long, DiffUnified, true, 1, false},
+ 	} {
+ 		t.Run(c.name, func(t *testing.T) {
+ 			d := &DiffState{Old: NewBuffer(c.old + "\n"), New: NewBuffer(c.new + "\n"), Layout: c.layout, Wrap: c.wrap,
+@@ -233,13 +234,19 @@ func TestHunkActionsKeepOffTheText(t *testing.T) {
+ 			tt.Frame()
+ 			var bar *elemNode
+ 			for key, n := range d.elems {
+-				if strings.HasPrefix(key, "hunk actions ") {
++				if strings.HasPrefix(key, "hunk actions right ") {
+ 					bar = n
+ 				}
+ 			}
+ 			if bar == nil {
++				if c.none {
++					return // no row clear of text: the actions stay off it
++				}
+ 				t.Fatal("no actions")
+ 			}
++			if c.none {
++				t.Fatal("actions cover text where none is clear")
++			}
+ 			ed := &d.eds[1]
+ 			hk := d.model.hunks[0]
+ 			top := ed.view.heights.geometry(hk.B0).rows
+@@ -277,7 +284,7 @@ func TestHunkActionsFollowSidewaysScroll(t *testing.T) {
+ 		want := ed.view.heights.geometry(1).rows + c.row*float64(ed.view.lineHeight)
+ 		var got float64
+ 		for key, n := range d.elems {
+-			if strings.HasPrefix(key, "hunk actions ") {
++			if strings.HasPrefix(key, "hunk actions right ") {
+ 				got = float64(n.box.Y)
+ 			}
+ 		}
+@@ -324,7 +331,7 @@ func TestHunkActionsHoverReachAboveAndBelow(t *testing.T) {
+ 				tt.Frame()
+ 				var bar *elemNode
+ 				for k, n := range d.elems {
+-					if strings.HasPrefix(k, "hunk actions ") {
++					if strings.HasPrefix(k, "hunk actions right ") {
+ 						bar = n
+ 					}
+ 				}
+@@ -429,3 +436,5 @@ func TestDefaultSeparatorTextFollowsFont(t *testing.T) {
+ 		t.Errorf("the text is %v wide with a font of 25, and %v with one of 13", large, small)
+ 	}
+ }
++
++// TEMP: does activeHunk resolve over a unified deletion's filler?
+diff --git a/ui/editor/diffparts.go b/ui/editor/diffparts.go
+index e10c62b..c195c4f 100644
+--- a/ui/editor/diffparts.go
++++ b/ui/editor/diffparts.go
+@@ -138,6 +138,9 @@ type DiffHunkActions struct {
+ 	// Index is the change's, in Hunks, and Hunk the change.
+ 	Index int
+ 	Hunk  DiffHunk
++	// Side is where these actions sit: DiffOld at the old side's right
++	// edge, DiffNew at the viewer's right edge.
++	Side DiffSide
+ 
+ 	d *DiffState
+ }
+@@ -147,16 +150,23 @@ type DiffHunkActions struct {
+ func (a *DiffHunkActions) Revert() { a.d.Revert(a.Index) }
+ func (a *DiffHunkActions) Keep()   { a.d.Accept(a.Index) }
+ 
+-// DefaultHunkActions builds the viewer's own actions into bar: Revert and
+-// Keep buttons.
++// DefaultHunkActions builds the viewer's own actions into bar: Revert at
++// the old side's right edge, Keep at the viewer's.
+ func DefaultHunkActions(bar ui.Element, a *DiffHunkActions) {
+ 	lh := a.d.eds[1].view.lineHeight
+ 	tx := l10n.In(ui.Current().Locale())
+ 	bar.Style(style.Direction(style.Horizontal), style.Gap(4))
+-	for _, act := range []struct {
++	acts := []struct {
+ 		label string
+ 		fn    func()
+-	}{{tx.Revert(), a.Revert}, {tx.Keep(), a.Keep}} {
++	}{{tx.Revert(), a.Revert}, {tx.Keep(), a.Keep}}
++	switch a.Side {
++	case DiffOld:
++		acts = acts[:1]
++	case DiffNew:
++		acts = acts[1:]
++	}
++	for _, act := range acts {
+ 		ui.Button(act.label).Label(tx.HunkAction(act.label)).
+ 			Style(style.Padding(0, 8), style.Height(lh-4), style.MinHeight(lh-4), style.FontSize(11)).OnClick(act.fn)
+ 	}

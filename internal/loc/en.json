@@ -1038,6 +1038,7 @@
   "localHistoryEnabled": "Local File History",
   "localHistoryEnabledDescription": "Save local versions on this device. Total history is limited to 64 MiB.",
   "gitStageHunk": "Stage Change Block",
+  "gitRevertHunk": "Revert Change Block",
   "gitStageLines": "Stage Selected Ranges",
   "gitPeekChange": "Peek Change",
   "gitChangePosition": "Change {current} of {total}",

@@ -20,6 +20,15 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GNU GPL v3.0"></a>
 </p>
 
+<div align="center">
+
+![1](/img/1-light.jpg#gh-light-mode-only)
+
+![1](/img/1-dark.jpg#gh-dark-mode-only)
+
+</div>
+
+
 ## Quick Start
 
 Install [Go 1.27.3 or later](https://go.dev/dl/); the module selects Go 1.27.5 as its toolchain. Then apply the patch first:
@@ -70,8 +79,13 @@ go test -race ./...                           # Check for data races
 go tool mygo vet .                            # Check native UI code
 ```
 
+## Record differences with upstream
+
+For more details, please see [UPSTREAM.md](UPSTREAM.md)
+
 ## Acknowledgments
 
+- [Open-Mte/Mte](https://github.com/Open-Mte/Mte)
 - [MyGo](https://github.com/egoist/mygo)
 - [Visual Studio Code](https://github.com/microsoft/vscode)
 - [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme)

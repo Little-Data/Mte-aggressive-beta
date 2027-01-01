@@ -706,3 +706,51 @@ func TestGitCommitPlaceholderSingleLineEllipsis(t *testing.T) {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}
 }
+
+// An edit made in an editable unstaged diff must stay undoable after it
+// is saved, both in the diff view and after the file opens in the text
+// editor.
+func TestEditableDiffSaveThenUndo(t *testing.T) {
+	root, _ := gitWorkspace(t)
+	write(t, root, "readme.md", "v2\n")
+	a, tt := sourceApp(t, root)
+	tt.Resize(1380, 800)
+	click(t, tt, "readme.md")
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.diff != nil && !d.change.Staged
+	})
+	d := a.current()
+	if d == nil || !d.diff.Editable || d.edit == nil {
+		t.Fatalf("unstaged diff should be editable: %q", tt.Texts())
+	}
+	edit := func(text string) {
+		d.diff.New.EditWithLineEndings(editor.Edit{End: d.diff.New.Len(), Text: text})
+		until(t, tt, func() bool { return d.dirty() })
+	}
+	save := func() {
+		tt.Key(ui.Cmd, ui.KeyS)
+		until(t, tt, func() bool { return !d.saving.Peek() && !d.modified() })
+	}
+
+	// Saving in the diff view keeps the edit undoable there.
+	edit("v3\n")
+	save()
+	tt.Key(ui.Cmd, ui.KeyZ)
+	until(t, tt, func() bool { return d.buffer.String() == "v2\n" })
+	if d.buffer.String() != "v2\n" {
+		t.Fatalf("undo after save in the diff view: %q", d.buffer.String())
+	}
+
+	// The same holds after the file opens in the text editor.
+	edit("v4\n")
+	save()
+	d.editorKind.Set(editorText)
+	tt.Frame()
+	tt.Key(ui.Cmd, ui.KeyZ)
+	until(t, tt, func() bool { return d.buffer.String() == "v2\n" || d.buffer.String() == "v3\n" })
+	if d.buffer.String() == "v4\n" {
+		t.Fatal("undo after save in the text editor did nothing")
+	}
+}

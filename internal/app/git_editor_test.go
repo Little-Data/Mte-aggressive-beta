@@ -486,3 +486,5 @@ func TestGitEditorUntrackedFileHasNoGreenBar(t *testing.T) {
 	tt.SetWindowActive(true)
 	until(t, tt, func() bool { return d.edit.DiffBase != nil && d.edit.DiffBase.String() == "# Draft\nline 2\nline 3\n" })
 }
+
+// TEMP: print diff ed.r for the stage-block layout fix.

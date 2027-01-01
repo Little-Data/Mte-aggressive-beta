@@ -697,7 +697,7 @@ func (a *app) editorLinkUnderlinesPainter(d *document) func(p *ui.Painter, r ui.
 		}
 		gutterW := d.edit.GutterWidth()
 		stickyH := sticky.height(d.edit, snap, r.H)
-		textArea := ui.Rect{X: r.X + gutterW, Y: r.Y + stickyH, W: max(0, r.W-gutterW), H: max(0, r.H-stickyH)}
+		textArea := ui.Rect{X: r.X + gutterW, Y: r.Y + stickyH, W: max(0, r.W-gutterW-d.edit.MinimapInset), H: max(0, r.H-stickyH)}
 		if textArea.W <= 0 || textArea.H <= 0 {
 			return
 		}
