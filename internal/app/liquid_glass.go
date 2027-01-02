@@ -346,14 +346,24 @@ func (a *app) glassRadius() s.Attr {
 	})
 }
 
-// glassMargin leaves a small gap between glass panes while Liquid Glass is
-// on, so the pane edges and the backdrop between them show.
-func (a *app) glassMargin() s.Attr {
+// glassGapInset pads a transparent pane wrapper by the Liquid Glass gap on
+// the edges marked in edges, so the glass pane inside keeps its gap without
+// putting a margin on a Fill-sized element. A margin on a Fill-sized pane
+// overflows its parent and clips the right edge, thinning the vertical
+// scroll bars inside it.
+func (a *app) glassGapInset(edges [4]float32) s.Attr {
 	return s.Dynamic(func() s.Attr {
-		if a.liquidGlassOn() {
-			return s.Margin(a.glassGapValue())
+		if !a.liquidGlassOn() {
+			return s.Padding(0)
 		}
-		return s.Attr{}
+		gap := a.glassGapValue()
+		p := [4]float32{}
+		for i := range p {
+			if edges[i] != 0 {
+				p[i] = gap
+			}
+		}
+		return s.Of(s.PaddingTop(p[0]), s.PaddingRight(p[1]), s.PaddingBottom(p[2]), s.PaddingLeft(p[3]))
 	})
 }
 

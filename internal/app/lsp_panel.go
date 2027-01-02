@@ -807,6 +807,7 @@ func (a *app) problemsPanelView() {
 			}).EstimatedRowHeight(24).
 				RowStyle(s.Of(s.Direction(s.Vertical), s.Align(s.Stretch), s.Padding(0), s.Radius(0), s.Background(s.Color{}), s.Hover(s.Background(s.Color{})))).
 				Style(fill, s.Height(0), s.Width(s.Fill), s.Padding(0))
+			listView.ScrollbarStyle(paneScrollbar)
 		})
 	})
 }

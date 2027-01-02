@@ -1,0 +1,22 @@
+diff --git a/ui/editor/diffview.go b/ui/editor/diffview.go
+index 92603e7..1f48999 100644
+--- a/ui/editor/diffview.go
++++ b/ui/editor/diffview.go
+@@ -100,6 +100,8 @@ type DiffState struct {
+ 	KeepScrollbars    bool
+ 	NoScrollbars      bool
+ 	NoScrollbarCarets bool
++	// Scrollbar styles both sides' scroll bars, as State.Scrollbar does.
++	Scrollbar ScrollbarStyle
+ 	// NoInvisibleCharacters is that of State, for both sides.
+ 	NoInvisibleCharacters bool
+ 	// ScrollMarks adds app marks, such as review comments, to the
+@@ -917,7 +919,7 @@ func (d *DiffState) sideOptions(old bool) options {
+ 		wrap: d.Wrap, lineNumbers: LineNumbersOn, whitespace: WhitespaceNone, autoClose: true, bracketColors: d.BracketColors,
+ 		theme: d.Theme, bindings: d.Bindings, multiCursorModifier: d.MultiCursorModifier, fitContent: d.FitContent, minDigits: digits,
+ 		scrollPastEnd:  d.ScrollPastEnd && !d.FitContent,
+-		keepScrollbars: d.KeepScrollbars, hideScrollbars: d.NoScrollbars, noScrollbarCarets: d.NoScrollbarCarets,
++		keepScrollbars: d.KeepScrollbars, hideScrollbars: d.NoScrollbars, noScrollbarCarets: d.NoScrollbarCarets, scrollbar: d.Scrollbar,
+ 		noInvisibles:  d.NoInvisibleCharacters,
+ 		noCaretFind:   d.NoCaretFind,
+ 		renderFindBar: d.RenderFindBar, renderGoToLine: d.RenderGoToLine,

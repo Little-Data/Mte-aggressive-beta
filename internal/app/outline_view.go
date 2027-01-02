@@ -488,6 +488,7 @@ func (a *app) outlineTree(d *document, collapse *ui.Signal[int]) {
 		RowStyle(s.Of(s.Padding(0, 12, 0, 5), s.Gap(5), s.Radius(0))).
 		RowLabel(func(sym symbols.Symbol) string { return sym.Name }).Label(loc.QuickFileSymbols()).
 		Style(fill, s.Padding(0))
+	tree.ScrollbarStyle(paneScrollbar)
 	tree.OnFocus(treeFocused.Set)
 	tree.OnKey(func(k ui.KeyEvent) bool {
 		switch {

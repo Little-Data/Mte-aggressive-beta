@@ -1,0 +1,29 @@
+diff --git a/ui/editor/diffview.go b/ui/editor/diffview.go
+index d04e255..92603e7 100644
+--- a/ui/editor/diffview.go
++++ b/ui/editor/diffview.go
+@@ -593,6 +593,24 @@ func (d *DiffState) GoToHunk(i int) {
+ 	ed.setSels([]sel{ed.newSel(off, off)}, revealCenter)
+ }
+ 
++// SetCursor puts the caret of side at line and column, clamped to its
++// text, without scrolling. It also makes side the active side when the
++// comparison is reloaded while the view keeps its place.
++func (d *DiffState) SetCursor(side DiffSide, line, col int) {
++	defer d.update()
++	d.ensure()
++	d.oldActive = side == DiffOld
++	ed := d.editorOf(side)
++	r := &ed.view.text
++	if r.LineCount() == 0 {
++		return
++	}
++	line = max(0, min(line, r.LineCount()-1))
++	start, end := r.LineStart(line), r.LineEnd(line)
++	off := min(max(0, start+col), end)
++	ed.setSels([]sel{ed.newSel(off, off)}, revealNone)
++}
++
+ // Focus gives the keyboard to the editor of the active side when the
+ // viewer is next built, so that its caret shows, as after GoToHunk from
+ // a button.

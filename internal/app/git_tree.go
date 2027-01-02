@@ -322,6 +322,7 @@ func (a *app) changeTree(status *ui.Memo[*gitview.Status]) {
 		}).Expanded(expanded).Select(selected).RowHeight(24).
 		RowStyle(s.Of(s.Radius(0), s.Gap(5), s.Padding(0, 10, 0, 9))).
 		Label(loc.GitChangesTree()).Style(fill, s.Height(0))
+	tree.ScrollbarStyle(paneScrollbar)
 	tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
 	tree.Prefix(func(r ui.TreeRow) {
 		depth := r.Depth()

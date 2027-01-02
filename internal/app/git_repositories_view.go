@@ -165,6 +165,7 @@ func (a *app) repositoryTreeIn(capped bool) ui.Element {
 		}).Expanded(expanded).Select(cursor).RowHeight(24).Indent(12).
 		RowStyle(s.Of(s.Padding(0, 8, 0, 6), s.Gap(4), s.Radius(0))).
 		Label(loc.GitSelectRepository())
+	tree.ScrollbarStyle(paneScrollbar)
 	tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
 	tree.OnShortcut(0, ui.KeyEnter, func() { a.selectRepositoryInteractive(cursor.Peek()) })
 	visible := ui.NewMemoFunc(func() []string {

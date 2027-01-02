@@ -37,6 +37,10 @@ var (
 		s.Pressed(s.Background(s.Palette.SurfacePressed)))
 	tool = s.Of(action, s.Width(25), s.Height(25))
 
+	// paneScrollbar is the thicker scrollbar used by the workbench side and
+	// bottom panes, keeping their bars easy to grab after the glass gap.
+	paneScrollbar = ui.ScrollbarStyle{TrackWidth: 12, ThumbWidth: 10, Flush: true}
+
 	codeFont = editor.Font{Size: 14}
 )
 
@@ -720,6 +724,19 @@ func (a *app) codeTheme() *editor.Theme {
 
 func (a *app) codeScrollbar() editor.ScrollbarStyle {
 	return a.palette().codeScrollbar
+}
+
+// diffScrollbar gives diff views the thicker rounded bar and the room to
+// widen while dragged, matching the workbench pane scroll bars; the text
+// editor keeps its own square bar.
+func (a *app) diffScrollbar() editor.ScrollbarStyle {
+	sb := a.codeScrollbar()
+	sb.TrackWidth = 12
+	sb.ThumbWidth = 10
+	sb.Square = false
+	sb.Radius = 0
+	sb.Flush = true
+	return sb
 }
 
 func (a *app) themeSource() mygo.ThemeSource {

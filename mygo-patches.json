@@ -29,6 +29,8 @@
     "third_party/mygo-menu-glass.patch",
     "third_party/mygo-sticky-material.patch",
     "third_party/mygo-editor-highlights.patch",
-    "third_party/mygo-bar-entry.patch"
+    "third_party/mygo-bar-entry.patch",
+    "third_party/mygo-diff-restore-view.patch",
+    "third_party/mygo-diff-scrollbar.patch"
   ]
 }

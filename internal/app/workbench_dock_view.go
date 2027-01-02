@@ -384,49 +384,52 @@ func (a *app) dockTabbedContent(z dockZone, containerSize ui.Reader[ui.Size], on
 // bottomPanelView renders the unified draggable Bottom Panel (tabbed or stacked).
 func (a *app) bottomPanelView() {
 	p := &a.terminals
-	panel := ui.Column().Role(ui.RoleRegion).Label(func() string {
-		if a.dock.bottomActive.Get() == viewTerminal {
-			return loc.Terminal()
-		}
-		return loc.BottomPanel()
-	}).Style(fill, s.Height(s.Fill), a.canvasBG(), a.glassRadius(), a.glassMargin(), s.Overflow(s.Clip))
-	size := panel.Size()
-	toggleSize := func() {
-		p.focusOnMount = true
-		p.maximized.Set(!p.maximized.Peek())
-	}
-	trailing := func() {
-		ui.Show(p.maximized, func() {
-			iconButton(shrinkIcon, loc.RestoreTerminal(), toggleSize)
-		}, func() {
-			iconButton(expandIcon, loc.MaximizeTerminal(), toggleSize)
-		})
-		iconButton(closeIcon, loc.HideTerminal(), a.hideTerminal).Tooltip(a.keys.hint(loc.HideTerminal(), "workbench.terminal"))
-	}
-	panel.Children(func() {
-		ui.DynamicOn(func() dockLayoutMode { return a.dock.modeOf(dockBottom) }, func(mode dockLayoutMode) {
-			if mode == dockLayoutTabs {
-				a.dockTabbedContent(dockBottom, size, toggleSize, trailing, true)
-				return
+	wrap := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.glassGapInset([4]float32{4, 4, 4, 4}))
+	wrap.Children(func() {
+		panel := ui.Column().Role(ui.RoleRegion).Label(func() string {
+			if a.dock.bottomActive.Get() == viewTerminal {
+				return loc.Terminal()
 			}
-			elements := make(map[workbenchViewID]ui.Element)
-			hdr := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(35), s.PaddingX(10), s.Gap(2),
-				a.innerBG(tpPanelBG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine)).
-				OnPointer(func(e ui.PointerEvent) {
-					if e.Kind == ui.PointerPress && e.Button == 0 && e.Clicks == 2 {
-						toggleSize()
-					}
-				})
-			hdr.Children(func() {
-				ui.Text(strings.ToUpper(loc.BottomPanel())).Style(single, flex, s.FontSize(12), s.TextColor(muted))
-				a.dockModeToggleButton(dockBottom)
-				trailing()
+			return loc.BottomPanel()
+		}).Style(fill, s.Height(s.Fill), a.canvasBG(), a.glassRadius(), s.Overflow(s.Clip))
+		size := panel.Size()
+		toggleSize := func() {
+			p.focusOnMount = true
+			p.maximized.Set(!p.maximized.Peek())
+		}
+		trailing := func() {
+			ui.Show(p.maximized, func() {
+				iconButton(shrinkIcon, loc.RestoreTerminal(), toggleSize)
+			}, func() {
+				iconButton(expandIcon, loc.MaximizeTerminal(), toggleSize)
 			})
-			col := ui.Column().Style(fill, s.Height(0), a.innerBG(tpPanelBG), s.Overflow(s.Clip))
-			a.sidebarDropTarget(col, func() dockZone { return dockBottom }, elements)
-			col.Children(func() {
-				ui.DynamicOn(a.root.Get, func(root string) {
-					a.sidebarZoneViews(dockBottom, root, elements)
+			iconButton(closeIcon, loc.HideTerminal(), a.hideTerminal).Tooltip(a.keys.hint(loc.HideTerminal(), "workbench.terminal"))
+		}
+		panel.Children(func() {
+			ui.DynamicOn(func() dockLayoutMode { return a.dock.modeOf(dockBottom) }, func(mode dockLayoutMode) {
+				if mode == dockLayoutTabs {
+					a.dockTabbedContent(dockBottom, size, toggleSize, trailing, true)
+					return
+				}
+				elements := make(map[workbenchViewID]ui.Element)
+				hdr := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(35), s.PaddingX(10), s.Gap(2),
+					a.innerBG(tpPanelBG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine)).
+					OnPointer(func(e ui.PointerEvent) {
+						if e.Kind == ui.PointerPress && e.Button == 0 && e.Clicks == 2 {
+							toggleSize()
+						}
+					})
+				hdr.Children(func() {
+					ui.Text(strings.ToUpper(loc.BottomPanel())).Style(single, flex, s.FontSize(12), s.TextColor(muted))
+					a.dockModeToggleButton(dockBottom)
+					trailing()
+				})
+				col := ui.Column().Style(fill, s.Height(0), a.innerBG(tpPanelBG), s.Overflow(s.Clip))
+				a.sidebarDropTarget(col, func() dockZone { return dockBottom }, elements)
+				col.Children(func() {
+					ui.DynamicOn(a.root.Get, func(root string) {
+						a.sidebarZoneViews(dockBottom, root, elements)
+					})
 				})
 			})
 		})
@@ -436,38 +439,41 @@ func (a *app) bottomPanelView() {
 // secondarySidebar renders the full-height right-hand Auxiliary Side Bar,
 // sharing the exact same tabbed + collapsible accordion mechanism as Left and Bottom.
 func (a *app) secondarySidebar() {
-	panel := ui.Column().Role(ui.RoleRegion).Label(loc.SecondarySidebar()).
-		Style(fill, s.Height(s.Fill), a.canvasBG(), a.glassBox([4]float32{4, 0, 4, 4}, [4]float32{12, 0, 0, 12}), s.Overflow(s.Clip))
-	size := panel.Size()
-	trailing := func() {
-		ui.Show(func() bool { return len(a.dock.viewsIn(dockRight)) > 1 }, func() {
-			a.dockModeToggleButton(dockRight)
-		})
-		iconButton(closeIcon, loc.ToggleSecondarySidebar(), a.toggleSecondarySidebar)
-	}
-	panel.Children(func() {
-		ui.DynamicOn(func() dockLayoutMode { return a.dock.modeOf(dockRight) }, func(mode dockLayoutMode) {
-			if mode == dockLayoutTabs {
-				a.dockTabbedContent(dockRight, size, nil, trailing, false)
-				return
-			}
-			elements := make(map[workbenchViewID]ui.Element)
-			hdr := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(36), s.PaddingX(10), s.Gap(2),
-				a.innerBG(tpPanelBG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine))
-			hdr.OnDrop(func(id workbenchViewID, _ ui.Point) {
-				a.moveViewToDock(id, dockRight, -1)
-				a.setZoneMode(dockRight, dockLayoutTabs)
-			})
-			hdr.Children(func() {
-				ui.Text(strings.ToUpper(loc.SecondarySidebar())).Style(single, flex, s.FontSize(12), s.TextColor(muted))
+	wrap := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.glassGapInset([4]float32{4, 0, 4, 4}))
+	wrap.Children(func() {
+		panel := ui.Column().Role(ui.RoleRegion).Label(loc.SecondarySidebar()).
+			Style(fill, s.Height(s.Fill), a.canvasBG(), a.glassBox([4]float32{0, 0, 0, 0}, [4]float32{12, 0, 0, 12}), s.Overflow(s.Clip))
+		size := panel.Size()
+		trailing := func() {
+			ui.Show(func() bool { return len(a.dock.viewsIn(dockRight)) > 1 }, func() {
 				a.dockModeToggleButton(dockRight)
-				iconButton(closeIcon, loc.ToggleSecondarySidebar(), a.toggleSecondarySidebar)
 			})
-			col := ui.Column().Style(fill, s.Height(0), a.innerBG(tpPanelBG), s.Overflow(s.Clip))
-			a.sidebarDropTarget(col, func() dockZone { return dockRight }, elements)
-			col.Children(func() {
-				ui.DynamicOn(a.root.Get, func(root string) {
-					a.sidebarZoneViews(dockRight, root, elements)
+			iconButton(closeIcon, loc.ToggleSecondarySidebar(), a.toggleSecondarySidebar)
+		}
+		panel.Children(func() {
+			ui.DynamicOn(func() dockLayoutMode { return a.dock.modeOf(dockRight) }, func(mode dockLayoutMode) {
+				if mode == dockLayoutTabs {
+					a.dockTabbedContent(dockRight, size, nil, trailing, false)
+					return
+				}
+				elements := make(map[workbenchViewID]ui.Element)
+				hdr := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(36), s.PaddingX(10), s.Gap(2),
+					a.innerBG(tpPanelBG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine))
+				hdr.OnDrop(func(id workbenchViewID, _ ui.Point) {
+					a.moveViewToDock(id, dockRight, -1)
+					a.setZoneMode(dockRight, dockLayoutTabs)
+				})
+				hdr.Children(func() {
+					ui.Text(strings.ToUpper(loc.SecondarySidebar())).Style(single, flex, s.FontSize(12), s.TextColor(muted))
+					a.dockModeToggleButton(dockRight)
+					iconButton(closeIcon, loc.ToggleSecondarySidebar(), a.toggleSecondarySidebar)
+				})
+				col := ui.Column().Style(fill, s.Height(0), a.innerBG(tpPanelBG), s.Overflow(s.Clip))
+				a.sidebarDropTarget(col, func() dockZone { return dockRight }, elements)
+				col.Children(func() {
+					ui.DynamicOn(a.root.Get, func(root string) {
+						a.sidebarZoneViews(dockRight, root, elements)
+					})
 				})
 			})
 		})

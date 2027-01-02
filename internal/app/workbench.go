@@ -405,38 +405,41 @@ func (a *app) editorLayout(l *editorLayout) {
 }
 
 func (a *app) editorPane(g *editorGroup) {
-	pane := ui.Column().Style(fill, s.Height(s.Fill), a.canvasBG(), a.glassBox([4]float32{4, 0, 4, 4}, [4]float32{12, 0, 0, 12}), s.Overflow(s.Clip))
-	ui.Watch(pane.FocusWithin, func(focused, _ bool) {
-		if focused {
-			a.selectGroup(g)
-			a.scm.statusFollowSCM.Set(false)
-		}
-	})
-	pane.Children(func() {
-		ui.Show(func() bool { return !a.isCompactGroup(g) }, func() {
-			a.tabbar(g)
-		})
-		// Keep the source mounted to preserve unsaved edits, scroll and selection.
-		preview := func() comparisonEditor { return a.previewFor(g) }
-		ui.DynamicOn(preview, func(p comparisonEditor) {
-			if p != nil {
-				p.editor()
-			}
-		})
-		body := ui.Column().TabStop(false).Hidden(func() bool { return preview() != nil }).Style(fill, s.Height(0), s.Overflow(s.Clip)).
-			OnPressInside(func() {
+	wrap := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.glassGapInset([4]float32{4, 0, 4, 4}))
+	wrap.Children(func() {
+		pane := ui.Column().Style(fill, s.Height(s.Fill), a.canvasBG(), a.glassBox([4]float32{0, 0, 0, 0}, [4]float32{12, 0, 0, 12}), s.Overflow(s.Clip))
+		ui.Watch(pane.FocusWithin, func(focused, _ bool) {
+			if focused {
 				a.selectGroup(g)
 				a.scm.statusFollowSCM.Set(false)
+			}
+		})
+		pane.Children(func() {
+			ui.Show(func() bool { return !a.isCompactGroup(g) }, func() {
+				a.tabbar(g)
 			})
-		g.body = body
-		a.editorDropTarget(body, g)
-		body.Children(func() {
-			ui.DynamicOn(g.currentView, func(view documentView) {
-				d := view.doc
-				if d == nil {
-					return
+			// Keep the source mounted to preserve unsaved edits, scroll and selection.
+			preview := func() comparisonEditor { return a.previewFor(g) }
+			ui.DynamicOn(preview, func(p comparisonEditor) {
+				if p != nil {
+					p.editor()
 				}
-				a.editorRegistry().paneFor(view.kind).Mount(a, g, d)
+			})
+			body := ui.Column().TabStop(false).Hidden(func() bool { return preview() != nil }).Style(fill, s.Height(0), s.Overflow(s.Clip)).
+				OnPressInside(func() {
+					a.selectGroup(g)
+					a.scm.statusFollowSCM.Set(false)
+				})
+			g.body = body
+			a.editorDropTarget(body, g)
+			body.Children(func() {
+				ui.DynamicOn(g.currentView, func(view documentView) {
+					d := view.doc
+					if d == nil {
+						return
+					}
+					a.editorRegistry().paneFor(view.kind).Mount(a, g, d)
+				})
 			})
 		})
 	})

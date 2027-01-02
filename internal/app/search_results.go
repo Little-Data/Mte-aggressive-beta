@@ -175,6 +175,7 @@ func (v *searchView) resultTree() {
 			}
 			return fmt.Sprintf("%s:%d:%d %s", m.Path, m.Line, m.DisplayColumn, m.Text)
 		}).Label(loc.SearchResults()).Style(fill, s.Padding(0))
+	v.tree.ScrollbarStyle(paneScrollbar)
 	v.tree.OnKey(func(e ui.KeyEvent) bool {
 		if v.a.mode.Peek() == 0 {
 			if e.Key == ui.KeyEnter && e.Mods == 0 {

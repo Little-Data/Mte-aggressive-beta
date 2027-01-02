@@ -227,6 +227,123 @@ func TestGitDiffOpensAtFirstChange(t *testing.T) {
 	}
 }
 
+func TestDiffViewScrollbarThickerAndCanGrow(t *testing.T) {
+	root, git := gitWorkspace(t)
+	var base, edited strings.Builder
+	for i := range 120 {
+		fmt.Fprintf(&base, "line %03d\n", i+1)
+		if i == 80 {
+			fmt.Fprintf(&edited, "CHANGED %03d\n", i+1)
+		} else {
+			fmt.Fprintf(&edited, "line %03d\n", i+1)
+		}
+	}
+	write(t, root, "long.txt", base.String())
+	git("add", "long.txt")
+	git("commit", "-m", "base long")
+	write(t, root, "long.txt", edited.String())
+
+	a, tt, c := preferenceApp(t, root, settings.Store{})
+	tt.Resize(1380, 600)
+	until(t, tt, func() bool { return a.git.Peek() != nil })
+	c.Post(func() { a.openDiff(gitview.Change{Path: "long.txt", Status: "M"}) })
+	tt.Frame()
+	gitIdle(t, a, tt)
+	d := a.current()
+	if d == nil || d.diff == nil {
+		t.Fatal("diff did not open")
+	}
+	sb := d.diff.Scrollbar
+	if sb.TrackWidth != 12 || sb.ThumbWidth != 10 || sb.ThumbWidth+2 > sb.TrackWidth {
+		t.Fatalf("diff scrollbar style %+v should be 12/10 with room to widen when dragged", sb)
+	}
+	if ed := a.activeEditor().Bounds(); ed.X+ed.W > float32(tt.Image().Bounds().Dx()) {
+		t.Fatalf("liquid glass gap clips the editor pane: bounds=%v window=%v", ed, tt.Image().Bounds())
+	}
+}
+
+func TestGitDiffStageAndUnstageKeepViewPosition(t *testing.T) {
+	makeLines := func(edits map[int]string) string {
+		var b strings.Builder
+		for i := range 120 {
+			if line, ok := edits[i]; ok {
+				b.WriteString(line)
+			} else {
+				fmt.Fprintf(&b, "line %03d", i+1)
+			}
+			b.WriteByte('\n')
+		}
+		return b.String()
+	}
+	edited := makeLines(map[int]string{80: "CHANGED 081", 110: "CHANGED 111"})
+	openAndMove := func(t *testing.T, ch gitview.Change) (*app, *ui.Tester, *ui.Context, *document, editor.Pos, float64) {
+		t.Helper()
+		root, git := gitWorkspace(t)
+		write(t, root, "long.txt", makeLines(nil))
+		git("add", "long.txt")
+		git("commit", "-m", "base long")
+		write(t, root, "long.txt", edited)
+		if ch.Staged {
+			git("add", "long.txt")
+		}
+		a, tt, c := preferenceApp(t, root, settings.Store{})
+		tt.Resize(1380, 600)
+		until(t, tt, func() bool { return a.git.Peek() != nil })
+		c.Post(func() { a.openDiff(ch) })
+		tt.Frame()
+		gitIdle(t, a, tt)
+		d := a.current()
+		if d == nil || d.diff == nil {
+			t.Fatal("diff did not open")
+		}
+		c.Post(func() { d.diff.GoToHunk(1) })
+		tt.Frame()
+		pos := d.diff.CursorPos()
+		scroll := d.diff.ScrollY()
+		if scroll <= 0 || pos.Line != 110 {
+			t.Fatalf("expected second hunk at line 111, got pos=%+v scroll=%v", pos, scroll)
+		}
+		c.Post(func() { d.diff.SplitPercent = 37 })
+		tt.Frame()
+		return a, tt, c, d, pos, scroll
+	}
+	waitRestored := func(t *testing.T, a *app, tt *ui.Tester, old *document, pos editor.Pos, scroll float64) *document {
+		t.Helper()
+		var nd *document
+		until(t, tt, func() bool {
+			nd = a.current()
+			return nd != nil && nd != old && nd.diff != nil && nd.diff.ScrollY() == scroll && nd.diff.CursorPos() == pos
+		})
+		if nd.diff.SplitPercent != 37 {
+			t.Fatalf("split changed from 37 to %v", nd.diff.SplitPercent)
+		}
+		return nd
+	}
+
+	t.Run("stage hunk", func(t *testing.T) {
+		a, tt, c, d, pos, scroll := openAndMove(t, gitview.Change{Path: "long.txt", Status: "M"})
+		c.Post(func() { a.applyDiffLines(d, stageRanges, []editor.DiffHunk{d.diff.Hunks()[1]}) })
+		tt.Frame()
+		gitIdle(t, a, tt)
+		nd := waitRestored(t, a, tt, d, pos, scroll)
+		if len(nd.diff.Hunks()) != 1 {
+			t.Fatalf("expected one remaining working hunk, got %d", len(nd.diff.Hunks()))
+		}
+	})
+
+	t.Run("unstage hunk", func(t *testing.T) {
+		a, tt, c, d, pos, scroll := openAndMove(t, gitview.Change{Path: "long.txt", Status: "M", Staged: true})
+		c.Post(func() { a.applyDiffLines(d, unstageRanges, []editor.DiffHunk{d.diff.Hunks()[1]}) })
+		tt.Frame()
+		gitIdle(t, a, tt)
+		nd := waitRestored(t, a, tt, d, pos, scroll)
+		if len(nd.diff.Hunks()) != 1 {
+			t.Fatalf("expected one remaining staged hunk, got %d", len(nd.diff.Hunks()))
+		}
+	})
+
+}
+
 func TestGitDiffHunkActionsFollowCursorAndHover(t *testing.T) {
 	root, git := gitWorkspace(t)
 	var base, edited strings.Builder

@@ -235,7 +235,8 @@ func (a *app) fileTimelineList(path string, local, git *ui.Signal[bool]) {
 					ui.Text(e.when.Local().Format("01-02 15:04")).Style(small, s.NoShrink(true))
 				}).Select(chosenEvent).RowHeight(24).
 					RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Radius(0), s.PaddingX(10), s.Gap(6), s.TextColor(ink))).
-					RowLabel(func(e *fileEvent) string { return e.label() }).OnActivate(open).Label(loc.GitTimeline()).Style(fill, s.Width(s.Fill), s.Padding(0))
+					RowLabel(func(e *fileEvent) string { return e.label() }).OnActivate(open).Label(loc.GitTimeline()).Style(fill, s.Width(s.Fill), s.Padding(0)).
+					ScrollbarStyle(paneScrollbar)
 			}, func() { hint(loc.HistoryNoEvents()) })
 		})
 	})

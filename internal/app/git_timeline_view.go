@@ -751,6 +751,7 @@ func (t *gitTimeline) list() {
 				RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Padding(0, 11, 0, 5), s.Radius(0))).
 				Label(loc.GitHistoryGraph()).Style(fill, s.Padding(0), s.Overflow(s.Scroll))
 			tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
+			tree.ScrollbarStyle(paneScrollbar)
 			t.tree = tree
 			winSize := ui.Current().Size()
 			t.hoverPlace = ui.NewMemo(func() ui.Placement {
@@ -2251,6 +2252,7 @@ func (t *gitTimeline) renderDetailPane(containerSize ui.Reader[ui.Size]) {
 			RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Padding(0, 12, 0, 10), s.Radius(0))).
 			Label(loc.GitChangesTree()).Style(fill, s.Height(0), s.Padding(0), s.Overflow(s.Scroll))
 		fileTree.SelectionColor(s.Transparent).SelectionTextColor(ink)
+		fileTree.ScrollbarStyle(paneScrollbar)
 		fileTree.OnActivate(t.activateDetailFile)
 	})
 }

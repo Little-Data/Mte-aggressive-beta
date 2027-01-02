@@ -72,6 +72,7 @@ type document struct {
 	diff             *editor.DiffState
 	multiDiff        *multiDiffDoc
 	revealFirstHunk  bool
+	restoreDiff      *liveDiffView
 	panelView        workbenchViewID // Non-empty when hosting a docked workbench view.
 	workspaceTrust   bool            // True when hosting the Workspace Trust management tab.
 }

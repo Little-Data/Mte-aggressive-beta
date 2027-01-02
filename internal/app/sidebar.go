@@ -22,38 +22,41 @@ import (
 func (a *app) sidebar() {
 	elements := make(map[workbenchViewID]ui.Element)
 	zoneFn := func() dockZone { return panelDockZone(a.panel.Peek()) }
-	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpPanelBG), a.glassRadius(), a.glassMargin(), s.Overflow(s.Clip))
-	a.sidebarDropTarget(col, zoneFn, elements)
-	size := col.Size()
-	col.Children(func() {
-		ui.Row().Hidden(func() bool {
-			z := panelDockZone(a.panel.Get())
-			return a.dock.modeOf(z) == dockLayoutTabs ||
-				(a.panel.Get() == search && a.root.Get() != "" && slices.Equal(a.dock.viewsIn(dockSearch), []workbenchViewID{viewSearch}))
-		}).Style(fixedRow, s.Height(36), s.Padding(0, 8, 0, 20), s.Gap(4)).Children(func() {
-			ui.Text(func() string {
-				return strings.ToUpper([]string{loc.Explorer(), loc.Search(), loc.SourceControl()}[a.panel.Get()])
-			}).Style(single, s.FontSize(12))
-			ui.Box().Style(flex)
-			ui.Show(func() bool { return a.panel.Get() != source }, func() {
-				iconButton(openIcon, loc.FilesChooseWorkspace(), func() { a.choosePath(true) }).Style(searchToolStyle)
-			}, func() {
-				ui.Show(func() bool { return a.root.Get() != "" }, func() {
-					ui.ButtonBase().Label(loc.GitViewsAndMoreActions()).Tooltip(loc.GitViewsAndMoreActions()).
-						Style(tool, s.Width(23), s.Height(23), s.TextColor(muted)).Menu(a.scmViewsMenu).
-						Children(func() { icon(moreGitIcon, 15) })
+	wrap := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.glassGapInset([4]float32{4, 4, 4, 4}))
+	wrap.Children(func() {
+		col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpPanelBG), a.glassRadius(), s.Overflow(s.Clip))
+		a.sidebarDropTarget(col, zoneFn, elements)
+		size := col.Size()
+		col.Children(func() {
+			ui.Row().Hidden(func() bool {
+				z := panelDockZone(a.panel.Get())
+				return a.dock.modeOf(z) == dockLayoutTabs ||
+					(a.panel.Get() == search && a.root.Get() != "" && slices.Equal(a.dock.viewsIn(dockSearch), []workbenchViewID{viewSearch}))
+			}).Style(fixedRow, s.Height(36), s.Padding(0, 8, 0, 20), s.Gap(4)).Children(func() {
+				ui.Text(func() string {
+					return strings.ToUpper([]string{loc.Explorer(), loc.Search(), loc.SourceControl()}[a.panel.Get()])
+				}).Style(single, s.FontSize(12))
+				ui.Box().Style(flex)
+				ui.Show(func() bool { return a.panel.Get() != source }, func() {
+					iconButton(openIcon, loc.FilesChooseWorkspace(), func() { a.choosePath(true) }).Style(searchToolStyle)
+				}, func() {
+					ui.Show(func() bool { return a.root.Get() != "" }, func() {
+						ui.ButtonBase().Label(loc.GitViewsAndMoreActions()).Tooltip(loc.GitViewsAndMoreActions()).
+							Style(tool, s.Width(23), s.Height(23), s.TextColor(muted)).Menu(a.scmViewsMenu).
+							Children(func() { icon(moreGitIcon, 15) })
+					})
 				})
 			})
-		})
-		ui.DynamicOn(a.root.Get, func(root string) {
-			ui.DynamicOn(a.panel.Get, func(p panel) {
-				z := panelDockZone(p)
-				ui.DynamicOn(func() dockLayoutMode { return a.dock.modeOf(z) }, func(mode dockLayoutMode) {
-					if mode == dockLayoutTabs {
-						a.dockTabbedContent(z, size, nil, nil, false)
-						return
-					}
-					a.sidebarZoneViews(z, root, elements)
+			ui.DynamicOn(a.root.Get, func(root string) {
+				ui.DynamicOn(a.panel.Get, func(p panel) {
+					z := panelDockZone(p)
+					ui.DynamicOn(func() dockLayoutMode { return a.dock.modeOf(z) }, func(mode dockLayoutMode) {
+						if mode == dockLayoutTabs {
+							a.dockTabbedContent(z, size, nil, nil, false)
+							return
+						}
+						a.sidebarZoneViews(z, root, elements)
+					})
 				})
 			})
 		})
@@ -542,7 +545,7 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 	tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
 	// Scrollbars(false) would cancel a thumb drag that crosses the divider.
 	setScrollbar := func(inside bool) {
-		bar := ui.ScrollbarStyle{TrackWidth: 6, ThumbWidth: 6, Flush: true}
+		bar := paneScrollbar
 		if !inside {
 			bar.Thumb = s.Transparent
 		}

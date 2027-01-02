@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"mte/internal/gitview"
 	"mte/internal/loc"
@@ -74,6 +75,49 @@ func TestLiquidGlassPaletteStickyFallback(t *testing.T) {
 	}
 	if glass.panelBG == p.panelBG {
 		t.Fatal("glass palette should tint panel backgrounds")
+	}
+}
+
+func TestLiquidGlassPaneGapDoesNotClipScrollbars(t *testing.T) {
+	root := t.TempDir()
+	for i := range 80 {
+		write(t, root, "file"+string(rune('a'+i/26))+string(rune('a'+i%26))+".txt", "x\n")
+	}
+	a, tt, c := preferenceApp(t, root, settings.Store{Dir: t.TempDir()})
+	tt.Resize(1400, 900)
+	tt.Frame()
+	until(t, tt, func() bool { return a.root.Peek() == root })
+	findTree := func() (ui.AccessInfo, bool) {
+		for _, n := range tt.AccessAll() {
+			if n.Role == ui.RoleTree {
+				return n, true
+			}
+		}
+		return ui.AccessInfo{}, false
+	}
+	for _, gap := range []string{strconv.Itoa(glassGapDefault), "16"} {
+		c.Post(func() { a.changePreference(userScope, liquidGlassGap, gap) })
+		tt.Frame()
+		tt.Frame()
+		tree, ok := findTree()
+		if !ok {
+			t.Fatal("explorer tree not found")
+		}
+		if tree.Bounds.W != tree.UnclippedBounds.W || tree.Bounds.H != tree.UnclippedBounds.H {
+			t.Fatalf("gap %s clips the explorer pane: bounds=%+v unclipped=%+v", gap, tree.Bounds, tree.UnclippedBounds)
+		}
+	}
+	c.Post(func() {
+		a.changePreference(userScope, liquidGlassGap, strconv.Itoa(glassGapDefault))
+		a.dock.rightVisible.Set(true)
+		a.terminals.visible.Set(true)
+	})
+	tt.Frame()
+	tt.Frame()
+	for _, n := range tt.AccessAll() {
+		if n.Role == ui.RoleRegion && (n.Bounds.W != n.UnclippedBounds.W || n.Bounds.H != n.UnclippedBounds.H) {
+			t.Fatalf("gap clips region %q: bounds=%+v unclipped=%+v", n.Name, n.Bounds, n.UnclippedBounds)
+		}
 	}
 }
 

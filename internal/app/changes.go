@@ -72,8 +72,33 @@ func (a *app) showGitStatus(status gitview.Status, err error) {
 	a.updateRepositoryRef(status)
 }
 
+type liveDiffView struct {
+	side         editor.DiffSide
+	line, col    int
+	scrollY      float64
+	splitPercent float32
+}
+
 func (a *app) openDiff(ch gitview.Change) {
-	a.loadDiff(&document{change: ch, status: a.git.Peek()})
+	a.loadDiffWithView(&document{change: ch, status: a.git.Peek()}, nil)
+}
+
+// reloadDiff reopens a live comparison after a Git operation (stage, unstage,
+// discard) changed its bytes, keeping the view's scroll position, caret,
+// split and active side instead of jumping back to the first change.
+func (a *app) reloadDiff(ch gitview.Change, previous *document) {
+	var view *liveDiffView
+	if previous != nil && previous.diff != nil {
+		pos := previous.diff.CursorPos()
+		view = &liveDiffView{
+			side:         previous.diff.ActiveSide(),
+			line:         pos.Line,
+			col:          pos.Col,
+			scrollY:      previous.diff.ScrollY(),
+			splitPercent: previous.diff.SplitPercent,
+		}
+	}
+	a.loadDiffWithView(&document{change: ch, status: a.git.Peek()}, view)
 }
 
 func shortCommitHash(hash string) string {
@@ -87,6 +112,10 @@ func (a *app) openCommitDiff(commit *gitview.Commit, parent string, ch gitview.C
 }
 
 func (a *app) loadDiff(doc *document) {
+	a.loadDiffWithView(doc, nil)
+}
+
+func (a *app) loadDiffWithView(doc *document, view *liveDiffView) {
 	if isNonTextPreviewable(doc.change.Path) {
 		a.loadGitPreview(doc)
 		return
@@ -128,7 +157,14 @@ func (a *app) loadDiff(doc *document) {
 		after.SetLanguage(a.languageForText(ch.Path, newText))
 		doc.path = filepath.Join(root, ch.Path)
 		doc.diff = a.newDiff(before, after, editor.DiffSplit)
-		doc.revealFirstHunk = true
+		if view != nil {
+			doc.diff.SplitPercent = view.splitPercent
+			doc.diff.SetCursor(view.side, view.line, view.col)
+			doc.restoreDiff = view
+			doc.revealFirstHunk = false
+		} else {
+			doc.revealFirstHunk = true
+		}
 		// An unstaged change shows the working tree file on the right side:
 		// attach the open file so that side can be edited and saved, as in
 		// VS Code. Staged and committed diffs keep their read-only buffers.
@@ -257,6 +293,7 @@ func (a *app) loadGitPreview(doc *document) {
 
 func (a *app) newDiff(before, after *editor.Buffer, layout editor.DiffLayout) *editor.DiffState {
 	return &editor.DiffState{Old: before, New: after, Layout: layout, Font: codeFont, Theme: a.codeTheme(),
+		Scrollbar:     a.diffScrollbar(),
 		RenderFindBar: editorFind{app: a}.render, RenderGoToLine: a.renderGoToLine}
 }
 
@@ -276,7 +313,7 @@ func (a *app) watchLiveDiff(d *document) {
 		for _, ch := range status.Changes {
 			if ch.Path == d.change.Path {
 				if ch.Staged == d.change.Staged {
-					a.openDiff(ch)
+					a.reloadDiff(ch, d)
 					return
 				}
 				other = ch
@@ -287,7 +324,7 @@ func (a *app) watchLiveDiff(d *document) {
 			if d.isGitPreview() && !other.Staged && other.Status != "D" && other.Status != "U" {
 				a.closeTab(d)
 			}
-			a.openDiff(other)
+			a.reloadDiff(other, d)
 			return
 		}
 		a.closeTab(d)
@@ -351,6 +388,34 @@ func (a *app) diffPage(d *document) {
 		}
 		if d.revealFirstHunk {
 			a.revealFirstDiffHunk(d, viewer)
+		}
+		if d.restoreDiff != nil {
+			a.restoreDiffScroll(d, viewer)
+		}
+	})
+}
+
+// restoreDiffScroll reapplies a reloaded comparison's scroll once the viewer
+// has its first layout, when the scroll range is known.
+func (a *app) restoreDiffScroll(d *document, viewer ui.Element) {
+	size := viewer.Size()
+	ui.Watch(func() bool {
+		w := size.Get().Width
+		if w <= 0 {
+			return false
+		}
+		if a.diffUI.layout.Get() == automaticDiffLayout && automaticInline(w) != (d.diff.Layout == editor.DiffUnified) {
+			return false
+		}
+		return !d.diff.Comparing()
+	}, func(ready, _ bool) {
+		if !ready || d.restoreDiff == nil {
+			return
+		}
+		y := d.restoreDiff.scrollY
+		d.restoreDiff = nil
+		if y > 0 {
+			d.diff.SetScrollY(y)
 		}
 	})
 }

@@ -193,7 +193,7 @@ func (a *app) terminalProfileMenu(m *ui.Menu) {
 
 func (a *app) terminalSessionList() {
 	p := &a.terminals
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.innerCanvasBG(), s.Overflow(s.Scroll)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.innerCanvasBG(), s.Overflow(s.Scroll)).ScrollbarStyle(paneScrollbar).Children(func() {
 		ui.For(p.groups, func(g *terminalGroup) *terminalGroup { return g }, func(g *terminalGroup) {
 			for i, pane := range g.panes {
 				selected := func() bool { return p.active.Get() == pane }

@@ -23,7 +23,8 @@ func TestExplorerScrollbar(t *testing.T) {
 	check := func(visible bool) {
 		t.Helper()
 		img := tt.Image()
-		x := int(right) - 1
+		// The thumb sits centered in its 12 DIP track, 1 DIP in from the edge.
+		x := int(right) - 2
 		if painted := img.RGBAAt(x, int(y)) != img.RGBAAt(x-16, int(y)); painted != visible {
 			t.Fatalf("scrollbar at right edge = %v, want %v", painted, visible)
 		}
