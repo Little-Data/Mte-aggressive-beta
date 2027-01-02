@@ -151,7 +151,7 @@ func (a *app) setDiffHideUnchanged(hide bool) {
 	if a.root.Peek() != "" && a.prefs.layers[workspaceScope].Peek()[diffHideUnchanged] != "" {
 		scope = workspaceScope
 	}
-	a.changePreference(scope, diffHideUnchanged, strconv.FormatBool(hide))
+	a.changePreferenceKeepingWorkspaceOverride(scope, diffHideUnchanged, strconv.FormatBool(hide))
 }
 
 func (a *app) diffActions(current func() *editor.DiffState, compact func() bool, extra func(), menu func(*ui.Menu)) {

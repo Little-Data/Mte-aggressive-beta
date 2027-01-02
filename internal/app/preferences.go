@@ -692,6 +692,17 @@ func preferenceDefault(key string) (preference, bool) {
 }
 
 func (a *app) changePreference(scope int, key, value string) {
+	a.changePreferenceWith(scope, key, value, false)
+}
+
+// changePreferenceKeepingWorkspaceOverride updates a toolbar toggle without
+// dropping an explicit workspace override when it happens to match the
+// inherited value, so a second toggle keeps using that workspace scope.
+func (a *app) changePreferenceKeepingWorkspaceOverride(scope int, key, value string) {
+	a.changePreferenceWith(scope, key, value, true)
+}
+
+func (a *app) changePreferenceWith(scope int, key, value string, keepWorkspaceOverride bool) {
 	p := a.prefs
 	root := ""
 	if scope == workspaceScope {
@@ -712,7 +723,7 @@ func (a *app) changePreference(scope int, key, value string) {
 	// no longer marked as modified.
 	if value != "" {
 		if scope == workspaceScope {
-			if value == p.get(key, userScope) {
+			if !keepWorkspaceOverride && value == p.get(key, userScope) {
 				value = ""
 			}
 		} else if def, ok := preferenceDefault(key); ok && value == def.initial {

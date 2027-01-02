@@ -60,12 +60,21 @@ func TestGitUnstageBlockAndRangeShortcut(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
 	tt.Key(ui.Cmd, ui.KeyN)
+	var reloaded *document
 	until(t, tt, func() bool {
-		return a.current() != nil && a.current() != d && a.current().diff != nil && tt.HasExactText(loc.GitUnstageHunk())
+		reloaded = a.current()
+		return reloaded != nil && reloaded != d && reloaded.diff != nil
 	})
 	if got := git("show", ":patch.txt"); got != "ONE\ntwo\nthree\nFOUR" {
 		t.Fatal("wrong unstage selection", got)
 	}
+	// The reloaded comparison keeps the old caret line; hover the remaining
+	// change to bring up its block action.
+	body = a.tabs.active.Peek().body.Bounds()
+	y = body.Y + float32(reloaded.diff.LineTop(editor.DiffNew, 0)-reloaded.diff.ScrollY()) + 8
+	tt.MoveTo(ui.Point{X: body.Center().X + 80, Y: y})
+	tt.Frame()
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitUnstageHunk()) })
 	click(t, tt, loc.GitUnstageHunk())
 	gitIdle(t, a, tt)
 	if got := git("show", ":patch.txt"); got != "one\ntwo\nthree\nFOUR" {

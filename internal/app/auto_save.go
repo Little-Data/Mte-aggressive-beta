@@ -16,7 +16,7 @@ func (a *app) toggleAutoSave() {
 	if a.pref(autoSave) == "off" {
 		value = "afterDelay"
 	}
-	a.changePreference(scope, autoSave, value)
+	a.changePreferenceKeepingWorkspaceOverride(scope, autoSave, value)
 }
 
 // The open document list is deduplicated by buffer, including hidden tabs

@@ -10,7 +10,7 @@ import (
 const (
 	popupMenuItemPadX       = 8
 	popupMenuItemGap        = 8
-	popupMenuCheckSlotWidth = 12 // matches MyGo ui/menu.go checkmark slot width
+	popupMenuCheckSlotWidth = 16 // matches MyGo ui/menu.go checkmark slot width
 	popupMenuAlignedPadLeft = popupMenuItemPadX + popupMenuCheckSlotWidth + popupMenuItemGap
 )
 
