@@ -33,6 +33,7 @@
 ## 开发约定
 
 - MTE 是 Go 与 MyGo 原生桌面应用。以 `go.mod`、`mygo.json` 和现有代码为准。涉及 MyGo 时，先读 [项目技能](.agents/skills/mygo-skills/SKILL.md)，再用 `go tool mygo skills` 查找对应指南。
+- **MyGo 始终使用最新发布版本（含预发布）**：升级或合并上游时检查 `github.com/egoist/mygo` 最新版本（`go list -m -versions`，注意 `@latest` 会跳过预发布），同步升级 `go.mod`、`mygo-patches.json` 的 `version`/`sum` 并按 `UPSTREAM.md` 第四节重基本地补丁，不要停留在旧版本。
 - 根目录的 Go 代码仅保留启动入口 `main.go`，通过 `app.Run()` 启动应用。界面、交互及相关测试放在 `internal/app/`，编译时嵌入的图标资源放在 `internal/app/assets/`。
 - UI 图标优先按需直接引入微软官方 Codicons（`@vscode/codicons`，放在 `internal/app/assets/codicons/` 并在 `internal/app/icons.go` 中引用），不要自行绘制近似图标；仅当 Codicons 确实没有对应图标时，才在 `internal/app/assets/icons/` 中添加自定义 SVG。
 - 工作区、文本读写、Git、设置和符号解析逻辑分别放在 `internal/` 下的 `workspace`、`textfile`、`gitview`、`settings` 和 `symbols` 包中。

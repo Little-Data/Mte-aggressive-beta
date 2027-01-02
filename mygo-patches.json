@@ -1,7 +1,7 @@
 {
   "module": "github.com/egoist/mygo",
-  "version": "v1.0.0-beta.19",
-  "sum": "h1:pbvUFO4UJRTgae76KOo8RegfdG1gupunWFXjqGJJjlE=",
+  "version": "v1.0.0-beta.20",
+  "sum": "h1:oETA0KMQhWFNGQ+iAfmQrbnWRAru7eUY9p2+iHohWOI=",
   "patches": [
     "third_party/mygo-lineends-uniform.patch",
     "third_party/mygo-find-stream.patch",
@@ -17,7 +17,6 @@
     "third_party/mygo-drag-no-cancel-animation.patch",
     "third_party/mygo-windows-drag-image.patch",
     "third_party/mygo-layer-side-clamp.patch",
-    "third_party/mygo-markdown-fence-autopair.patch",
     "third_party/mygo-dev-tag-urls.patch",
     "third_party/mygo-version-mismatch-update.patch",
     "third_party/mygo-deb-dev-version.patch",

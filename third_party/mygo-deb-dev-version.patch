@@ -1,13 +1,12 @@
 diff --git a/cmd/mygo/deb.go b/cmd/mygo/deb.go
-index 3b15ac0..88cab46 100644
 --- a/cmd/mygo/deb.go
 +++ b/cmd/mygo/deb.go
-@@ -165,7 +165,12 @@ func debVersion(v string) string {
- 	if i := strings.IndexByte(v, '-'); i >= 0 {
- 		v = v[:i] + "~" + strings.ReplaceAll(v[i+1:], "-", ".")
+@@ -171,7 +171,12 @@ func debVersion(v string) string {
+ 	if build != "" {
+ 		v += "+" + build
  	}
--	return strings.ReplaceAll(v, "+", "~")
-+	v = strings.ReplaceAll(v, "+", "~")
+-	return strings.ReplaceAll(v, "-", ".")
++	v = strings.ReplaceAll(v, "-", ".")
 +	if v == "" || v[0] < '0' || v[0] > '9' {
 +		// Debian versions must start with a digit; dev.<date>.<commit> does not.
 +		v = "0~" + v

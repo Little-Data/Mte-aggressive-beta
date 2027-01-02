@@ -9,7 +9,7 @@ tool github.com/egoist/mygo/cmd/mygo
 require (
 	ekesti.dev/limn v0.10.2
 	github.com/ebitengine/purego v0.11.1
-	github.com/egoist/mygo v1.0.0-beta.19
+	github.com/egoist/mygo v1.0.0-beta.20
 	github.com/gogs/chardet v0.0.0-20211120154057-b7413eaefb8f
 	golang.org/x/image v0.46.0
 	golang.org/x/net v0.62.0

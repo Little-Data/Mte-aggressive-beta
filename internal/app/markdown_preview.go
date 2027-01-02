@@ -386,12 +386,18 @@ func (c *markdownImageCache) seedMarkdownOptions(opts *markdown.Options) {
 	c.shared.seed(opts, c.root, c.dir, c.allowRemote)
 }
 
-func (c *markdownImageCache) load(dest string) (ui.ImageSource, error) {
+func (c *markdownImageCache) load(ctx context.Context, dest string) (ui.ImageSource, error) {
+	if ctx == nil {
+		ctx = c.ctx
+	}
 	key, kind, localPath, ok := c.cacheKey(dest)
 	if !ok {
 		return nil, os.ErrNotExist
 	}
 	if err := c.ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if sharedSrc := c.shared.get(key, kind, c.root, c.allowRemote); sharedSrc != nil {
@@ -408,6 +414,8 @@ func (c *markdownImageCache) load(dest string) (ui.ImageSource, error) {
 		select {
 		case <-call.done:
 			return call.src, call.err
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		case <-c.ctx.Done():
 			return nil, c.ctx.Err()
 		}
@@ -428,7 +436,7 @@ func (c *markdownImageCache) load(dest string) (ui.ImageSource, error) {
 			src = img.src
 		}
 	case "remote":
-		src, err = c.fetchRemote(dest)
+		src, err = c.fetchRemote(ctx, dest)
 	case "data":
 		src, err = decodeDataURIImage(dest)
 	}
@@ -447,14 +455,14 @@ func (c *markdownImageCache) load(dest string) (ui.ImageSource, error) {
 	return src, err
 }
 
-func (c *markdownImageCache) fetchRemote(dest string) (ui.ImageSource, error) {
+func (c *markdownImageCache) fetchRemote(ctx context.Context, dest string) (ui.ImageSource, error) {
 	if !c.allowRemote {
 		if c.onRemoteBlocked != nil {
 			c.onRemoteBlocked()
 		}
 		return nil, errRemoteImagesBlocked
 	}
-	req, err := http.NewRequestWithContext(c.ctx, http.MethodGet, dest, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, dest, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1159,7 +1167,7 @@ func (r *markdownHTMLRenderer) renderImageItem(item markdownImageItem) {
 		loadGen++
 		gen := loadGen
 		go func() {
-			loaded, err := r.cache.load(dest)
+			loaded, err := r.cache.load(r.cache.ctx, dest)
 			if err != nil || loaded == nil {
 				return
 			}

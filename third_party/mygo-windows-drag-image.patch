@@ -1,43 +1,41 @@
 diff --git a/internal/windows/surface_drag.go b/internal/windows/surface_drag.go
-index 1111111..2222222 100644
 --- a/internal/windows/surface_drag.go
 +++ b/internal/windows/surface_drag.go
-@@ -115,20 +115,21 @@ func initDataSource() {
+@@ -116,23 +116,23 @@ func initDataSource() {
  			if d.fileData != nil && f.Format == d.contents.Format {
  				return d.fileData(f, (*stgMedium)(native(medium)))
  			}
-+			if m, ok := d.extra[f.Format]; ok {
-+				if !extraFormatMatches(f, m) {
-+					return dvFormatEtc
-+				}
-+				dup, ok := duplicateExtraMedium(f.Format, m)
-+				if !ok {
-+					return eFail
-+				}
-+				*(*stgMedium)(native(medium)) = dup
-+				return sOK
-+			}
- 			if f.Format == cfBitmap && d.providers[cfBitmap] != nil {
- 				return d.renderBitmap(f, (*stgMedium)(native(medium)))
- 			}
- 			if !validDataFormat(f) {
- 				return dvFormatEtc
- 			}
--			if m, ok := d.extra[f.Format]; ok {
+-			if f.Format == cfBitmap && d.providers[cfBitmap] != nil {
+-				return d.renderBitmap(f, (*stgMedium)(native(medium)))
+-			}
+-			if !validDataFormat(f) {
+-				return dvFormatEtc
+-			}
+ 			if m, ok := d.extra[f.Format]; ok {
 -				if f.Tymed&tymedHGlobal == 0 {
--					return dvFormatEtc
--				}
++				if !extraFormatMatches(f, m) {
+ 					return dvFormatEtc
+ 				}
 -				h, _, _ := procOleDuplicateData.Call(m.Handle, uintptr(f.Format), 0)
 -				if h == 0 {
--					return eFail
--				}
++				dup, ok := duplicateExtraMedium(f.Format, m)
++				if !ok {
+ 					return eFail
+ 				}
 -				*(*stgMedium)(native(medium)) = stgMedium{Tymed: tymedHGlobal, Handle: h}
--				return sOK
--			}
++				*(*stgMedium)(native(medium)) = dup
+ 				return sOK
+ 			}
++			if f.Format == cfBitmap && d.providers[cfBitmap] != nil {
++				return d.renderBitmap(f, (*stgMedium)(native(medium)))
++			}
++			if !validDataFormat(f) {
++				return dvFormatEtc
++			}
  			provider := d.providers[f.Format]
  			if provider == nil {
  				return dvFormatEtc
-@@ -167,13 +168,19 @@ func initDataSource() {
+@@ -170,13 +170,19 @@ func initDataSource() {
  			if d.fileData != nil && f.Format == d.contents.Format {
  				return d.fileData(f, nil)
  			}
@@ -58,7 +56,7 @@ index 1111111..2222222 100644
  				return sOK
  			}
  			return dvFormatEtc
-@@ -186,15 +193,15 @@ func initDataSource() {
+@@ -189,15 +195,15 @@ func initDataSource() {
  		syscall.NewCallback(func(this, format, medium, owned uintptr) uintptr {
  			d := dragObjects[this]
  			f, m := *(*formatEtc)(native(format)), *(*stgMedium)(native(medium))
@@ -78,31 +76,18 @@ index 1111111..2222222 100644
  			}
  			if old, ok := d.extra[f.Format]; ok {
  				procReleaseStgMedium.Call(uintptr(unsafe.Pointer(&old)))
-@@ -211,17 +218,20 @@ func initDataSource() {
- 			if direction != 1 {
- 				return eNotImpl
- 			}
-+			d := dragObjects[this]
+@@ -217,7 +223,9 @@ func initDataSource() {
  			var formats []formatEtc
--			for _, f := range dragObjects[this].formats {
-+			for _, f := range d.formats {
+ 			for _, f := range d.formats {
  				format := nativeFormat(f)
--				if provider := dragObjects[this].providers[f]; provider != nil && f == cfBitmap {
+-				if provider := d.providers[f]; provider != nil && f == cfBitmap {
 +				if m, ok := d.extra[f]; ok && m.Tymed != 0 {
 +					format.Tymed = m.Tymed
 +				} else if provider := d.providers[f]; provider != nil && f == cfBitmap {
  					format.Tymed = tymedGDI
- 				} else if provider != nil {
- 					format.Tymed |= tymedStream
- 				}
- 				formats = append(formats, format)
- 			}
--			if d := dragObjects[this]; d.fileData != nil {
-+			if d.fileData != nil {
- 				formats = append(formats, d.contents)
- 			}
- 			*(*uintptr)(native(out)) = newFormatEnum(formats, 0)
-@@ -312,6 +322,42 @@ func validDataFormat(f formatEtc) bool {
+ 				} else if provider != nil && !d.clipboard {
+ 					// Clipboard formats advertise HGLOBAL alone so OLE records
+@@ -315,6 +323,43 @@ func validDataFormat(f formatEtc) bool {
  	return f.Aspect == dvaspectContent && f.Index == -1 && f.Tymed&(tymedHGlobal|tymedStream) != 0
  }
  
@@ -146,7 +131,7 @@ index 1111111..2222222 100644
  // bitmapFormat reports whether f asks for CF_BITMAP the one way it comes:
  // as a GDI bitmap, not in memory.
  func bitmapFormat(f formatEtc) bool {
-@@ -515,33 +561,67 @@ func dragHelper(iid *GUID) uintptr {
+@@ -518,35 +563,71 @@ func dragHelper(iid *GUID) uintptr {
  }
  
  func (s *surface) dragImage(r platform.DragRequest, data uintptr) {
@@ -226,11 +211,12 @@ index 1111111..2222222 100644
 +		}
 +	}
  }
+ 
+ func oleDataBytes(data uintptr, f uint16) ([]byte, error) {
 diff --git a/internal/windows/surface_drag_test.go b/internal/windows/surface_drag_test.go
-index 1111111..2222222 100644
 --- a/internal/windows/surface_drag_test.go
 +++ b/internal/windows/surface_drag_test.go
-@@ -231,3 +231,123 @@ func TestOleEffectAndMods(t *testing.T) {
+@@ -281,3 +281,124 @@ func TestOleEffectAndMods(t *testing.T) {
  		t.Fatalf("oleMods = %v; want Shift|Ctrl|Alt", got)
  	}
  }

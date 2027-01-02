@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"net/http"
@@ -180,11 +181,11 @@ func TestMarkdownImageCacheDeduplicatesRemoteFetch(t *testing.T) {
 	root := t.TempDir()
 	cache := newMarkdownImageCache(t.Context(), root, root)
 	cache.client = srv.Client()
-	first, err := cache.load(srv.URL + "/badge")
+	first, err := cache.load(context.Background(), srv.URL+"/badge")
 	if err != nil || first == nil {
 		t.Fatalf("remote SVG load failed: src=%v err=%v", first, err)
 	}
-	second, err := cache.load(srv.URL + "/badge")
+	second, err := cache.load(context.Background(), srv.URL+"/badge")
 	if err != nil || second != first {
 		t.Fatalf("expected cached image reuse: first=%v second=%v err=%v", first, second, err)
 	}

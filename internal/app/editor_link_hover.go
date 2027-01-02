@@ -218,7 +218,7 @@ func (a *app) showEditorImageHover(c *ui.Context, d *document, req editor.HoverR
 		docVer := req.Version
 		go func() {
 			defer cancel()
-			src, err := cache.load(loadDest)
+			src, err := cache.load(ctx, loadDest)
 			c.Post(func() {
 				if d.edit == nil || d.buffer == nil || d.buffer.Version() != docVer || !slices.Contains(a.tabs.Peek(), d) {
 					return
