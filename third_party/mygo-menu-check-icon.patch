@@ -38,16 +38,16 @@ diff --git a/ui/menu.go b/ui/menu.go
  			switch {
  			case it.checked && it.kind == platform.MenuItemRadio:
 -				mark = "•"
-+				Text("•").Style(style.Width(12), style.NoShrink(true))
++				Text("•").Style(style.Width(16), style.NoShrink(true))
  			case it.checked:
 -				mark = "✓"
 +				if ic := menuCheckMark(); ic != nil {
-+					Icon(ic).Style(style.Width(12), style.Height(12), style.NoShrink(true))
++					Icon(ic).Style(style.Width(16), style.Height(16), style.NoShrink(true))
 +				} else {
-+					Text("✓").Style(style.Width(12), style.NoShrink(true))
++					Text("✓").Style(style.Width(16), style.NoShrink(true))
 +				}
 +			default:
-+				Text("").Style(style.Width(12), style.NoShrink(true))
++				Text("").Style(style.Width(16), style.NoShrink(true))
  			}
 -			Text(mark).Style(style.Width(12), style.NoShrink(true))
  		}

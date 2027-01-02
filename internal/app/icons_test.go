@@ -10,6 +10,15 @@ import (
 	"testing"
 )
 
+func TestUIIconTrySVGFallsBackWhenMissing(t *testing.T) {
+	if svg := uiIcon("codicons/does-not-exist").trySVG(); svg != nil {
+		t.Fatal("missing icon should return nil")
+	}
+	if icon := uiIcon("codicons/check").trySVG(); icon == nil {
+		t.Fatal("embedded check icon should parse")
+	}
+}
+
 func TestEmbeddedUIIconsValidAndCached(t *testing.T) {
 	dirs := []string{"codicons", "icons"}
 	embedded := make(map[uiIcon]bool)

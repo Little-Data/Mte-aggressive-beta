@@ -140,8 +140,11 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 }
 
 func newWorkbenchWithBoot(root string, history *openHistory, langs *languages.Registry, langErrs []error, bootPlugins *plugins.Registry, bootPluginErrs []error) *app {
-	// Checked menu items show the Codicons check vector, not a glyph.
-	ui.SetMenuCheckIcon(confirmCheckIcon.svg())
+	// Checked menu items show the Codicons check vector, not a glyph; if the
+	// asset is missing or invalid, keep the glyph fallback.
+	if check := confirmCheckIcon.trySVG(); check != nil {
+		ui.SetMenuCheckIcon(check)
+	}
 	output := newOutputManager()
 	baseStore := history.store.Base()
 	pm := newPluginManagerFromRegistry(bootPlugins, bootPluginErrs, baseStore.Dir, currentAppVersion(), runtime.GOOS, output)

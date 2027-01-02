@@ -27,6 +27,16 @@ var (
 )
 
 func (id uiIcon) svg() *ui.SVG {
+	s := id.trySVG()
+	if s == nil && id != "" {
+		panic(fmt.Sprintf("app: missing embedded ui icon %q", id))
+	}
+	return s
+}
+
+// trySVG returns the parsed icon, or nil when the asset is missing or
+// cannot be parsed, so callers that have a fallback do not panic.
+func (id uiIcon) trySVG() *ui.SVG {
 	if id == "" {
 		return nil
 	}
@@ -38,9 +48,12 @@ func (id uiIcon) svg() *ui.SVG {
 	}
 	data, err := uiIconsFS.ReadFile("assets/" + string(id) + ".svg")
 	if err != nil {
-		panic(fmt.Sprintf("app: missing embedded ui icon %q: %v", id, err))
+		return nil
 	}
-	parsed := ui.MustParseSVG(data)
+	parsed, err := ui.ParseSVG(data)
+	if err != nil {
+		return nil
+	}
 	uiIconCacheMu.Lock()
 	if existing := uiIconCache[id]; existing != nil {
 		uiIconCacheMu.Unlock()
