@@ -29,8 +29,14 @@ func (a *app) view() {
 	a.ensureNotifications().bind(c)
 	language := c.Locale()
 	catalogGen := locpack.CatalogGeneration(loc.Catalog)
-	a.refreshPluginKeybindings()
-	a.applyTheme()
+	if a.theme != nil {
+		applyPaletteToContext(c, a.theme.sig.Peek())
+	}
+	ui.Watch(func() string {
+		return c.Locale() + "\x00" + fmt.Sprint(locpack.CatalogGeneration(loc.Catalog))
+	}, func(_, _ string) {
+		a.refreshPluginKeybindings()
+	})
 	a.watchNavigation()
 	a.shortcuts()
 	ui.Watch(a.root.Get, func(root, _ string) {
