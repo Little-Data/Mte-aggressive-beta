@@ -77,6 +77,7 @@ go tool mygo dev                              # Reload on file changes
 go test ./...                                 # Run all tests
 go test -race ./...                           # Check for data races
 go tool mygo vet .                            # Check native UI code
+git clean -fdx                                # Remove files in .gitignore and untracked files
 ```
 
 ## Record differences with upstream

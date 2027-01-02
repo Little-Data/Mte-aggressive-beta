@@ -76,6 +76,7 @@ go tool mygo dev                              # 文件变更时自动重载
 go test ./...                                 # 运行全部测试
 go test -race ./...                           # 检查数据竞争
 go tool mygo vet .                            # 检查原生界面代码
+git clean -fdx                                # 清理 .gitignore 中登记的文件及未跟踪的文件
 ```
 ## 与上游的差异记录
 
