@@ -52,7 +52,7 @@ type ProfilesConfig struct {
 
 // ProfileBundle is the portable JSON format used for exporting and importing a
 // profile's user settings, custom keybindings, and workbench layout.
-// Security policies (workspace trust, LSP approval, format approval), history,
+// Security policies (workspace trust, LSP project overrides), history,
 // search history, and session caches are intentionally excluded.
 type ProfileBundle struct {
 	Version     int              `json:"version"`

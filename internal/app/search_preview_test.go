@@ -134,7 +134,7 @@ func TestSearchPreviewInEditor(t *testing.T) {
 	tt.Resize(740, 430)
 	choose := func(name string) {
 		t.Helper()
-		click(t, tt, loc.SearchPreviewMore())
+		click(t, tt, loc.GitMore())
 		chooseMenuItem(t, tt, loc.SearchPreviewLayout(), name)
 	}
 	choose(loc.GitSplit())
@@ -248,7 +248,7 @@ func TestSearchPreviewKeepMatchOnLayoutChange(t *testing.T) {
 	if !visible() {
 		t.Fatal("inline preview did not show the match", d.ScrollY(), d.LineTop(editor.DiffOld, 20), d.ViewportHeight())
 	}
-	click(t, tt, loc.SearchPreviewMore())
+	click(t, tt, loc.GitMore())
 	chooseMenuItem(t, tt, loc.SearchPreviewLayout(), loc.GitSplit())
 	tt.Frame()
 	if !visible() {

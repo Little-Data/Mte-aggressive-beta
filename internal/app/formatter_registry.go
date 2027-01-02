@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"mte/internal/pathutil"
+	"mte/internal/plugins"
 	"mte/internal/settings"
 )
 
@@ -36,13 +37,16 @@ const (
 
 type builtinFormatter struct {
 	name           string
-	command        []string // Command template supporting {file}, {relfile}, {dir}, {root}, {ext}, {tabSize}.
+	command        []string // Command template supporting {file}, {relfile}, {dir}, {root}, {ext}, {tabSize}, {pluginDir}.
 	languages      []string
 	configMarkers  []string // Project config files that indicate this formatter is configured for the project.
 	packageJSONKey string   // Optional key in package.json (e.g. "prettier").
 	pyprojectMark  string   // Optional section substring in pyproject.toml (e.g. "[tool.ruff]").
 	localPaths     []string // Project-local executable candidates relative to root.
 	rootMarkers    []string
+	pluginID       string
+	pluginDir      string
+	env            map[string]string
 }
 
 var builtinFormatters = []builtinFormatter{
@@ -178,7 +182,7 @@ type formatPlan struct {
 	toolName            string
 	program             string   // Resolved executable path.
 	args                []string // Expanded argv passed to exec.CommandContext.
-	templateArgs        []string // Unexpanded argv template used for approval binding.
+	templateArgs        []string // Unexpanded argv template used for display.
 	rawCommand          string   // Original command template for display.
 	workDir             string
 	root                string
@@ -188,6 +192,8 @@ type formatPlan struct {
 	executableConfig    bool   // Project config file or tool may execute workspace scripts/plugins.
 	lspServerName       string
 	errText             string
+	pluginID            string
+	env                 map[string]string
 }
 
 // requiresApproval reports whether executing this plan needs explicit user
@@ -196,26 +202,23 @@ func (p *formatPlan) requiresApproval() bool {
 	return p.requiresApprovalFor(false)
 }
 
-// requiresApprovalFor reports whether executing this plan needs explicit user
-// authorization given whether the workspace is trusted.
-//
-//   - Project-local binaries and workspace-defined commands always require
-//     explicit approval bound to the command template.
-//   - In an untrusted workspace, any formatter that loads executable project
-//     config files or workspace plugins (such as prettier, oxfmt, dprint,
-//     biome, or JS/TS config scripts) also requires explicit approval even when
-//     the binary itself comes from global PATH.
+// requiresApprovalFor reports whether executing this plan is blocked by
+// Workspace Trust when workspaceTrusted is false. Once a workspace is trusted,
+// all configured, project-local, and plugin formatters run directly without
+// secondary approval prompts.
 func (p *formatPlan) requiresApprovalFor(workspaceTrusted bool) bool {
-	if p == nil || p.kind != formatPlanExternal {
+	if p == nil || p.kind != formatPlanExternal || workspaceTrusted {
 		return false
 	}
-	if p.fromProject || p.fromWorkspaceConfig {
+	if p.pluginID != "" || p.fromProject || p.fromWorkspaceConfig || p.executableConfig {
 		return true
 	}
-	if !workspaceTrusted && (p.executableConfig || formatterMayLoadWorkspaceCode(p.toolName)) {
-		return true
+	// An untitled buffer in an empty window has no workspace or file directory
+	// on disk from which a global built-in formatter could load untrusted config.
+	if p.root == "" && p.workDir == "" && p.configFile == "" {
+		return false
 	}
-	return false
+	return formatterMayLoadWorkspaceCode(p.toolName)
 }
 
 func isExecutableFormatterConfigFile(path string) bool {
@@ -261,25 +264,6 @@ func formatterMayLoadWorkspaceCode(toolName string) bool {
 	}
 }
 
-// approvalRecord uniquely binds approval to (root, executable, unexpanded args,
-// optional configFile) so approving a project formatter once authorizes it
-// across all files in that project while re-prompting if the binary, flags, or
-// config file changes.
-func (p *formatPlan) approvalRecord() string {
-	if p == nil || p.program == "" {
-		return ""
-	}
-	fields := make([]string, 0, len(p.templateArgs)+3)
-	fields = append(fields, pathutil.Spelling(p.root))
-	fields = append(fields, pathutil.Spelling(p.program))
-	fields = append(fields, p.templateArgs...)
-	if p.configFile != "" {
-		fields = append(fields, "config:"+pathutil.Spelling(p.configFile))
-	}
-	b, _ := json.Marshal(fields)
-	return string(b)
-}
-
 func (p *formatPlan) displayCommand() string {
 	if p == nil {
 		return ""
@@ -292,15 +276,16 @@ func (p *formatPlan) displayCommand() string {
 }
 
 type formatResolveInput struct {
-	workspaceRoot string
-	filePath      string
-	langID        string
-	tabSize       int
-	userCfg       settings.FormatConfig
-	wsCfg         settings.FormatConfig
-	lspReady      bool
-	lspServerName string
-	env           []string
+	workspaceRoot    string
+	filePath         string
+	langID           string
+	tabSize          int
+	userCfg          settings.FormatConfig
+	wsCfg            settings.FormatConfig
+	lspReady         bool
+	lspServerName    string
+	env              []string
+	pluginFormatters []builtinFormatter
 }
 
 // resolveFormatPlan determines how a document should be formatted following the
@@ -319,7 +304,7 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 	rawCmd, hasCmd := lookupFormatCommand(merged.Commands, in.langID)
 	_, fromWorkspace := lookupFormatCommand(in.wsCfg.Commands, in.langID)
 
-	root := formatProjectRoot(in.workspaceRoot, in.filePath, in.langID)
+	root := formatProjectRootWithPlugins(in.workspaceRoot, in.filePath, in.langID, in.pluginFormatters)
 	workDir := formatWorkDir(root, in.filePath)
 
 	// 1. Explicit command configured in format.commands.
@@ -347,7 +332,8 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 			}
 			return formatPlan{kind: formatPlanError, source: formatSourceCommand, rawCommand: trimmed, errText: msg}
 		}
-		localPaths := localPathsForFormatterProgram(tokens[0], in.langID)
+		matchedPlugin, hasPluginMatch := matchPluginFormatterProgram(tokens[0], in.langID, in.pluginFormatters)
+		localPaths := localPathsForFormatterProgramWithPlugins(tokens[0], in.langID, in.pluginFormatters)
 		prog, fromProject, ok := findFormatterExecutable(tokens[0], root, in.workspaceRoot, localPaths, in.env, fromWorkspace)
 		if !ok {
 			return formatPlan{
@@ -361,7 +347,15 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 			}
 		}
 		tmplArgs := slices.Clone(tokens[1:])
-		args := expandFormatArgs(tmplArgs, in.filePath, root, in.tabSize)
+		pluginDir := ""
+		var pluginID string
+		var safeEnv map[string]string
+		if hasPluginMatch {
+			pluginDir = matchedPlugin.pluginDir
+			pluginID = matchedPlugin.pluginID
+			safeEnv = plugins.SanitizePluginEnv(matchedPlugin.env)
+		}
+		args := expandFormatArgsWithPluginDir(tmplArgs, in.filePath, root, in.tabSize, pluginDir)
 		return formatPlan{
 			kind:                formatPlanExternal,
 			source:              formatSourceCommand,
@@ -374,13 +368,18 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 			root:                root,
 			fromProject:         fromProject,
 			fromWorkspaceConfig: fromWorkspace,
+			pluginID:            pluginID,
+			env:                 safeEnv,
 		}
 	}
 
-	candidates := builtinFormattersForLanguage(in.langID)
+	candidates := mergedFormattersForLanguage(in.langID, in.pluginFormatters)
 
 	// 2. Project-configured formatter (config marker present + tool available).
 	for _, cand := range candidates {
+		if len(cand.command) == 0 {
+			continue
+		}
 		cfgFile := findFormatterConfigFile(in.workspaceRoot, in.filePath, cand)
 		if cfgFile == "" {
 			continue
@@ -389,12 +388,20 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 		if in.workspaceRoot != "" && !pathInside(candRoot, in.workspaceRoot) {
 			candRoot = root
 		}
+		if cand.pluginID != "" && plugins.ValidateProgramName(cand.command[0]) != nil {
+			continue
+		}
+		// Always resolve executables using host env (never plugin env) to prevent PATH hijacking.
 		prog, fromProject, ok := findFormatterExecutable(cand.command[0], candRoot, in.workspaceRoot, cand.localPaths, in.env, true)
 		if !ok {
 			continue
 		}
+		safeEnv := cand.env
+		if cand.pluginID != "" {
+			safeEnv = plugins.SanitizePluginEnv(cand.env)
+		}
 		tmplArgs := slices.Clone(cand.command[1:])
-		args := expandFormatArgs(tmplArgs, in.filePath, candRoot, in.tabSize)
+		args := expandFormatArgsWithPluginDir(tmplArgs, in.filePath, candRoot, in.tabSize, cand.pluginDir)
 		return formatPlan{
 			kind:             formatPlanExternal,
 			source:           formatSourceProjectConfig,
@@ -408,6 +415,8 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 			configFile:       cfgFile,
 			fromProject:      fromProject,
 			executableConfig: isExecutableFormatterConfigFile(cfgFile) || formatterMayLoadWorkspaceCode(cand.name),
+			pluginID:         cand.pluginID,
+			env:              safeEnv,
 		}
 	}
 
@@ -423,16 +432,26 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 
 	// 4. Fallback: auto-detect installed external formatter for this language.
 	for _, cand := range candidates {
+		if len(cand.command) == 0 {
+			continue
+		}
 		candRoot := lspProjectRootForLanguage(in.workspaceRoot, in.filePath, in.langID, cand.rootMarkers)
 		if candRoot == "" {
 			candRoot = root
+		}
+		if cand.pluginID != "" && plugins.ValidateProgramName(cand.command[0]) != nil {
+			continue
 		}
 		prog, fromProject, ok := findFormatterExecutable(cand.command[0], candRoot, in.workspaceRoot, cand.localPaths, in.env, true)
 		if !ok {
 			continue
 		}
+		safeEnv := cand.env
+		if cand.pluginID != "" {
+			safeEnv = plugins.SanitizePluginEnv(cand.env)
+		}
 		tmplArgs := slices.Clone(cand.command[1:])
-		args := expandFormatArgs(tmplArgs, in.filePath, candRoot, in.tabSize)
+		args := expandFormatArgsWithPluginDir(tmplArgs, in.filePath, candRoot, in.tabSize, cand.pluginDir)
 		return formatPlan{
 			kind:             formatPlanExternal,
 			source:           formatSourceAutoDetect,
@@ -445,6 +464,8 @@ func resolveFormatPlan(in formatResolveInput) formatPlan {
 			root:             candRoot,
 			fromProject:      fromProject,
 			executableConfig: formatterMayLoadWorkspaceCode(cand.name),
+			pluginID:         cand.pluginID,
+			env:              safeEnv,
 		}
 	}
 
@@ -484,6 +505,81 @@ func isLanguageExcludedFromFormatOnSave(excludes []string, langID string) bool {
 	return false
 }
 
+func mergedFormattersForLanguage(langID string, pluginFormatters []builtinFormatter) []builtinFormatter {
+	var out []builtinFormatter
+	for _, f := range pluginFormatters {
+		if slices.Contains(f.languages, langID) {
+			out = append(out, f)
+		}
+	}
+	for _, f := range builtinFormatters {
+		if slices.Contains(f.languages, langID) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func resolvePluginFixerPlans(workspaceRoot, filePath, langID string, tabSize int, env []string, fixers []builtinFormatter) []formatPlan {
+	if langID == "" || len(fixers) == 0 {
+		return nil
+	}
+	root := formatProjectRootWithPlugins(workspaceRoot, filePath, langID, fixers)
+	var plans []formatPlan
+	for _, cand := range fixers {
+		if !slices.Contains(cand.languages, langID) || len(cand.command) == 0 {
+			continue
+		}
+		// If the fixer declares project config markers, require one to match.
+		hasMarkers := len(cand.configMarkers) > 0 || cand.packageJSONKey != "" || cand.pyprojectMark != ""
+		cfgFile := ""
+		if hasMarkers {
+			cfgFile = findFormatterConfigFile(workspaceRoot, filePath, cand)
+			if cfgFile == "" {
+				continue
+			}
+		}
+		candRoot := lspProjectRootForLanguage(workspaceRoot, filePath, langID, cand.rootMarkers)
+		if cfgFile != "" {
+			cfgRoot := filepath.Dir(cfgFile)
+			if workspaceRoot == "" || pathInside(cfgRoot, workspaceRoot) {
+				candRoot = cfgRoot
+			}
+		}
+		if candRoot == "" {
+			candRoot = root
+		}
+		if cand.pluginID != "" && plugins.ValidateProgramName(cand.command[0]) != nil {
+			continue
+		}
+		prog, fromProject, ok := findFormatterExecutable(cand.command[0], candRoot, workspaceRoot, cand.localPaths, env, true)
+		if !ok {
+			continue
+		}
+		safeEnv := cand.env
+		if cand.pluginID != "" {
+			safeEnv = plugins.SanitizePluginEnv(cand.env)
+		}
+		tmplArgs := slices.Clone(cand.command[1:])
+		args := expandFormatArgsWithPluginDir(tmplArgs, filePath, candRoot, tabSize, cand.pluginDir)
+		plans = append(plans, formatPlan{
+			kind:         formatPlanExternal,
+			source:       formatSourceAutoDetect,
+			toolName:     cand.name,
+			program:      prog,
+			args:         args,
+			templateArgs: tmplArgs,
+			rawCommand:   settings.JoinCommandArgs(cand.command),
+			workDir:      formatWorkDir(candRoot, filePath),
+			root:         candRoot,
+			fromProject:  fromProject,
+			pluginID:     cand.pluginID,
+			env:          safeEnv,
+		})
+	}
+	return plans
+}
+
 func builtinFormattersForLanguage(langID string) []builtinFormatter {
 	var out []builtinFormatter
 	for _, f := range builtinFormatters {
@@ -494,10 +590,32 @@ func builtinFormattersForLanguage(langID string) []builtinFormatter {
 	return out
 }
 
-func localPathsForFormatterProgram(prog, langID string) []string {
+func matchPluginFormatterProgram(prog, langID string, pluginFormatters []builtinFormatter) (builtinFormatter, bool) {
 	base := stripExecutableExt(prog)
+	for _, f := range pluginFormatters {
+		if (langID == "" || slices.Contains(f.languages, langID)) &&
+			(strings.EqualFold(f.name, base) || (len(f.command) > 0 && strings.EqualFold(stripExecutableExt(f.command[0]), base))) {
+			return f, true
+		}
+	}
+	return builtinFormatter{}, false
+}
+
+func localPathsForFormatterProgram(prog, langID string) []string {
+	return localPathsForFormatterProgramWithPlugins(prog, langID, nil)
+}
+
+func localPathsForFormatterProgramWithPlugins(prog, langID string, pluginFormatters []builtinFormatter) []string {
+	base := stripExecutableExt(prog)
+	for _, f := range pluginFormatters {
+		if (langID == "" || slices.Contains(f.languages, langID)) &&
+			(strings.EqualFold(f.name, base) || (len(f.command) > 0 && strings.EqualFold(stripExecutableExt(f.command[0]), base))) &&
+			len(f.localPaths) > 0 {
+			return f.localPaths
+		}
+	}
 	for _, f := range builtinFormatters {
-		if f.name == base || (len(f.command) > 0 && f.command[0] == base) {
+		if strings.EqualFold(f.name, base) || (len(f.command) > 0 && strings.EqualFold(stripExecutableExt(f.command[0]), base)) {
 			return f.localPaths
 		}
 	}
@@ -511,8 +629,12 @@ func localPathsForFormatterProgram(prog, langID string) []string {
 }
 
 func formatProjectRoot(workspaceRoot, filePath, langID string) string {
+	return formatProjectRootWithPlugins(workspaceRoot, filePath, langID, nil)
+}
+
+func formatProjectRootWithPlugins(workspaceRoot, filePath, langID string, pluginFormatters []builtinFormatter) string {
 	var markers []string
-	for _, f := range builtinFormattersForLanguage(langID) {
+	for _, f := range mergedFormattersForLanguage(langID, pluginFormatters) {
 		markers = append(markers, f.rootMarkers...)
 	}
 	if root := lspProjectRootForLanguage(workspaceRoot, filePath, langID, markers); root != "" {
@@ -666,6 +788,10 @@ func fileContainsText(path, needle string) bool {
 }
 
 func expandFormatArgs(args []string, filePath, root string, tabSize int) []string {
+	return expandFormatArgsWithPluginDir(args, filePath, root, tabSize, "")
+}
+
+func expandFormatArgsWithPluginDir(args []string, filePath, root string, tabSize int, pluginDir string) []string {
 	if len(args) == 0 {
 		return nil
 	}
@@ -684,14 +810,18 @@ func expandFormatArgs(args []string, filePath, root string, tabSize int) []strin
 	if tabSize <= 0 {
 		tabSize = 4
 	}
-	replacer := strings.NewReplacer(
+	pairs := []string{
 		"{file}", filePath,
 		"{relfile}", relFile,
 		"{dir}", dir,
 		"{root}", root,
 		"{ext}", ext,
 		"{tabSize}", strconv.Itoa(tabSize),
-	)
+	}
+	if pluginDir != "" {
+		pairs = append(pairs, "{pluginDir}", pluginDir)
+	}
+	replacer := strings.NewReplacer(pairs...)
 	out := make([]string, len(args))
 	for i, arg := range args {
 		out[i] = replacer.Replace(arg)
@@ -706,7 +836,13 @@ func findFormatterExecutable(name, projectRoot, workspaceRoot string, localPaths
 				continue
 			}
 			for _, rel := range localPaths {
-				cand := filepath.Join(base, filepath.FromSlash(rel))
+				if filepath.IsAbs(rel) || strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, `\`) {
+					continue
+				}
+				cand := filepath.Clean(filepath.Join(base, filepath.FromSlash(rel)))
+				if !pathInside(cand, base) {
+					continue
+				}
 				if prog, ok := findExecutableCandidate(cand); ok {
 					return prog, true, true
 				}

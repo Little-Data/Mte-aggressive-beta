@@ -8,13 +8,15 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/icontheme"
 	"mte/internal/languages"
 	"mte/internal/loc"
-	"mte/internal/osutil"
+	"mte/internal/locpack"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
 	"mte/internal/textfile"
@@ -142,6 +144,7 @@ const (
 	sectionFeaturesFormatting = "features.formatting"
 
 	sectionApplication         = "application"
+	sectionApplicationPlugins  = "application.plugins"
 	sectionApplicationSecurity = "application.security"
 	sectionApplicationUpdate   = "application.update"
 )
@@ -176,7 +179,7 @@ var settingSections = []settingSection{
 		children: []settingSection{
 			{id: sectionFilesSaving, name: loc.Messages.SettingsFilesSaving},
 			{id: sectionFilesExplorer, name: loc.Messages.Explorer},
-			{id: sectionFilesLocalHistory, name: loc.Messages.SettingsFilesLocalHistory},
+			{id: sectionFilesLocalHistory, name: loc.Messages.HistorySource},
 		},
 	},
 	{
@@ -193,6 +196,7 @@ var settingSections = []settingSection{
 	{
 		id: sectionApplication, name: loc.Messages.SettingsApplication,
 		children: []settingSection{
+			{id: sectionApplicationPlugins, name: loc.Messages.Plugins},
 			{id: sectionApplicationSecurity, name: loc.Messages.SettingsApplicationSecurity},
 			{id: sectionApplicationUpdate, name: loc.Messages.SettingsApplicationUpdate},
 		},
@@ -235,11 +239,11 @@ var preferences = []preference{
 	{confirmDelete, sectionFilesExplorer, true, loc.Messages.ConfirmDelete, loc.ConfirmDeleteDescription, "true", nil},
 	{filesExclude, sectionFilesExplorer, false, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
 	{explorerAutoReveal, sectionFilesExplorer, false, loc.Messages.ExplorerAutoReveal, loc.ExplorerAutoRevealDescription, "true", nil},
-	{localHistoryEnabled, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
+	{localHistoryEnabled, sectionFilesLocalHistory, false, loc.Messages.MinimapEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
 	{localHistorySize, sectionFilesLocalHistory, false, loc.Messages.LocalHistorySize, loc.LocalHistorySizeDescription, "256", nil},
 	{localHistoryCount, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryCount, loc.LocalHistoryCountDescription, "50", nil},
 	{localHistoryWindow, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryWindow, loc.LocalHistoryWindowDescription, "10", nil},
-	{localHistoryExclude, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryExclude, loc.LocalHistoryExcludeDescription, "", nil},
+	{localHistoryExclude, sectionFilesLocalHistory, false, loc.Messages.FilesExclude, loc.LocalHistoryExcludeDescription, "", nil},
 	{previewMode, sectionWorkbenchEditor, false, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
 	{breadcrumbsEnabled, sectionWorkbenchEditor, false, loc.Messages.Breadcrumbs, loc.BreadcrumbsDescription, "true", nil},
 	{editorAssociations, sectionWorkbenchEditor, false, loc.Messages.EditorAssociations, loc.EditorAssociationsDescription, "", nil},
@@ -247,13 +251,13 @@ var preferences = []preference{
 	{outlineFollowCursor, sectionWorkbenchOutline, false, loc.Messages.OutlineFollowCursor, loc.OutlineFollowCursorDescription, "true", nil},
 	{outlineFilterOnType, sectionWorkbenchOutline, false, loc.Messages.OutlineFilterOnType, loc.OutlineFilterOnTypeDescription, "true", nil},
 	{outlineSortOrder, sectionWorkbenchOutline, false, loc.Messages.OutlineSortOrder, loc.OutlineSortOrderDescription, outlineSortPosition, []string{outlineSortPosition, outlineSortName, outlineSortCategory}},
-	{searchExclude, sectionFeaturesSearch, false, loc.Messages.SearchExclude, loc.SearchExcludeDescription, "", nil},
+	{searchExclude, sectionFeaturesSearch, false, loc.Messages.FilesExclude, loc.SearchExcludeDescription, "", nil},
 	{searchUseIgnoreFiles, sectionFeaturesSearch, false, loc.Messages.SearchUseIgnoreFiles, loc.SearchUseIgnoreFilesDescription, "true", nil},
 	{searchUseGlobalIgnoreFiles, sectionFeaturesSearch, false, loc.Messages.SearchUseGlobalIgnoreFiles, loc.SearchUseGlobalIgnoreFilesDescription, "true", nil},
 	{searchSmartCase, sectionFeaturesSearch, false, loc.Messages.SearchSmartCase, loc.SearchSmartCaseDescription, "false", nil},
 	{searchCollapseResults, sectionFeaturesSearch, false, loc.Messages.SearchCollapseResults, loc.SearchCollapseResultsDescription, searchCollapseAuto, []string{searchCollapseAuto, searchCollapseExpand, searchCollapseAlways}},
 	{searchMaxResults, sectionFeaturesSearch, false, loc.Messages.SearchMaxResults, loc.SearchMaxResultsDescription, strconv.Itoa(defaultSearchMaxResults), nil},
-	{searchHistoryEnabled, sectionFeaturesSearch, false, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
+	{searchHistoryEnabled, sectionFeaturesSearch, false, loc.Messages.SearchHistory, loc.SearchHistoryEnabledDescription, "true", nil},
 	{terminalDefaultProfile, sectionFeaturesTerminal, false, loc.Messages.TerminalDefaultProfile, loc.TerminalDefaultProfileDescription, "auto", []string{"auto"}},
 	{terminalLinksEnabled, sectionFeaturesTerminal, false, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
 	{gitLineMarkers, sectionFeaturesGit, false, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
@@ -266,7 +270,7 @@ var preferences = []preference{
 	{gitAutorefresh, sectionFeaturesGit, false, loc.Messages.GitAutorefresh, loc.GitAutorefreshDescription, "true", nil},
 	{gitConfirmSync, sectionFeaturesGit, false, loc.Messages.GitConfirmSync, loc.GitConfirmSyncDescription, "true", nil},
 	{mergeActions, sectionFeaturesMerge, false, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
-	{mergeByDefault, sectionFeaturesMerge, false, loc.Messages.MergeByDefault, loc.MergeByDefaultDescription, "false", nil},
+	{mergeByDefault, sectionFeaturesMerge, false, loc.Messages.MergeEditor, loc.MergeByDefaultDescription, "false", nil},
 	{lspEnabled, sectionFeaturesLSP, false, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
 	{lspAutoStart, sectionFeaturesLSP, false, loc.Messages.LspAutoStart, loc.LspAutoStartDescription, "true", nil},
 	{lspServers, sectionFeaturesLSP, false, loc.Messages.LspServers, loc.LspServersDescription, "", nil},
@@ -320,6 +324,9 @@ func sectionPreferences(scope int, sectionID string) []preference {
 }
 
 func sectionHasPreferences(scope int, id string) bool {
+	if id == sectionApplicationPlugins {
+		return scope == userScope
+	}
 	parent, child := findSettingSection(id)
 	if child != nil {
 		return len(sectionPreferences(scope, child.id)) > 0
@@ -328,6 +335,9 @@ func sectionHasPreferences(scope int, id string) bool {
 		return len(sectionPreferences(scope, parent.id)) > 0
 	}
 	for _, sub := range parent.children {
+		if sub.id == sectionApplicationPlugins && scope == userScope {
+			return true
+		}
 		if len(sectionPreferences(scope, sub.id)) > 0 {
 			return true
 		}
@@ -418,7 +428,7 @@ func preferenceName(v string) string {
 	case outlineSortPosition:
 		return loc.OutlineOrderPosition()
 	case outlineSortName:
-		return loc.OutlineOrderName()
+		return loc.GitSortOrderName()
 	case outlineSortCategory:
 		return loc.OutlineOrderCategory()
 	case "peek":
@@ -442,6 +452,7 @@ type preferenceState struct {
 	langs                        *languages.Registry
 	themes                       *theme.Registry
 	iconThemes                   *icontheme.Registry
+	locpacks                     *locpack.Registry
 	open                         *ui.Signal[bool]
 	layers                       [2]*ui.Signal[settings.Values]
 	loadErr                      [2]error
@@ -454,7 +465,11 @@ func newPreferences(store settings.Store, root string, langs *languages.Registry
 }
 
 func newPreferencesWithIconThemes(store settings.Store, root string, langs *languages.Registry, themes *theme.Registry, iconThemes *icontheme.Registry) *preferenceState {
-	p := &preferenceState{store: store, langs: langs, themes: themes, iconThemes: iconThemes, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
+	return newPreferencesFull(store, root, langs, themes, iconThemes, nil)
+}
+
+func newPreferencesFull(store settings.Store, root string, langs *languages.Registry, themes *theme.Registry, iconThemes *icontheme.Registry, locpacks *locpack.Registry) *preferenceState {
+	p := &preferenceState{store: store, langs: langs, themes: themes, iconThemes: iconThemes, locpacks: locpacks, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
 	p.exclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.searchExclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.load(userScope, "")
@@ -465,12 +480,32 @@ func newPreferencesWithIconThemes(store settings.Store, root string, langs *lang
 func (p *preferenceState) sanitizeValues(v settings.Values) {
 	// Ignore unknown values without changing the user's configuration file.
 	for _, def := range preferences {
-		if def.key == filesExclude || def.key == searchExclude || def.key == snippetTemplates || def.key == localHistoryExclude || def.key == lspServers || def.key == editorAssociations {
+		if def.key == filesExclude || def.key == searchExclude || def.key == snippetTemplates || def.key == localHistoryExclude || def.key == lspServers || def.key == editorAssociations || def.key == formatPrefCommands || def.key == formatPrefOnSaveExclude {
 			continue // Structured settings have their own editors.
 		}
 		if x, ok := v[def.key]; ok {
 			valid := slices.Contains(def.options, x)
-			if def.key == defaultLanguage {
+			if def.key == displayLanguage {
+				if x == "system" {
+					valid = true
+				} else if norm := i18n.Normalize(x); norm != "" {
+					if norm == "zh-Hans" || norm == "en" {
+						valid = true
+						v[def.key] = norm
+					} else if p.locpacks != nil {
+						if m, ok := p.locpacks.Lookup(norm); ok {
+							valid = true
+							v[def.key] = m.Tag
+						} else if slices.Contains(i18n.Languages(), norm) {
+							valid = true
+							v[def.key] = norm
+						}
+					} else if slices.Contains(i18n.Languages(), norm) {
+						valid = true
+						v[def.key] = norm
+					}
+				}
+			} else if def.key == defaultLanguage {
 				valid = x == "plain" || (p.langs != nil && p.langs.Named(x) != nil)
 			} else if def.key == colorTheme {
 				valid = x == "system" || x == "light" || x == "dark" || (p.themes != nil && p.themes.Lookup(x) != nil)
@@ -668,14 +703,22 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 	}
 }
 
-// openAppDataDir shows the user data directory (AppData on Windows) in
+// openAppDataDir opens the user data directory (AppData on Windows) in
 // the system file manager, beside the settings stored in it.
 func (a *app) openAppDataDir() {
 	dir := a.baseStore().Dir
 	if dir == "" {
 		return
 	}
-	if err := osutil.RevealInFileManager(dir); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		a.notifyError("", err.Error(), "")
+		return
+	}
+	open := a.files.openPath
+	if open == nil {
+		open = mygo.Shell.OpenPath
+	}
+	if err := open(dir); err != nil {
 		a.notifyError("", err.Error(), "")
 	}
 }

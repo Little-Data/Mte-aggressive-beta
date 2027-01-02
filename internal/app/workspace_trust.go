@@ -13,8 +13,9 @@ import (
 )
 
 type workspaceTrustDialogRequest struct {
-	root   string
-	revoke bool
+	root      string
+	revoke    bool
+	onTrusted func()
 }
 
 type workspaceTrustManager struct {
@@ -380,7 +381,24 @@ func (a *app) pickTrustFolder(c *ui.Context, d *document, title, defaultPath str
 	}()
 }
 
+func (a *app) trustRootFor(root string) string {
+	if a == nil {
+		return root
+	}
+	if wsRoot := a.root.Peek(); wsRoot != "" && !a.isWorkspaceTrusted(wsRoot) && (root == "" || pathInside(root, wsRoot)) {
+		return wsRoot
+	}
+	if root != "" {
+		return root
+	}
+	return a.root.Peek()
+}
+
 func (a *app) promptWorkspaceTrust(root string) {
+	a.promptWorkspaceTrustWithAction(root, nil)
+}
+
+func (a *app) promptWorkspaceTrustWithAction(root string, onTrusted func()) {
 	if a == nil || a.trust == nil {
 		return
 	}
@@ -390,9 +408,14 @@ func (a *app) promptWorkspaceTrust(root string) {
 	if root == "" {
 		return
 	}
+	if onTrusted != nil && a.isWorkspaceTrusted(root) {
+		onTrusted()
+		return
+	}
 	a.trust.dialog.Set(&workspaceTrustDialogRequest{
-		root:   root,
-		revoke: a.trust.isTrusted(root),
+		root:      root,
+		revoke:    a.trust.isTrusted(root),
+		onTrusted: onTrusted,
 	})
 }
 
@@ -428,7 +451,12 @@ func (a *app) workspaceTrustDialog() {
 				}
 			},
 			action: loc.WorkspaceTrustAllow(),
-			accept: func() { a.trustWorkspace(req.root) },
+			accept: func() {
+				a.trustWorkspace(req.root)
+				if req.onTrusted != nil && a.isWorkspaceTrusted(req.root) {
+					req.onTrusted()
+				}
+			},
 		}
 	})
 }

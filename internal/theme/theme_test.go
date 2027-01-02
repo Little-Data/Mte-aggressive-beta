@@ -402,6 +402,19 @@ func TestAllEmbeddedVSCodeBuiltins(t *testing.T) {
 	if want := hcBlack.Foreground.Alpha(0.70); hcBlack.InputPlaceholder != want {
 		t.Fatalf("hc-black InputPlaceholder = %v, want %v", hcBlack.InputPlaceholder, want)
 	}
+	// Verify VS Code dropdown colors resolve from theme dropdown.* / settings.dropdown* keys.
+	if darkMod.DropdownBG != mustHex("#313131") || darkMod.DropdownFG != mustHex("#cccccc") ||
+		darkMod.DropdownBorder != mustHex("#3c3c3c") || darkMod.DropdownListBG != mustHex("#1f1f1f") ||
+		darkMod.DropdownListBorder != mustHex("#3c3c3c") {
+		t.Fatalf("dark dropdown colors mismatch: bg=%v fg=%v border=%v listBG=%v listBorder=%v",
+			darkMod.DropdownBG, darkMod.DropdownFG, darkMod.DropdownBorder, darkMod.DropdownListBG, darkMod.DropdownListBorder)
+	}
+	if lightMod.DropdownBG != mustHex("#ffffff") || lightMod.DropdownFG != mustHex("#3b3b3b") ||
+		lightMod.DropdownBorder != mustHex("#cecece") || lightMod.DropdownListBG != mustHex("#ffffff") ||
+		lightMod.DropdownListBorder != mustHex("#cecece") {
+		t.Fatalf("light dropdown colors mismatch: bg=%v fg=%v border=%v listBG=%v listBorder=%v",
+			lightMod.DropdownBG, lightMod.DropdownFG, lightMod.DropdownBorder, lightMod.DropdownListBG, lightMod.DropdownListBorder)
+	}
 }
 
 func TestBuiltinThemesLazyLoadingAndParity(t *testing.T) {

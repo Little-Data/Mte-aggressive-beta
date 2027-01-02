@@ -507,7 +507,7 @@ func (a *app) dockViewToolbarActions(activeFn func() workbenchViewID, showTermLi
 					a.themeStyle(tpHoverBG), a.whenTheme(active, tpChosenBright)).
 				Children(func() { ui.Text(label) })
 		}
-		filterBtn(0, loc.LspFilterAll())
+		filterBtn(0, loc.GitAll())
 		filterBtn(1, loc.LspFilterErrors())
 		filterBtn(2, loc.LspFilterWarnings())
 	})

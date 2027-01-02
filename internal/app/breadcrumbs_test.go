@@ -256,28 +256,28 @@ func TestBreadcrumbOpenWithSwitcher(t *testing.T) {
 	if !tt.HasExactText(loc.EditorSwitchOpenWith()) {
 		t.Fatalf("missing breadcrumbs editor switcher button: %q", tt.Texts())
 	}
-	if tt.HasExactText(loc.FilesPreview()) || tt.HasExactText(loc.FilesEditSource()) {
+	if tt.HasExactText(loc.FilesPreview()) || tt.HasExactText("编辑源码") {
 		t.Fatalf("redundant tab-bar preview/edit-source button should be removed: %q", tt.Texts())
 	}
-	if !tt.HasExactText(loc.EditorTextName()) {
-		t.Fatalf("expected current editor label %q in breadcrumbs: %q", loc.EditorTextName(), tt.Texts())
+	if !tt.HasExactText(loc.TextEditor()) {
+		t.Fatalf("expected current editor label %q in breadcrumbs: %q", loc.TextEditor(), tt.Texts())
 	}
 
 	// Click switcher and switch to Markdown Preview.
 	click(t, tt, loc.EditorSwitchOpenWith())
 	tt.Frame()
-	if !tt.HasExactText(loc.EditorMarkdownPreviewName()) || !tt.HasExactText(loc.EditorSetDefaultFor("*.md")) {
+	if !tt.HasExactText(loc.FilesMarkdownPreview()) || !tt.HasExactText(loc.EditorSetDefaultFor("*.md")) {
 		t.Fatalf("missing switcher menu items: %q", tt.Texts())
 	}
-	click(t, tt, loc.EditorMarkdownPreviewName())
+	click(t, tt, loc.FilesMarkdownPreview())
 	tt.Frame()
 	if d.peekKind() != editorMarkdownPreview {
 		t.Fatalf("expected switch to Markdown Preview, got %q", d.peekKind())
 	}
-	if !tt.HasExactText(loc.EditorMarkdownPreviewName()) {
+	if !tt.HasExactText(loc.FilesMarkdownPreview()) {
 		t.Fatalf("switcher button did not update label to Markdown Preview: %q", tt.Texts())
 	}
-	if tt.HasExactText(loc.FilesEditSource()) {
+	if tt.HasExactText("编辑源码") {
 		t.Fatalf("tab-bar Edit Source button should not appear in Markdown Preview: %q", tt.Texts())
 	}
 

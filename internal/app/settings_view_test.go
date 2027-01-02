@@ -111,7 +111,7 @@ func TestSettingsTwoLevelNavigation(t *testing.T) {
 
 	// Expanding via chevron reveals subcategories without leaving Common Settings.
 	click(t, tt, "展开 功能")
-	if !tt.HasExactText("Git") || !tt.HasExactText("合并冲突") || !tt.HasExactText("语言服务") || !tt.HasExactText("界面语言") {
+	if !tt.HasExactText("Git") || !tt.HasExactText("合并冲突") || !tt.HasExactText("语言服务") || !tt.HasExactText("显示语言") {
 		t.Fatalf("expanding chevron should keep Common Settings visible: %q", tt.Texts())
 	}
 	click(t, tt, "折叠 功能")
@@ -121,26 +121,26 @@ func TestSettingsTwoLevelNavigation(t *testing.T) {
 
 	// Selecting a parent expands its subcategories and shows all child groups.
 	click(t, tt, "功能")
-	if !tt.HasExactText("Git") || !tt.HasExactText("合并冲突") || !tt.HasExactText("语言服务") || !tt.HasExactText("搜索历史") || !tt.HasExactText("默认终端配置文件") {
+	if !tt.HasExactText("Git") || !tt.HasExactText("合并冲突") || !tt.HasExactText("语言服务") || !tt.HasExactText("搜索历史") || !tt.HasExactText("默认配置文件") {
 		t.Fatalf("selecting parent did not expand and show subcategories: %q", tt.Texts())
 	}
 
 	// Selecting a subcategory narrows the right pane to that subcategory.
 	click(t, tt, "Git")
-	if !tt.HasExactText("Git 自动提取") || tt.HasExactText("搜索历史") || tt.HasExactText("默认终端配置文件") {
+	if !tt.HasExactText("自动提取") || tt.HasExactText("搜索历史") || tt.HasExactText("默认配置文件") {
 		t.Fatalf("selecting Git subcategory did not filter settings: %q", tt.Texts())
 	}
 
 	// Searching by subcategory name matches in both Chinese and English with breadcrumbs.
 	click(t, tt, "搜索设置")
 	tt.Type("minimap")
-	if !tt.HasExactText("显示代码缩略图") || !tt.HasExactText("文本编辑器 › 代码缩略图:") {
+	if !tt.HasExactText("已启用") || !tt.HasExactText("文本编辑器 › 代码缩略图:") {
 		t.Fatalf("subcategory search failed: %q", tt.Texts())
 	}
 	click(t, tt, "清空搜索")
 	click(t, tt, "搜索设置")
 	tt.Type("lsp.enabled")
-	if !tt.HasExactText("启用语言服务器 (LSP)") || !tt.HasExactText("功能 › 语言服务:") {
+	if !tt.HasExactText("启用语言服务器") || !tt.HasExactText("功能 › 语言服务:") {
 		t.Fatalf("language server breadcrumb failed: %q", tt.Texts())
 	}
 	click(t, tt, "清空搜索")
@@ -276,6 +276,77 @@ func TestOpenSettingsJSONAndLiveReload(t *testing.T) {
 	if sample.edit.TabSize != 6 {
 		t.Fatalf("expected workspace tabSize 6 applied live, got %d", sample.edit.TabSize)
 	}
+
+	if issues := tt.Untracked(); len(issues) > 0 {
+		t.Fatal(issues)
+	}
+	if issues := tt.StaticEffects(); len(issues) > 0 {
+		t.Fatal(issues)
+	}
+}
+
+func TestSettingsDropdownVSCodeStyle(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, _ := preferenceApp(t, root, store)
+
+	tt.Key(ui.Cmd, ui.KeyComma)
+	until(t, tt, func() bool { return a.prefs.open.Peek() && tt.Focused("搜索设置") })
+
+	// Verify standard preference dropdown (files.autoSave): flush below trigger,
+	// matching width, no checkmark icon, default badge shown on default option.
+	tt.Type("files.autoSave")
+	trigger, ok := tt.AccessByRole(ui.RolePopUpButton, "自动保存")
+	if !ok {
+		t.Fatalf("missing autoSave dropdown trigger: %q", tt.Texts())
+	}
+	click(t, tt, "自动保存")
+	var panel ui.AccessInfo
+	for _, n := range tt.AccessAll() {
+		if n.Role == ui.RoleList {
+			panel = n
+		}
+	}
+	if panel.Role != ui.RoleList {
+		t.Fatalf("autoSave dropdown listbox did not open: %q", tt.Texts())
+	}
+	if tt.HasExactText("✓") {
+		t.Fatalf("settings dropdown should not display checkmark icon: %q", tt.Texts())
+	}
+	if !tt.HasExactText("默认") {
+		t.Fatalf("settings dropdown should display default badge on default option: %q", tt.Texts())
+	}
+	if panel.Bounds.X != trigger.Bounds.X || panel.Bounds.W != trigger.Bounds.W {
+		t.Fatalf("dropdown panel width/x mismatch: panel=%+v trigger=%+v", panel.Bounds, trigger.Bounds)
+	}
+	if panel.Bounds.Y != trigger.Bounds.Y+trigger.Bounds.H {
+		t.Fatalf("dropdown panel should attach flush below trigger: panel.Y=%v want %v", panel.Bounds.Y, trigger.Bounds.Y+trigger.Bounds.H)
+	}
+
+	opt, ok := tt.AccessByRole(ui.RoleListItem, "编辑器失去焦点时保存")
+	if !ok {
+		t.Fatalf("missing autoSave option: %q", tt.Texts())
+	}
+	tt.ClickAt(opt.Bounds.Center())
+	if a.pref(autoSave) != "onFocusChange" {
+		t.Fatalf("autoSave = %q, want onFocusChange", a.pref(autoSave))
+	}
+
+	// Verify long virtualized dropdown (files.defaultLanguage) also omits checkmarks.
+	click(t, tt, "清空搜索")
+	click(t, tt, "搜索设置")
+	tt.Type("files.defaultLanguage")
+	click(t, tt, "默认语言")
+	if _, ok := tt.AccessByRole(ui.RoleListItem, "纯文本"); !ok {
+		t.Fatalf("defaultLanguage dropdown listbox did not open: %q", tt.Texts())
+	}
+	if tt.HasExactText("✓") {
+		t.Fatalf("virtualized settings dropdown should not display checkmark icon: %q", tt.Texts())
+	}
+	if !tt.HasExactText("默认") {
+		t.Fatalf("defaultLanguage dropdown should display default badge: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
 
 	if issues := tt.Untracked(); len(issues) > 0 {
 		t.Fatal(issues)

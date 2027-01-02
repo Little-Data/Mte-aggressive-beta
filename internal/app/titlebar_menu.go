@@ -360,7 +360,7 @@ func (a *app) buildFileMenu(m *ui.Menu, ctx titleMenuContext) {
 
 func (a *app) buildPreferencesMenu(m *ui.Menu) {
 	m.MaxWidth(titlePrefsMaxWidth).Style(s.MinWidth(titlePrefsMinWidth))
-	a.titleMenuItem(m, loc.AppSettings(), "workbench.settings", false)
+	a.titleMenuItem(m, loc.Settings(), "workbench.settings", false)
 	a.titleMenuItem(m, loc.KeyboardShortcuts(), "workbench.keys", false)
 	m.Item(loc.Snippets()).OnClick(func() {
 		if a.canRunMenu(false) {
@@ -392,9 +392,9 @@ func (a *app) buildPreferencesMenu(m *ui.Menu) {
 			}
 		})
 	})
-	m.Item(loc.DisplayLanguage()).OnClick(func() {
+	m.Item(loc.DisplayLanguageConfigure()).OnClick(func() {
 		if a.canRunMenu(false) {
-			a.openSettingsAt(displayLanguage)
+			a.openDisplayLanguagePicker()
 		}
 	})
 	if a.baseStore().Dir != "" {

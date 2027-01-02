@@ -160,7 +160,7 @@ func TestDragCopyIntoExistingGroup(t *testing.T) {
 func TestDragCopyMarkdownPreview(t *testing.T) {
 	a, tt, original := openStatusFile(t, "guide.md", "# Guide")
 	click(t, tt, loc.EditorSwitchOpenWith())
-	click(t, tt, loc.EditorMarkdownPreviewName())
+	click(t, tt, loc.FilesMarkdownPreview())
 	dragCopyTab(tt, dragBounds(t, tt, ui.RoleTab, original).Center(), ui.Point{X: 1040, Y: 300})
 	if a.current() == original || !a.current().rendered.Peek() {
 		t.Fatal("copying a rendered tab should initially preserve its mode")
@@ -176,7 +176,7 @@ func TestDragCopyMarkdownPreview(t *testing.T) {
 		t.Fatalf("missing breadcrumbs switcher in split view: %q", tt.Texts())
 	}
 	tt.ClickAt(rightSwitcher.Center())
-	click(t, tt, loc.EditorTextName())
+	click(t, tt, loc.TextEditor())
 	tt.Type("# Updated\n\n")
 	until(t, tt, func() bool { return tt.HasExactText("Updated") })
 	views := a.tabs.viewsOf(original)

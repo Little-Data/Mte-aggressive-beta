@@ -268,7 +268,7 @@ func (a *app) keybindingList(panel ui.Element) {
 			ui.Text(loc.User()).Style(keySourceCell, a.fg(tpLink))
 			iconButton(keyResetIcon, loc.KeyReset(), func() { reset(r) }).TabStop(false)
 		} else {
-			ui.Text(loc.KeyDefault()).Style(keySourceCell, s.TextColor(muted))
+			ui.Text(loc.ProfileDefault()).Style(keySourceCell, s.TextColor(muted))
 			ui.Box().Style(s.Width(25))
 		}
 	}).Select(selected).OnActivate(edit).RowLabel(func(r keyRow) string { return loc.CmdGroup(r.group) + r.title }).

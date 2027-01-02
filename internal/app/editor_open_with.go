@@ -60,7 +60,7 @@ func (a *app) pickEditorForFile(path string, target *document, forceTextOnSelect
 	for _, spec := range available {
 		var badges []string
 		if spec.ID == defID {
-			badges = append(badges, loc.EditorBadgeDefault())
+			badges = append(badges, loc.ProfileDefault())
 		}
 		if activeID != "" && spec.ID == activeID {
 			badges = append(badges, loc.EditorBadgeActive())
@@ -113,7 +113,7 @@ func (a *app) pickDefaultEditorForPattern(pattern, path string, target *document
 	for _, spec := range available {
 		badge := ""
 		if spec.ID == defID {
-			badge = loc.EditorBadgeDefault()
+			badge = loc.ProfileDefault()
 		}
 		subtitle := ""
 		if spec.Detail != nil {

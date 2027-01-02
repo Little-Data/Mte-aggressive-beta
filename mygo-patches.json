@@ -22,6 +22,10 @@
     "third_party/mygo-version-mismatch-update.patch",
     "third_party/mygo-deb-dev-version.patch",
     "third_party/mygo-no-install-ps1.patch",
-    "third_party/mygo-drag-normal-cursor.patch", "third_party/mygo-git-deletion-wedge.patch", "third_party/mygo-scrollbars-minimap.patch"
+    "third_party/mygo-drag-normal-cursor.patch",
+    "third_party/mygo-git-deletion-wedge.patch",
+    "third_party/mygo-scrollbars-minimap.patch",
+    "third_party/mygo-scrollbar-mark-colors.patch",
+    "third_party/mygo-selection-scrollmarks.patch"
   ]
 }

@@ -20,13 +20,13 @@ func TestGitDiffViewLayoutAndRange(t *testing.T) {
 	if diff.Layout != editor.DiffSplit || !diff.Wrap || !diff.ExpandUnchanged {
 		t.Fatal("expected wrapped split view with full context")
 	}
-	for _, label := range []string{loc.GitInline(), loc.GitSplit(), loc.GitDiffLayout()} {
+	for _, label := range []string{loc.GitInline(), loc.GitSplit(), "差异布局"} {
 		if _, ok := tt.Find(label); ok {
 			t.Fatalf("%q is still a permanent control", label)
 		}
 	}
 	tab, ok := tt.AccessByRole(ui.RoleTab, d.title())
-	more, found := tt.Find(loc.SearchPreviewMore())
+	more, found := tt.Find(loc.GitMore())
 	if !ok || !found || tab.Bounds.Center().Y != more.Center().Y {
 		t.Fatal("diff actions must share the tab row", tab.Bounds, more)
 	}
@@ -53,7 +53,7 @@ func TestGitDiffViewLayoutAndRange(t *testing.T) {
 	if r, active := diff.SelectedLines(); !active || r != selection {
 		t.Fatalf("switching layout lost the selection: %+v", r)
 	}
-	click(t, tt, loc.SearchPreviewMore())
+	click(t, tt, loc.GitMore())
 	menu := openMenuLabels(tt)
 	i := slices.Index(menu, loc.GitUnstageLines())
 	if i < 0 || !slices.Contains(menu, loc.GitUnstageChanges()) || slices.Contains(menu, loc.GitStageChanges()) {

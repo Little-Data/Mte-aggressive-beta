@@ -348,7 +348,7 @@ func (a *app) bindEditorFileDropPainter(el ui.Element, g *editorGroup, d *docume
 		return nil
 	}
 	c := ui.Current()
-	sticky := &editorStickyTracker{langs: a.langs}
+	sticky := &editorStickyTracker{getLangs: a.registry}
 	currentStickyH := func() float32 {
 		if d.edit == nil || d.buffer == nil {
 			return 0

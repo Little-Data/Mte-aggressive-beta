@@ -147,7 +147,7 @@ func TestGitSyncHTTPAskpassEndToEnd(t *testing.T) {
 	a, tt := sourceApp(t, root)
 	until(t, tt, func() bool { return a.git.Peek() != nil && a.git.Peek().Ahead == 1 })
 	click(t, tt, loc.GitSyncChanges())
-	click(t, tt, loc.GitOk())
+	click(t, tt, loc.QuickPickConfirm())
 
 	// Pull prompts once for username and once for password; Push reuses them via syncWithCachedAskpass.
 	until(t, tt, func() bool {

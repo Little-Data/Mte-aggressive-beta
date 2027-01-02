@@ -13,7 +13,7 @@ import (
 func fileAndNavigationKeys() []keySpec {
 	var specs []keySpec
 	add := func(group, id, title, alias string, key hotkey) {
-		spec := keySpec{id: id, group: group, title: title, when: loc.KeyWorkbench(), aliases: alias}
+		spec := keySpec{id: id, group: group, title: title, when: loc.Workbench(), aliases: alias}
 		if !key.first.IsZero() {
 			spec.defaults = []hotkey{key}
 		}

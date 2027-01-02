@@ -3,8 +3,6 @@ package settings
 import (
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -242,52 +240,4 @@ func JoinCommandArgs(args []string) string {
 		}
 	}
 	return strings.Join(parts, " ")
-}
-
-// FormatPolicy records per-project formatter tool approvals outside project
-// directories so project-local or workspace-configured formatters require
-// explicit user consent once per exact (root, executable, args) tuple.
-type FormatPolicy struct {
-	Approved []string `json:"approved,omitempty"`
-}
-
-func (p FormatPolicy) Clone() FormatPolicy {
-	return FormatPolicy{Approved: slices.Clone(p.Approved)}
-}
-
-func (p FormatPolicy) IsApproved(record string) bool {
-	return record != "" && slices.Contains(p.Approved, record)
-}
-
-func (p *FormatPolicy) Approve(record string) bool {
-	if record == "" || slices.Contains(p.Approved, record) {
-		return false
-	}
-	p.Approved = append(p.Approved, record)
-	return true
-}
-
-func (s Store) LoadFormatPolicy() (FormatPolicy, error) {
-	if s.Dir == "" {
-		return FormatPolicy{}, nil
-	}
-	data, err := readData(filepath.Join(s.Dir, "format-policy.json"))
-	if os.IsNotExist(err) {
-		return FormatPolicy{}, nil
-	}
-	if err != nil {
-		return FormatPolicy{}, err
-	}
-	var policy FormatPolicy
-	if err := json.Unmarshal(data, &policy); err != nil {
-		return FormatPolicy{}, err
-	}
-	return policy, nil
-}
-
-func (s Store) SaveFormatPolicy(policy FormatPolicy) error {
-	if s.Dir == "" {
-		return os.ErrInvalid
-	}
-	return writeJSON(filepath.Join(s.Dir, "format-policy.json"), policy)
 }

@@ -88,6 +88,11 @@ func spawnDetachedGUI(exe string, args []string, workingDir string) (cliChildHan
 func runCLIIfNeeded(args []string) (handled bool, exitCode int) {
 	deps := defaultCLIRuntimeDeps()
 	wd, _ := deps.getwd()
+	// Pass nil streams so runPluginCLISubcommand binds os.Stdout/os.Stderr
+	// AFTER attachCLIStreams() attaches the parent console on Windows.
+	if ok, code := runPluginCLISubcommand(args, wd, nil, nil); ok {
+		return true, code
+	}
 	req, err := parseCLIArgs(args, wd)
 	if err != nil {
 		cleanup := attachCLIStreams()

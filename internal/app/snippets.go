@@ -69,13 +69,24 @@ func (p *preferenceState) customSnippets(scope int) ([]snippetTemplate, bool) {
 }
 
 func (p *preferenceState) snippetsFor(lang *editor.Language) []snippetTemplate {
+	return p.snippetsForWithPlugins(lang, nil)
+}
+
+func (p *preferenceState) snippetsForWithPlugins(lang *editor.Language, pluginTemplates []snippetTemplate) []snippetTemplate {
 	mode := snippetLanguage(lang)
 	byPrefix := make(map[string]snippetTemplate)
-	// Workspace templates override user templates. Within each layer a
-	// language-specific template takes precedence over a global one.
+	// Priority (highest to lowest): workspaceScope > userScope > enabled plugins > builtInSnippets.
+	// Within each layer a language-specific template takes precedence over "*".
 	for _, tmpl := range builtInSnippets {
 		if tmpl.Language == mode {
 			byPrefix[tmpl.Prefix] = tmpl
+		}
+	}
+	for _, name := range []string{"*", mode} {
+		for _, tmpl := range pluginTemplates {
+			if tmpl.Language == name && tmpl.validPrefix() && tmpl.validBody() {
+				byPrefix[tmpl.Prefix] = tmpl
+			}
 		}
 	}
 	for _, scope := range []int{userScope, workspaceScope} {
@@ -126,7 +137,11 @@ func (a *app) configureSnippets() { a.openSettingsAt(snippetTemplates) }
 
 func (a *app) pickSnippet(d *document) {
 	st := d.edit
-	snippets := a.prefs.snippetsFor(st.Buffer.Language())
+	var pluginSnips []snippetTemplate
+	if a.plugins != nil {
+		pluginSnips = a.plugins.snippetSnapshot()
+	}
+	snippets := a.prefs.snippetsForWithPlugins(st.Buffer.Language(), pluginSnips)
 	var items []pickItem
 	for _, t := range snippets {
 		line, _, _ := strings.Cut(t.Body, "\n")

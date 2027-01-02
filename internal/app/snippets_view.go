@@ -91,7 +91,7 @@ func (a *app) snippetEditor(scope int) {
 			ui.Row().Style(fixedRow, s.Gap(8)).Children(func() {
 				in := ui.TextInputBase(prefix).Placeholder(loc.SnippetPrefix())
 				in.Label(loc.SnippetPrefix()).Style(a.themeStyle(tpPickInput), flex, s.Width(0), s.Radius(3)).Focus()
-				ui.SelectNamed(mode, append([]string{"*"}, languageOptions(a.registry())...), snippetModeName).
+				a.settingsSelect(mode, append([]string{"*"}, languageOptions(a.registry())...), snippetModeName, settingsSelectConfig{}).
 					Label(loc.StatusLanguage()).Style(s.Width(156), s.Height(26))
 			})
 			ui.TextArea(body).Lines(3, 6).Placeholder("print(${1:value})$0").Label(loc.SnippetBody()).

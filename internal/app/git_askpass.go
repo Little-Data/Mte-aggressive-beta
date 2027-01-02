@@ -215,11 +215,11 @@ func (a *app) gitAskpassDialog() {
 							s.Background(s.Palette.Surface), s.TextColor(ink),
 							s.Hover(s.Background(s.Palette.SurfaceHover))).
 						Children(func() { ui.Text(loc.Cancel()).Style(single) })
-					ui.ButtonBase().Label(loc.GitOk()).OnClick(func() { finish(value.Peek(), true) }).
+					ui.ButtonBase().Label(loc.QuickPickConfirm()).OnClick(func() { finish(value.Peek(), true) }).
 						Style(s.Height(25), s.PaddingX(12), s.Radius(4), s.FontSize(12),
 							s.Background(blue), s.TextColor(s.Palette.AccentText),
 							s.Hover(s.Background(s.Palette.AccentHover))).
-						Children(func() { ui.Text(loc.GitOk()).Style(single) })
+						Children(func() { ui.Text(loc.QuickPickConfirm()).Style(single) })
 				})
 			})
 		})

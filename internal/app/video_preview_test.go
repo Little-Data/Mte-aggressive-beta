@@ -470,8 +470,8 @@ func TestVideoPreviewRegistryAndSession(t *testing.T) {
 
 	// 2. Reopen Editor With -> Text Editor closes the video player and shows binary notice.
 	c.Post(func() { a.pickEditorForTab(a.current()) })
-	until(t, tt, func() bool { return tt.HasText(loc.EditorVideoPreviewName()) && tt.HasText(loc.EditorTextName()) })
-	click(t, tt, loc.EditorTextName())
+	until(t, tt, func() bool { return tt.HasText(loc.FilesVideoPreview()) && tt.HasText(loc.TextEditor()) })
+	click(t, tt, loc.TextEditor())
 	until(t, tt, func() bool { return a.current().peekKind() == editorBinaryNotice })
 	if !firstEng.isClosed() {
 		t.Fatal("reopening video tab as text editor must close the replaced video player")
@@ -479,8 +479,8 @@ func TestVideoPreviewRegistryAndSession(t *testing.T) {
 
 	// 3. Clicking Open Anyway -> Video Preview restores video preview.
 	click(t, tt, loc.EditorOpenAnyway())
-	until(t, tt, func() bool { return tt.HasText(loc.EditorVideoPreviewName()) })
-	click(t, tt, loc.EditorVideoPreviewName())
+	until(t, tt, func() bool { return tt.HasText(loc.FilesVideoPreview()) })
+	click(t, tt, loc.FilesVideoPreview())
 	until(t, tt, func() bool {
 		return a.current().peekKind() == editorVideoPreview && a.current().video.player.Peek() != nil
 	})

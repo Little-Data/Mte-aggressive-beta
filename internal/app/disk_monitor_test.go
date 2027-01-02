@@ -112,7 +112,7 @@ func TestExternalReloadAndDeletedFile(t *testing.T) {
 		t.Fatal("must retain local copy of deleted file")
 	}
 	a.saveDialog = func(string) (string, error) { return d.path, nil }
-	click(t, tt, loc.DiskSaveCopy())
+	click(t, tt, loc.SaveAs())
 	until(t, tt, func() bool { return !d.saving.Peek() && !d.modified() })
 	checkBytes(t, d, "\ufeffXafter\r\n")
 }

@@ -234,7 +234,7 @@ func (a *app) statusGitView() {
 			})
 			ui.ButtonBase().Style(a.themeStyle(tpStatusAction), s.NoShrink(false), s.MinWidth(0), s.MaxWidth(200)).
 				Label(loc.SwitchGitBranch()).
-				Tooltip(loc.SwitchBranch()).
+				Tooltip(loc.GitSwitchBranch()).
 				OnClick(func() {
 					if a.scm.running.Peek() != "" {
 						return

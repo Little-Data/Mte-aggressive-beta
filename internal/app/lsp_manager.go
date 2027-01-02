@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -269,6 +270,7 @@ type lspManager struct {
 	failedPrograms    map[string]bool
 	offeredInstalls   map[string]bool
 	offeredApprovals  map[string]bool
+	pluginLSPByLang   map[string]map[string]bool
 	peekCache         *lspPeekBufferCache
 	hoverInDiagCard   bool
 
@@ -374,20 +376,9 @@ func (m *lspManager) mayAutoStart(a *app, spec *resolvedLSPServer) bool {
 	if m.policy.IsDisabled(spec.root) || m.policy.IsIgnored(spec.root) {
 		return false
 	}
-	if m.policy.IsApproved(spec.root, spec.approvalRecord()) {
-		return true
-	}
-	// Security boundary:
-	// 1. Never silently execute binaries or plugins located inside the project
-	//    directory (e.g. node_modules/.bin, .venv/bin, project Vue plugins) or
-	//    commands overridden by workspace settings without explicit approval.
-	if spec.fromProject || spec.fromWorkspaceConfig {
-		return false
-	}
-	// 2. Never silently start even a global PATH language server in an
-	//    untrusted workspace, because global servers (e.g. rust-analyzer,
-	//    typescript-language-server, vtsls, svelteserver) execute workspace
-	//    build scripts, proc-macros, plugins, or project tsserver.js.
+	// Single security boundary: Workspace Trust. Once a workspace is trusted,
+	// global, project-local, workspace-configured, and plugin LSP servers are
+	// all allowed to auto-start.
 	if !a.isWorkspaceTrusted(spec.root) {
 		return false
 	}
@@ -494,10 +485,10 @@ func (m *lspManager) onWorkspaceTrustChanged(a *app) {
 	changed := false
 	hadDiags := m.hasDiagnostics()
 
-	// 1. Stop any running servers whose root is no longer trusted (unless
-	//    explicitly approved per-command in lsp-policy.json).
+	// 1. Stop any running servers whose root is no longer trusted.
+	var refreshDiagURIs []string
 	for key, srv := range m.servers {
-		if srv.spec == nil || m.mayAutoStart(a, srv.spec) || m.policy.IsApproved(srv.spec.root, srv.spec.approvalRecord()) {
+		if srv.spec == nil || a.isWorkspaceTrusted(srv.spec.root) {
 			continue
 		}
 		for _, b := range m.models {
@@ -509,21 +500,25 @@ func (m *lspManager) onWorkspaceTrustChanged(a *app) {
 			if idx := slices.Index(b.auxServers, srv); idx >= 0 {
 				b.auxServers = slices.Delete(b.auxServers, idx, idx+1)
 				b.pendingAux = append(b.pendingAux, srv.spec)
+				if b.uri != "" {
+					refreshDiagURIs = append(refreshDiagURIs, b.uri)
+				}
 			}
 			if b.server == srv {
 				b.server = nil
 				b.pendingSpec = srv.spec
 				b.needsApproval = true
-				for d := range a.tabs.views {
-					if d.textModel == b.model && d.edit != nil {
-						applyEditorDiagnostics(d, nil)
-					}
+				if b.uri != "" {
+					refreshDiagURIs = append(refreshDiagURIs, b.uri)
 				}
 			}
 		}
 		m.stopServerAsync(srv)
 		delete(m.servers, key)
 		changed = true
+	}
+	for _, uri := range refreshDiagURIs {
+		m.applyDiagnosticsToViews(a, uri)
 	}
 
 	// 2. Wake pending models that are now permitted under the updated trust state.
@@ -599,12 +594,21 @@ func (m *lspManager) attachCompanionToBinding(a *app, b *lspModelBinding, compSp
 	b.companionServer = compSrv
 }
 
+func (m *lspManager) trustRootFor(a *app, root string) string {
+	return a.trustRootFor(root)
+}
+
 func (m *lspManager) approveAndStart(a *app, spec *resolvedLSPServer) {
 	if a == nil || spec == nil || !m.enabled(a) {
 		return
 	}
-	record := spec.approvalRecord()
-	changed := m.policy.Approve(spec.root, record)
+	if !a.isWorkspaceTrusted(spec.root) {
+		// Never silently grant Workspace Trust from an LSP enable action;
+		// always show the standard Workspace Trust confirmation dialog.
+		a.promptWorkspaceTrust(m.trustRootFor(a, spec.root))
+		return
+	}
+	changed := m.policy.Enable(spec.root)
 	delete(m.failedPrograms, pathutil.Spelling(spec.command[0]))
 	srv := m.ensureServer(a, spec)
 	for _, b := range m.models {
@@ -622,18 +626,26 @@ func (m *lspManager) approveAndStart(a *app, spec *resolvedLSPServer) {
 			b.server = srv
 			m.attachModelToServer(a, b, srv)
 			if comp != nil {
-				if m.policy.Approve(comp.root, comp.approvalRecord()) {
-					changed = true
+				if a.isWorkspaceTrusted(comp.root) {
+					if m.policy.Enable(comp.root) {
+						changed = true
+					}
+					delete(m.failedPrograms, pathutil.Spelling(comp.command[0]))
+					m.attachCompanionToBinding(a, b, comp)
+				} else {
+					b.pendingCompanion = comp
 				}
-				delete(m.failedPrograms, pathutil.Spelling(comp.command[0]))
-				m.attachCompanionToBinding(a, b, comp)
 			}
 			for _, aux := range auxSpecs {
-				if m.policy.Approve(aux.root, aux.approvalRecord()) {
-					changed = true
+				if a.isWorkspaceTrusted(aux.root) {
+					if m.policy.Enable(aux.root) {
+						changed = true
+					}
+					delete(m.failedPrograms, pathutil.Spelling(aux.command[0]))
+					m.attachAuxToBinding(a, b, aux)
+				} else {
+					b.pendingAux = append(b.pendingAux, aux)
 				}
-				delete(m.failedPrograms, pathutil.Spelling(aux.command[0]))
-				m.attachAuxToBinding(a, b, aux)
 			}
 		}
 	}
@@ -657,9 +669,7 @@ func (m *lspManager) disableProject(a *app, root string) {
 	if root == "" {
 		return
 	}
-	if m.policy.Disable(root, func(rec string) bool {
-		return lspApprovalBelongsToRoot(rec, root)
-	}) {
+	if m.policy.Disable(root) {
 		m.savePolicyAsync()
 	}
 	hadDiags := m.hasDiagnostics()
@@ -716,8 +726,12 @@ func (m *lspManager) onInstallCompleted(a *app, plan *lspInstallPlan) {
 	delete(m.offeredInstalls, plan.serverName)
 	// Clear failure records so newly installed servers can be probed cleanly.
 	clear(m.failedPrograms)
+	var pluginServers []builtinLSPServer
+	if a.plugins != nil {
+		pluginServers = a.plugins.lspServerSnapshot()
+	}
 	var affected []*lspModelBinding
-	srvDef, hasDef := builtinServerNamed(plan.serverName)
+	srvDef, hasDef := mergedServerNamed(plan.serverName, pluginServers)
 	for _, b := range m.models {
 		if b.server != nil && b.server.state == lspStateReady {
 			continue
@@ -990,6 +1004,214 @@ func (m *lspManager) detachBinding(a *app, b *lspModelBinding) {
 	m.bump()
 }
 
+func buildPluginLSPByLang(servers []builtinLSPServer) map[string]map[string]bool {
+	out := make(map[string]map[string]bool)
+	for _, srv := range servers {
+		fp := pluginLSPFingerprint(srv)
+		if fp == "" {
+			continue
+		}
+		for _, langID := range srv.languages {
+			if langID == "" {
+				continue
+			}
+			if out[langID] == nil {
+				out[langID] = make(map[string]bool)
+			}
+			out[langID][fp] = true
+		}
+	}
+	return out
+}
+
+func (m *lspManager) seedPluginLSPState(a *app) {
+	if m == nil {
+		return
+	}
+	var servers []builtinLSPServer
+	if a != nil && a.plugins != nil {
+		servers = a.plugins.lspServerSnapshot()
+	}
+	m.pluginLSPByLang = buildPluginLSPByLang(servers)
+}
+
+// syncPluginServers stops any running LSP sessions contributed by plugins that
+// have been disabled, uninstalled, or modified on dev reload, clears stale
+// pending/install entries, and detaches bindings whose language's plugin LSP
+// set changed so the subsequent reconcile(a) re-probes them cleanly.
+func (m *lspManager) syncPluginServers(a *app) {
+	if m == nil {
+		return
+	}
+	var activeServers []builtinLSPServer
+	if a != nil && a.plugins != nil {
+		activeServers = a.plugins.lspServerSnapshot()
+	}
+	activePluginIDs := make(map[string]bool)
+	if a != nil && a.plugins != nil {
+		if reg := a.plugins.registry(); reg != nil {
+			for _, p := range reg.EnabledPlugins() {
+				activePluginIDs[p.ID()] = true
+			}
+		}
+	}
+	activeFingerprints := make(map[string]bool, len(activeServers))
+	for _, srv := range activeServers {
+		if fp := pluginLSPFingerprint(srv); fp != "" {
+			activeFingerprints[fp] = true
+		}
+	}
+	pluginSpecActive := func(spec *resolvedLSPServer) bool {
+		if spec == nil || spec.pluginID == "" {
+			return true
+		}
+		if !activePluginIDs[spec.pluginID] {
+			return false
+		}
+		if spec.pluginFingerprint != "" {
+			return activeFingerprints[spec.pluginFingerprint]
+		}
+		return true
+	}
+
+	nextByLang := buildPluginLSPByLang(activeServers)
+	prevByLang := m.pluginLSPByLang
+	m.pluginLSPByLang = nextByLang
+
+	hadDiags := m.hasDiagnostics()
+	changed := false
+	stopped := make(map[*lspManagedServer]bool)
+
+	for key, srv := range m.servers {
+		if srv == nil || srv.spec == nil || srv.spec.pluginID == "" {
+			continue
+		}
+		if pluginSpecActive(srv.spec) {
+			continue
+		}
+		stopped[srv] = true
+		delete(m.servers, key)
+		if len(srv.spec.command) > 0 {
+			delete(m.failedPrograms, pathutil.Spelling(srv.spec.command[0]))
+		}
+		delete(m.offeredInstalls, srv.spec.name)
+		m.stopServerAsync(srv)
+		changed = true
+	}
+
+	// Clear failedPrograms and offeredInstalls for any language whose plugin
+	// LSP definitions changed so fixed dev plugins can be re-probed cleanly.
+	langChanged := make(map[string]bool)
+	if prevByLang != nil {
+		for lang, prevSet := range prevByLang {
+			if !maps.Equal(prevSet, nextByLang[lang]) {
+				langChanged[lang] = true
+			}
+		}
+		for lang, nextSet := range nextByLang {
+			if !maps.Equal(prevByLang[lang], nextSet) {
+				langChanged[lang] = true
+			}
+		}
+	}
+	if len(langChanged) > 0 {
+		clear(m.failedPrograms)
+		clear(m.offeredInstalls)
+	}
+
+	var toReprobe []*textModel
+	for model, b := range m.models {
+		if b == nil {
+			continue
+		}
+		bindingAffected := stopped[b.server] || stopped[b.companionServer]
+		if !bindingAffected {
+			for _, aux := range b.auxServers {
+				if stopped[aux] {
+					bindingAffected = true
+					break
+				}
+			}
+		}
+		if !bindingAffected && b.pendingSpec != nil && !pluginSpecActive(b.pendingSpec) {
+			bindingAffected = true
+		}
+		if !bindingAffected {
+			for _, aux := range b.pendingAux {
+				if !pluginSpecActive(aux) {
+					bindingAffected = true
+					break
+				}
+			}
+		}
+		if !bindingAffected && b.install != nil && b.install.pluginID != "" && (!activePluginIDs[b.install.pluginID] || langChanged[b.langID]) {
+			bindingAffected = true
+		}
+		if !bindingAffected && langChanged[b.langID] {
+			// Bounce bindings when plugin LSP definitions for this document's
+			// language changed (covers both auto-selected primaries and newly
+			// added/updated plugin auxiliary linters alongside configured servers).
+			bindingAffected = true
+		}
+		if bindingAffected {
+			toReprobe = append(toReprobe, model)
+		}
+	}
+
+	detachedModels := make(map[*textModel]bool, len(toReprobe))
+	for _, model := range toReprobe {
+		b := m.models[model]
+		if b == nil {
+			continue
+		}
+		detachedModels[model] = true
+		m.detachBinding(a, b)
+		b.pendingSpec = nil
+		b.pendingCompanion = nil
+		b.pendingAux = nil
+		b.needsApproval = false
+		b.projectDisabled = false
+		b.missingCmd = ""
+		b.unsupportedReason = ""
+		b.install = nil
+		delete(m.models, model)
+		changed = true
+	}
+
+	if (len(stopped) > 0 || len(detachedModels) > 0) && a != nil {
+		// Refresh editor diagnostics, inlays, highlights, and semantic tokens
+		// for open views whose plugin server stopped or detached.
+		seenURI := make(map[string]bool)
+		for d := range a.tabs.views {
+			if d == nil || d.edit == nil || d.diff != nil {
+				continue
+			}
+			if detachedModels[d.textModel] {
+				d.setLSPInlays(nil)
+				d.setLSPHighlights(nil)
+				if len(d.edit.SemanticTokens) > 0 {
+					d.edit.SemanticTokens = nil
+					d.edit.Refresh()
+				}
+			}
+			if d.path != "" && len(stopped) > 0 {
+				uri := lsp.FileURI(d.path)
+				if !seenURI[uri] {
+					seenURI[uri] = true
+					m.applyDiagnosticsToViews(a, uri)
+				}
+			}
+		}
+	}
+
+	if changed {
+		m.bump()
+		if hadDiags {
+			m.bumpDiagnostics()
+		}
+	}
+}
+
 func (m *lspManager) probeBinding(a *app, b *lspModelBinding) {
 	m.nextTicket++
 	ticket := m.nextTicket
@@ -1000,6 +1222,10 @@ func (m *lspManager) probeBinding(a *app, b *lspModelBinding) {
 	langID := b.langID
 	configs := a.prefs.lspServersFor(workspaceScope)
 	wsConfigs := a.prefs.lspServerLayer(workspaceScope)
+	var pluginServers []builtinLSPServer
+	if a.plugins != nil {
+		pluginServers = a.plugins.lspServerSnapshot()
+	}
 	failedSnapshot := make(map[string]bool, len(m.failedPrograms))
 	for k, v := range m.failedPrograms {
 		failedSnapshot[k] = v
@@ -1007,7 +1233,7 @@ func (m *lspManager) probeBinding(a *app, b *lspModelBinding) {
 
 	go func() {
 		env := m.env()
-		res := resolveLSPServerDetailed(wsRoot, filePath, langID, configs, wsConfigs, env, failedSnapshot)
+		res := resolveLSPServerWithPlugins(wsRoot, filePath, langID, configs, wsConfigs, env, failedSnapshot, pluginServers)
 		m.post(func() {
 			if m.epoch != epoch {
 				return
@@ -1057,7 +1283,11 @@ func (m *lspManager) probeBinding(a *app, b *lspModelBinding) {
 				cur.pendingCompanion = res.companion
 				cur.pendingAux = res.auxServers
 				cur.needsApproval = true
-				m.offerApproval(a, spec)
+				offerSpec := spec
+				if m.mayAutoStart(a, spec) && res.companion != nil && !m.mayAutoStart(a, res.companion) {
+					offerSpec = res.companion
+				}
+				m.offerApproval(a, offerSpec)
 				m.bump()
 				return
 			}
@@ -1096,24 +1326,45 @@ func (m *lspManager) offerApproval(a *app, spec *resolvedLSPServer) {
 	if a == nil || spec == nil || m.policy.Excludes(spec.root) {
 		return
 	}
-	rec := spec.approvalRecord()
-	if m.offeredApprovals[rec] {
+	if !a.isWorkspaceTrusted(spec.root) {
+		trustRoot := m.trustRootFor(a, spec.root)
+		if trustRoot == "" {
+			return
+		}
+		offerID := "trust:" + pathutil.Spelling(trustRoot)
+		if m.offeredApprovals[offerID] {
+			return
+		}
+		m.offeredApprovals[offerID] = true
+		folder := filepath.Base(trustRoot)
+		if folder == "" || folder == "." {
+			folder = trustRoot
+		}
+		m.showToast(a, ui.Toast{
+			ID:          "workspace-trust:" + pathutil.Spelling(trustRoot),
+			Title:       loc.WorkspaceTrustTitle(folder),
+			Description: loc.WorkspaceTrustHeaderRestrictedSubtitle(),
+			Type:        "info",
+			Action:      loc.WorkspaceTrustEnableAction(),
+			Timeout:     15 * time.Second,
+			OnAction:    func() { a.promptWorkspaceTrust(trustRoot) },
+		})
 		return
 	}
-	m.offeredApprovals[rec] = true
+	offerID := pathutil.Spelling(spec.root) + "|" + spec.name
+	if m.offeredApprovals[offerID] {
+		return
+	}
+	m.offeredApprovals[offerID] = true
 	project := filepath.Base(spec.root)
 	if project == "" || project == "." {
 		project = spec.root
 	}
-	desc := loc.LspOfferTrust()
-	if spec.fromProject || spec.fromWorkspaceConfig {
-		desc = loc.LspOfferProjectBinary()
-	}
 	specCopy := spec
 	m.showToast(a, ui.Toast{
-		ID:          "lsp-approve:" + rec,
+		ID:          "lsp-approve:" + offerID,
 		Title:       loc.LspOfferTitle(project, spec.name),
-		Description: desc,
+		Description: loc.LspOfferTrust(),
 		Type:        "info",
 		Action:      loc.LspEnable(),
 		Timeout:     15 * time.Second,
@@ -1141,7 +1392,7 @@ func (m *lspManager) offerMissingOrUnsupported(a *app, b *lspModelBinding, wsRoo
 		plan := *b.install
 		if plan.available() {
 			desc := plan.commandLine()
-			if b.unsupportedReason != "" {
+			if b.unsupportedReason != "" && plan.pluginID == "" {
 				desc = b.unsupportedReason
 			}
 			m.showToast(a, ui.Toast{
@@ -1921,10 +2172,14 @@ func (m *lspManager) tryFallbackAfterFailure(a *app, srv *lspManagedServer) {
 	if len(affected) == 0 {
 		return
 	}
-	// Check whether any bound language has an alternative built-in server.
+	// Check whether any bound language has an alternative plugin or built-in server.
+	var pluginServers []builtinLSPServer
+	if a.plugins != nil {
+		pluginServers = a.plugins.lspServerSnapshot()
+	}
 	hasAlt := false
 	for _, b := range affected {
-		if len(builtinAutoServersForLanguage(b.langID)) > 1 || isTypeScriptLanguageID(b.langID) {
+		if len(mergedAutoServersForLanguage(b.langID, pluginServers)) > 1 || isTypeScriptLanguageID(b.langID) {
 			hasAlt = true
 			break
 		}

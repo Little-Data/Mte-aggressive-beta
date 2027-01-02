@@ -2,7 +2,6 @@ package theme
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +9,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui/editor"
+
+	"mte/internal/osutil"
 )
 
 const maxThemeFileBytes = 256 << 10 // 256 KiB
@@ -26,9 +27,15 @@ type Registry struct {
 // New constructs a Registry with built-in light and dark themes plus any
 // valid theme JSON files found in <configDir>/themes/*.json.
 func New(configDir string) (*Registry, []error) {
+	return NewWithPlugins(configDir, nil)
+}
+
+// NewWithPlugins constructs a Registry with priority:
+// user (<configDir>/themes/*.json) > pluginFiles > built-in themes.
+func NewWithPlugins(configDir string, pluginFiles []File) (*Registry, []error) {
 	reg := &Registry{
-		order:   make([]string, 0, len(builtinMetas)),
-		metas:   make(map[string]Meta, len(builtinMetas)),
+		order:   make([]string, 0, len(builtinMetas)+len(pluginFiles)),
+		metas:   make(map[string]Meta, len(builtinMetas)+len(pluginFiles)),
 		files:   make(map[string]File),
 		builtin: make(map[string]bool, len(builtinMetas)),
 	}
@@ -37,6 +44,7 @@ func New(configDir string) (*Registry, []error) {
 		reg.metas[m.ID] = m
 		reg.builtin[m.ID] = true
 	}
+	reg.RegisterPluginFiles(pluginFiles)
 	if strings.TrimSpace(configDir) == "" {
 		return reg, nil
 	}
@@ -68,18 +76,48 @@ func New(configDir string) (*Registry, []error) {
 	return reg, errs
 }
 
+// RegisterPluginFiles registers color themes contributed by enabled plugins.
+// Plugins cannot overwrite built-in themes ("light", "dark", "system", or their aliases).
+func (r *Registry) RegisterPluginFiles(files []File) {
+	if r == nil {
+		return
+	}
+	for _, f := range files {
+		id := strings.TrimSpace(f.ID)
+		if id == "" || r.isReservedBuiltinID(id) {
+			continue
+		}
+		f.ID = id
+		r.Register(f)
+	}
+}
+
+func (r *Registry) isReservedBuiltinID(id string) bool {
+	norm := strings.ToLower(strings.TrimSpace(id))
+	norm = strings.TrimPrefix(norm, "./")
+	norm = strings.TrimSuffix(norm, ".json")
+	norm = strings.ReplaceAll(norm, "_", "-")
+	switch norm {
+	case "system",
+		"mte-light", "light-modern", "light-plus", "light-vs",
+		"mte-dark", "dark-modern", "dark-plus", "dark-vs":
+		return true
+	}
+	if r.builtin[id] {
+		return true
+	}
+	for bid := range r.builtin {
+		if strings.EqualFold(bid, id) || strings.EqualFold(bid, norm) {
+			return true
+		}
+	}
+	return false
+}
+
 func readThemeFile(path string) (File, error) {
-	file, err := os.Open(path)
+	data, err := osutil.ReadRegularFileLimited(path, maxThemeFileBytes)
 	if err != nil {
 		return File{}, fmt.Errorf("%s: %w", filepath.Base(path), err)
-	}
-	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxThemeFileBytes+1))
-	if err != nil {
-		return File{}, fmt.Errorf("%s: %w", filepath.Base(path), err)
-	}
-	if len(data) > maxThemeFileBytes {
-		return File{}, fmt.Errorf("%s: exceeds %d byte limit", filepath.Base(path), maxThemeFileBytes)
 	}
 	f, err := ParseFile(data)
 	if err != nil {

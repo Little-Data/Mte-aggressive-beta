@@ -13,12 +13,16 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"mte/internal/osutil"
 )
 
 const (
-	maxManifestBytes  = 4 << 20  // 4 MiB for package.json / icon-theme JSON
-	maxArchiveBytes   = 64 << 20 // 64 MiB cap for external .vsix / .zip archives
-	materialJSONInZip = "dist/material-icons.json"
+	maxManifestBytes    = 4 << 20  // 4 MiB for package.json / icon-theme JSON
+	maxArchiveBytes     = 64 << 20 // 64 MiB cap for external .vsix / .zip archives
+	maxArchiveJSONFiles = 64       // Max icon-theme JSON manifests scanned per archive/dir
+	maxArchiveReadBytes = 32 << 20 // Cumulative uncompressed manifest bytes per scan
+	materialJSONInZip   = "dist/material-icons.json"
 )
 
 type sourceKind int
@@ -49,16 +53,30 @@ type Registry struct {
 	loaded map[string]*Theme
 }
 
+// ExternalEntry describes a plugin-contributed VS Code icon theme.
+type ExternalEntry struct {
+	Meta        Meta
+	DirOrFile   string
+	JSONRelPath string // Empty when DirOrFile is a directory/archive to scan
+	IsArchive   bool
+}
+
 // New constructs a Registry with the three built-in file icon themes
 // (Material Icon Theme, Minimal, None) plus any valid VS Code icon theme
 // extensions (.vsix, .zip, or unpacked folders) found in <configDir>/icon-themes/.
 func New(configDir string, materialZip []byte) (*Registry, []error) {
+	return NewWithPlugins(configDir, materialZip, nil)
+}
+
+// NewWithPlugins constructs a Registry with priority:
+// user (<configDir>/icon-themes/) > pluginThemes > built-in icon themes.
+func NewWithPlugins(configDir string, materialZip []byte, pluginThemes []ExternalEntry) (*Registry, []error) {
 	reg := &Registry{
 		configDir:   strings.TrimSpace(configDir),
 		materialZip: materialZip,
-		order:       make([]string, 0, 8),
-		metas:       make(map[string]Meta, 8),
-		sources:     make(map[string]entrySource, 8),
+		order:       make([]string, 0, 8+len(pluginThemes)),
+		metas:       make(map[string]Meta, 8+len(pluginThemes)),
+		sources:     make(map[string]entrySource, 8+len(pluginThemes)),
 		loaded:      make(map[string]*Theme, 4),
 	}
 
@@ -86,11 +104,141 @@ func New(configDir string, materialZip []byte) (*Registry, []error) {
 		Builtin: true,
 	}, entrySource{})
 
-	if reg.configDir == "" {
-		return reg, nil
+	var errs []error
+	for _, pt := range pluginThemes {
+		if err := reg.RegisterExternal(pt.Meta, pt.DirOrFile, pt.JSONRelPath); err != nil {
+			errs = append(errs, err)
+		}
 	}
-	errs := reg.scanDir(filepath.Join(reg.configDir, DirName))
+
+	if reg.configDir == "" {
+		return reg, errs
+	}
+	errs = append(errs, reg.scanDir(filepath.Join(reg.configDir, DirName))...)
 	return reg, errs
+}
+
+// confinedDirFS opens files inside rootDir via os.OpenRoot so symlinks inside
+// an external icon-theme directory cannot escape outside rootDir, while closing
+// the root directory descriptor immediately after each Open/Stat call.
+type confinedDirFS struct {
+	rootDir string
+}
+
+func (d confinedDirFS) Open(name string) (fs.File, error) {
+	if !fs.ValidPath(name) {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
+	}
+	if name == "." {
+		return os.Open(d.rootDir)
+	}
+	r, err := os.OpenRoot(d.rootDir)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	info, err := r.Stat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() && !info.Mode().IsRegular() {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
+	}
+	return r.Open(name)
+}
+
+func (d confinedDirFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	f, err := d.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	rdf, ok := f.(fs.ReadDirFile)
+	if !ok {
+		return nil, &fs.PathError{Op: "readdir", Path: name, Err: fs.ErrInvalid}
+	}
+	return rdf.ReadDir(-1)
+}
+
+func (d confinedDirFS) Stat(name string) (fs.FileInfo, error) {
+	if !fs.ValidPath(name) {
+		return nil, &fs.PathError{Op: "stat", Path: name, Err: fs.ErrInvalid}
+	}
+	if name == "." {
+		return os.Stat(d.rootDir)
+	}
+	r, err := os.OpenRoot(d.rootDir)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	return r.Stat(name)
+}
+
+func IsReservedBuiltinID(id string) bool {
+	return strings.EqualFold(id, BuiltinNoneID) ||
+		strings.EqualFold(id, BuiltinMinimalID) ||
+		strings.EqualFold(id, BuiltinMaterialID)
+}
+
+// RegisterExternal adds an external (plugin-contributed) VS Code icon theme.
+// When jsonRelPath is non-empty, dirOrFile is the root directory and jsonRelPath
+// points to the icon theme JSON inside it. When jsonRelPath is empty, dirOrFile
+// is scanned as a VS Code icon theme directory or .zip/.vsix archive.
+func (r *Registry) RegisterExternal(meta Meta, dirOrFile, jsonRelPath string) error {
+	if r == nil {
+		return nil
+	}
+	if id := strings.TrimSpace(meta.ID); id != "" && IsReservedBuiltinID(id) {
+		return fmt.Errorf("icon theme %q: cannot override built-in icon theme ID", id)
+	}
+	info, err := os.Stat(dirOrFile)
+	if err != nil {
+		return fmt.Errorf("icon theme %q: %w", meta.ID, err)
+	}
+	if !info.IsDir() && !info.Mode().IsRegular() {
+		return fmt.Errorf("icon theme %q: %s is not a regular file", meta.ID, filepath.Base(dirOrFile))
+	}
+	if strings.TrimSpace(jsonRelPath) != "" {
+		rel := strings.TrimPrefix(path.Clean(filepath.ToSlash(jsonRelPath)), "/")
+		fsys := confinedDirFS{rootDir: dirOrFile}
+		raw, err := readBoundedFS(fsys, rel, maxManifestBytes)
+		if err != nil {
+			return fmt.Errorf("icon theme %q: read %s: %w", meta.ID, rel, err)
+		}
+		if _, err := ParseFile(raw); err != nil {
+			return fmt.Errorf("icon theme %q: %w", meta.ID, err)
+		}
+		if meta.SourcePath == "" {
+			meta.SourcePath = filepath.Join(dirOrFile, filepath.FromSlash(rel))
+		}
+		r.registerCustom(meta, entrySource{
+			kind:        sourceExternalDir,
+			dirOrFile:   dirOrFile,
+			jsonRelPath: rel,
+		})
+		return nil
+	}
+	display := meta.Label
+	if strings.TrimSpace(display) == "" {
+		display = filepath.Base(dirOrFile)
+	}
+	if info.IsDir() {
+		return r.scanExtensionFSWithOverride(confinedDirFS{rootDir: dirOrFile}, sourceExternalDir, dirOrFile, display, meta.ID, meta.Label)
+	}
+	ext := strings.ToLower(filepath.Ext(dirOrFile))
+	if ext == ".zip" || ext == ".vsix" {
+		if info.Size() > maxArchiveBytes {
+			return fmt.Errorf("%s: exceeds %d byte limit", display, maxArchiveBytes)
+		}
+		zr, err := zip.OpenReader(dirOrFile)
+		if err != nil {
+			return fmt.Errorf("%s: %w", display, err)
+		}
+		defer zr.Close()
+		return r.scanExtensionFSWithOverride(&zr.Reader, sourceExternalZip, dirOrFile, display, meta.ID, meta.Label)
+	}
+	return fmt.Errorf("icon theme %q: unsupported source %s", meta.ID, filepath.Base(dirOrFile))
 }
 
 func (r *Registry) addBuiltin(m Meta, src entrySource) {
@@ -115,6 +263,8 @@ func (r *Registry) All() []Meta {
 	if r == nil {
 		return nil
 	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	out := make([]Meta, 0, len(r.order))
 	for _, id := range r.order {
 		out = append(out, r.metas[id])
@@ -127,6 +277,8 @@ func (r *Registry) Custom() []Meta {
 	if r == nil {
 		return nil
 	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	var out []Meta
 	for _, id := range r.order {
 		m := r.metas[id]
@@ -147,6 +299,8 @@ func (r *Registry) Lookup(idOrLabel string) (Meta, bool) {
 	if key == "" {
 		return Meta{}, false
 	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	if m, ok := r.metas[key]; ok {
 		return m, true
 	}
@@ -189,12 +343,11 @@ func (r *Registry) loadMeta(meta Meta) (*Theme, Meta, error) {
 	}
 	r.mu.RLock()
 	cached := r.loaded[meta.ID]
+	src, ok := r.sources[meta.ID]
 	r.mu.RUnlock()
 	if cached != nil {
 		return cached, meta, nil
 	}
-
-	src, ok := r.sources[meta.ID]
 	if !ok {
 		return nil, meta, fmt.Errorf("icon theme %q: missing asset source", meta.ID)
 	}
@@ -223,7 +376,7 @@ func (r *Registry) openTheme(meta Meta, src entrySource) (*Theme, error) {
 		}
 		fsys = zr
 	case sourceExternalDir:
-		fsys = os.DirFS(src.dirOrFile)
+		fsys = confinedDirFS{rootDir: src.dirOrFile}
 	case sourceExternalZip:
 		data, err := readBoundedFile(src.dirOrFile, maxArchiveBytes)
 		if err != nil {
@@ -254,8 +407,8 @@ func (r *Registry) registerCustom(m Meta, src entrySource) {
 	if m.ID == "" {
 		return
 	}
-	// Never let custom files shadow "none" or "minimal".
-	if strings.EqualFold(m.ID, BuiltinNoneID) || strings.EqualFold(m.ID, BuiltinMinimalID) {
+	// Never let custom files shadow built-in "none", "minimal", or "material-icon-theme".
+	if IsReservedBuiltinID(m.ID) {
 		return
 	}
 	if strings.TrimSpace(m.Label) == "" {
@@ -263,11 +416,14 @@ func (r *Registry) registerCustom(m Meta, src entrySource) {
 	}
 	m.Kind = KindTheme
 	m.Builtin = false
+	r.mu.Lock()
 	if _, exists := r.metas[m.ID]; !exists {
 		r.order = append(r.order, m.ID)
 	}
 	r.metas[m.ID] = m
 	r.sources[m.ID] = src
+	delete(r.loaded, m.ID)
+	r.mu.Unlock()
 }
 
 func (r *Registry) scanDir(dir string) []error {
@@ -297,7 +453,7 @@ func (r *Registry) scanDir(dir string) []error {
 			continue
 		}
 		if info.IsDir() {
-			if err := r.scanExtensionFS(os.DirFS(full), sourceExternalDir, full, name); err != nil {
+			if err := r.scanExtensionFS(confinedDirFS{rootDir: full}, sourceExternalDir, full, name); err != nil {
 				errs = append(errs, err)
 			}
 			continue
@@ -313,6 +469,16 @@ func (r *Registry) scanDir(dir string) []error {
 }
 
 func (r *Registry) scanArchive(fullPath, displayName string) error {
+	info, err := os.Stat(fullPath)
+	if err != nil {
+		return fmt.Errorf("%s: %w", displayName, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s: not a regular file", displayName)
+	}
+	if info.Size() > maxArchiveBytes {
+		return fmt.Errorf("%s: exceeds %d byte limit", displayName, maxArchiveBytes)
+	}
 	zr, err := zip.OpenReader(fullPath)
 	if err != nil {
 		return fmt.Errorf("%s: %w", displayName, err)
@@ -334,6 +500,12 @@ type extensionPackageJSON struct {
 }
 
 func (r *Registry) scanExtensionFS(fsys fs.FS, kind sourceKind, sourcePath, displayName string) error {
+	return r.scanExtensionFSWithOverride(fsys, kind, sourcePath, displayName, "", "")
+}
+
+func (r *Registry) scanExtensionFSWithOverride(fsys fs.FS, kind sourceKind, sourcePath, displayName, overrideID, overrideLabel string) error {
+	overrideID = strings.TrimSpace(overrideID)
+	overrideLabel = strings.TrimSpace(overrideLabel)
 	// 1. Standard VS Code extension layout: extension/package.json (in .vsix) or package.json.
 	for _, pkgPath := range []string{"extension/package.json", "package.json"} {
 		data, err := readBoundedFS(fsys, pkgPath, maxManifestBytes)
@@ -350,9 +522,19 @@ func (r *Registry) scanExtensionFS(fsys fs.FS, kind sourceKind, sourcePath, disp
 		pkgDir := path.Dir(pkgPath)
 		nls := loadPackageNLS(fsys, pkgDir)
 
-		var firstErr error
-		registered := 0
-		for _, item := range pkg.Contributes.IconThemes {
+		var (
+			firstErr   error
+			registered int
+			totalRead  int64
+		)
+		singleItem := len(pkg.Contributes.IconThemes) == 1
+		for idx, item := range pkg.Contributes.IconThemes {
+			if idx >= maxArchiveJSONFiles {
+				if firstErr == nil {
+					firstErr = fmt.Errorf("%s: exceeds %d icon theme entry limit", displayName, maxArchiveJSONFiles)
+				}
+				break
+			}
 			jsonRel, ok := normalizeLocalPath(pkgDir, item.Path)
 			if !ok {
 				if firstErr == nil {
@@ -360,13 +542,25 @@ func (r *Registry) scanExtensionFS(fsys fs.FS, kind sourceKind, sourcePath, disp
 				}
 				continue
 			}
-			raw, err := readBoundedFS(fsys, jsonRel, maxManifestBytes)
+			remaining := maxArchiveReadBytes - totalRead
+			if remaining <= 0 {
+				if firstErr == nil {
+					firstErr = fmt.Errorf("%s: exceeds %d byte uncompressed manifest limit", displayName, maxArchiveReadBytes)
+				}
+				break
+			}
+			limit := int64(maxManifestBytes)
+			if remaining < limit {
+				limit = remaining
+			}
+			raw, err := readBoundedFS(fsys, jsonRel, limit)
 			if err != nil {
 				if firstErr == nil {
 					firstErr = fmt.Errorf("%s: read %s: %w", displayName, jsonRel, err)
 				}
 				continue
 			}
+			totalRead += int64(len(raw))
 			if _, err := ParseFile(raw); err != nil {
 				if firstErr == nil {
 					firstErr = fmt.Errorf("%s (%s): %w", displayName, item.ID, err)
@@ -374,10 +568,22 @@ func (r *Registry) scanExtensionFS(fsys fs.FS, kind sourceKind, sourcePath, disp
 				continue
 			}
 			id := strings.TrimSpace(item.ID)
+			if singleItem && overrideID != "" {
+				id = overrideID
+			}
 			if id == "" {
 				id = strings.TrimSuffix(path.Base(jsonRel), path.Ext(jsonRel))
 			}
+			if IsReservedBuiltinID(id) {
+				if firstErr == nil {
+					firstErr = fmt.Errorf("%s: cannot override built-in icon theme ID %q", displayName, id)
+				}
+				continue
+			}
 			label := resolveNLS(strings.TrimSpace(item.Label), nls)
+			if singleItem && overrideLabel != "" {
+				label = overrideLabel
+			}
 			if label == "" {
 				label = resolveNLS(strings.TrimSpace(pkg.DisplayName), nls)
 			}
@@ -408,16 +614,37 @@ func (r *Registry) scanExtensionFS(fsys fs.FS, kind sourceKind, sourcePath, disp
 		return fmt.Errorf("%s: no icon theme JSON found", displayName)
 	}
 	stem := strings.TrimSuffix(displayName, filepath.Ext(displayName))
-	var firstErr error
-	registered := 0
-	for _, jsonRel := range candidates {
-		raw, err := readBoundedFS(fsys, jsonRel, maxManifestBytes)
+	var (
+		firstErr   error
+		registered int
+		totalRead  int64
+	)
+	for idx, jsonRel := range candidates {
+		if idx >= maxArchiveJSONFiles {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("%s: exceeds %d icon theme file limit", displayName, maxArchiveJSONFiles)
+			}
+			break
+		}
+		remaining := maxArchiveReadBytes - totalRead
+		if remaining <= 0 {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("%s: exceeds %d byte uncompressed manifest limit", displayName, maxArchiveReadBytes)
+			}
+			break
+		}
+		limit := int64(maxManifestBytes)
+		if remaining < limit {
+			limit = remaining
+		}
+		raw, err := readBoundedFS(fsys, jsonRel, limit)
 		if err != nil {
 			if firstErr == nil {
 				firstErr = fmt.Errorf("%s: %w", displayName, err)
 			}
 			continue
 		}
+		totalRead += int64(len(raw))
 		if _, err := ParseFile(raw); err != nil {
 			if firstErr == nil {
 				firstErr = fmt.Errorf("%s (%s): %w", displayName, jsonRel, err)
@@ -427,10 +654,22 @@ func (r *Registry) scanExtensionFS(fsys fs.FS, kind sourceKind, sourcePath, disp
 		id := stem
 		if len(candidates) > 1 {
 			id = stem + "-" + strings.TrimSuffix(path.Base(jsonRel), path.Ext(jsonRel))
+		} else if overrideID != "" {
+			id = overrideID
+		}
+		if IsReservedBuiltinID(id) {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("%s: cannot override built-in icon theme ID %q", displayName, id)
+			}
+			continue
+		}
+		label := id
+		if len(candidates) == 1 && overrideLabel != "" {
+			label = overrideLabel
 		}
 		r.registerCustom(Meta{
 			ID:         id,
-			Label:      id,
+			Label:      label,
 			Kind:       KindTheme,
 			SourcePath: sourcePath,
 		}, entrySource{
@@ -459,6 +698,9 @@ func findStandaloneThemeJSONs(fsys fs.FS) []string {
 		base := strings.ToLower(path.Base(p))
 		if !strings.HasSuffix(base, ".json") || base == "package.json" || strings.HasPrefix(base, "package.nls") {
 			return nil
+		}
+		if len(out) >= maxArchiveJSONFiles {
+			return fs.SkipAll
 		}
 		out = append(out, p)
 		return nil
@@ -510,17 +752,5 @@ func readBoundedFS(fsys fs.FS, name string, limit int64) ([]byte, error) {
 }
 
 func readBoundedFile(path string, limit int64) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("%s exceeds %d byte limit", filepath.Base(path), limit)
-	}
-	return data, nil
+	return osutil.ReadRegularFileLimited(path, limit)
 }

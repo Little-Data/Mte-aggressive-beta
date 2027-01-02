@@ -263,10 +263,14 @@ func (a *app) iconAppearance(c *ui.Context) icontheme.Appearance {
 }
 
 func (a *app) iconLanguageID(filename string) string {
-	if a == nil || a.langs == nil || filename == "" {
+	if a == nil || filename == "" {
 		return ""
 	}
-	if lang := a.langs.For(filename); lang != nil && lang.Name != "" {
+	reg := a.langs.Load()
+	if reg == nil {
+		return ""
+	}
+	if lang := reg.For(filename); lang != nil && lang.Name != "" {
 		return strings.ToLower(lang.Name)
 	}
 	return ""
@@ -351,9 +355,20 @@ func (a *app) reloadIconThemes() {
 	}
 	dir := ""
 	if a.history != nil {
-		dir = a.history.store.Dir
+		dir = a.history.store.Base().Dir
 	}
-	reg, errs := icontheme.New(dir, materialArchive)
+	var pluginIcons []icontheme.ExternalEntry
+	if a.plugins != nil {
+		var pErrs []error
+		pluginIcons, pErrs = a.plugins.collectIconThemeEntries()
+		for _, err := range pErrs {
+			log.Printf("plugin icon theme load: %v", err)
+			if a.output != nil {
+				a.output.log(outputChannelApp, outputLevelWarning, "plugin icon theme load: "+err.Error())
+			}
+		}
+	}
+	reg, errs := icontheme.NewWithPlugins(dir, materialArchive, pluginIcons)
 	for _, err := range errs {
 		log.Printf("icon theme load: %v", err)
 		if a.output != nil {

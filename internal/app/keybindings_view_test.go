@@ -72,7 +72,7 @@ func TestKeybindingPanelEdit(t *testing.T) {
 	}
 	click(t, tt, loc.ClearSearch())
 	click(t, tt, loc.KeyModified())
-	if !tt.HasExactText(loc.WordWrap()) || tt.HasExactText(loc.KeyDefault()) {
+	if !tt.HasExactText(loc.WordWrap()) || tt.HasExactText(loc.ProfileDefault()) {
 		t.Fatal("modified filter", tt.Texts())
 	}
 	click(t, tt, loc.KeyReset())

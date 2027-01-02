@@ -415,6 +415,7 @@ const (
 )
 
 type editorStickyTracker struct {
+	getLangs  func() *languages.Registry
 	langs     *languages.Registry
 	version   uint64
 	lang      *editor.Language
@@ -425,6 +426,16 @@ type editorStickyTracker struct {
 	indentTab int
 	indents   []int32
 	tokenBuf  []editor.Token
+}
+
+func (st *editorStickyTracker) registry() *languages.Registry {
+	if st == nil {
+		return nil
+	}
+	if st.getLangs != nil {
+		return st.getLangs()
+	}
+	return st.langs
 }
 
 func (st *editorStickyTracker) reset(version uint64, lang *editor.Language) {
@@ -569,8 +580,8 @@ func (st *editorStickyTracker) bracketHeaders(snap editor.Snapshot, line int) []
 		low := depth
 		if strings.ContainsAny(text, st.opens) || strings.ContainsAny(text, st.closes) {
 			var toks []editor.Token
-			if st.langs != nil && st.lang != nil {
-				st.tokenBuf = st.langs.LineTokens(st.lang, snap, i, st.tokenBuf[:0])
+			if reg := st.registry(); reg != nil && st.lang != nil {
+				st.tokenBuf = reg.LineTokens(st.lang, snap, i, st.tokenBuf[:0])
 				toks = st.tokenBuf
 			}
 			ti := 0
@@ -648,8 +659,8 @@ func (st *editorStickyTracker) height(ed *editor.State, snap editor.Snapshot, vi
 		at := scrollY + float64(k)*lh
 		line := editorLineAtY(ed, n, at)
 		var headers []int
-		if st.langs != nil && lang != nil {
-			if hs, ok := st.langs.ScopeHeaders(lang, snap, line); ok {
+		if reg := st.registry(); reg != nil && lang != nil {
+			if hs, ok := reg.ScopeHeaders(lang, snap, line); ok {
 				headers = hs
 			} else if lang.IndentScopes {
 				headers = st.indentHeaders(snap, lang, tab, line)
@@ -686,7 +697,7 @@ func (a *app) editorLinkUnderlinesPainter(d *document) func(p *ui.Painter, r ui.
 		return nil
 	}
 	c := ui.Current()
-	sticky := &editorStickyTracker{langs: a.langs}
+	sticky := &editorStickyTracker{getLangs: a.registry}
 	return func(p *ui.Painter, r ui.Rect) {
 		if d.edit == nil || d.buffer == nil {
 			return
@@ -738,7 +749,7 @@ func (a *app) editorLinkUnderlinesPainter(d *document) func(p *ui.Painter, r ui.
 					continue
 				}
 				lineStart := snap.LineStart(line)
-				lineToks = a.langs.LineTokens(lang, snap, line, lineToks[:0])
+				lineToks = a.registry().LineTokens(lang, snap, line, lineToks[:0])
 				for _, sp := range spans {
 					if !md && !ui.SafeToOpen(sp.Dest) {
 						continue

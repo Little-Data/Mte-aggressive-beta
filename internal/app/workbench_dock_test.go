@@ -209,7 +209,7 @@ func TestDragSidebarSectionsAndProblemsAcrossContainers(t *testing.T) {
 	if a.dock.peekZoneOf(viewOutline) != dockRight {
 		t.Fatalf("expected Outline in right sidebar, got %s", a.dock.peekZoneOf(viewOutline))
 	}
-	if _, ok := tt.AccessByRole(ui.RoleButton, loc.OutlineCollapseAll()); !ok {
+	if _, ok := tt.AccessByRole(ui.RoleButton, loc.SearchCollapse()); !ok {
 		t.Fatal("moved Outline lost collapse-all action")
 	}
 	if _, ok := tt.AccessByRole(ui.RoleMenuButton, loc.OutlineMoreActions()); !ok {

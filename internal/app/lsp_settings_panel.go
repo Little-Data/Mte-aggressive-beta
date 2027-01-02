@@ -125,10 +125,45 @@ var lspHealthTargets = []lspHealthTarget{
 // probeAllLSPHealth inspects all built-in language servers and auxiliary
 // linters concurrently off the UI thread.
 func probeAllLSPHealth(ctx context.Context, wsRoot string, configs, wsConfigs map[string]settings.LSPServerConfig, env []string) []lspHealthEntry {
-	results := make([]lspHealthEntry, len(lspHealthTargets))
+	return probeAllLSPHealthWithPlugins(ctx, wsRoot, configs, wsConfigs, env, nil)
+}
+
+func lspHealthTargetsWithPlugins(pluginServers []builtinLSPServer) []lspHealthTarget {
+	targets := slices.Clone(lspHealthTargets)
+	seen := make(map[string]bool, len(targets))
+	for _, t := range targets {
+		if t.auxiliary == "" {
+			seen[t.langID] = true
+			seen[lspConfigLanguageKey(t.langID)] = true
+			seen[lspConfigFamilyKey(t.langID)] = true
+		}
+	}
+	for _, srv := range pluginServers {
+		if srv.auxiliary && !srv.auto {
+			continue
+		}
+		for _, langID := range srv.languages {
+			if langID == "" || seen[langID] || seen[lspConfigLanguageKey(langID)] || seen[lspConfigFamilyKey(langID)] {
+				continue
+			}
+			seen[langID] = true
+			targets = append(targets, lspHealthTarget{
+				key:    langID,
+				label:  formatTitleCaseLangID(langID),
+				langID: langID,
+				sample: "file." + langID,
+			})
+		}
+	}
+	return targets
+}
+
+func probeAllLSPHealthWithPlugins(ctx context.Context, wsRoot string, configs, wsConfigs map[string]settings.LSPServerConfig, env []string, pluginServers []builtinLSPServer) []lspHealthEntry {
+	targets := lspHealthTargetsWithPlugins(pluginServers)
+	results := make([]lspHealthEntry, len(targets))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 6)
-	for i, target := range lspHealthTargets {
+	for i, target := range targets {
 		i, target := i, target
 		wg.Add(1)
 		go func() {
@@ -139,7 +174,7 @@ func probeAllLSPHealth(ctx context.Context, wsRoot string, configs, wsConfigs ma
 			case <-ctx.Done():
 				return
 			}
-			results[i] = probeSingleLSPHealth(ctx, wsRoot, target, configs, wsConfigs, env)
+			results[i] = probeSingleLSPHealthWithPlugins(ctx, wsRoot, target, configs, wsConfigs, env, pluginServers)
 		}()
 	}
 	wg.Wait()
@@ -167,11 +202,12 @@ func applyCandidateToEntry(entry *lspHealthEntry, cand lspHealthCandidate) {
 	entry.install = cand.install
 }
 
-func probeCandidateLSPHealth(
+func probeCandidateLSPHealthWithPlugins(
 	ctx context.Context,
 	wsRoot, filePath, langID string,
 	srvDef builtinLSPServer,
 	env []string,
+	pluginServers []builtinLSPServer,
 ) lspHealthCandidate {
 	cand := lspHealthCandidate{
 		name:      srvDef.name,
@@ -179,12 +215,13 @@ func probeCandidateLSPHealth(
 		auxiliary: srvDef.auxiliary,
 	}
 	root := lspProjectRootForLanguage(wsRoot, filePath, langID, srvDef.rootMarkers)
-
-	if srvDef.name == tsNativeProgram {
+	// Security boundary: always look up executables using host env only (never
+	// plugin-supplied env) so plugins cannot hijack PATH during lookup.
+	if srvDef.pluginID == "" && srvDef.name == tsNativeProgram {
 		prog, fromProject, found := findNativeTypeScript7(root, wsRoot, env)
 		if !found {
 			cand.kind = lspHealthMissing
-			cand.install = resolveLSPInstallPlan(root, langID, srvDef.name, env)
+			cand.install = resolveLSPInstallPlanWithPlugins(root, langID, srvDef.name, env, pluginServers)
 			if cand.install != nil {
 				cand.detail = cand.install.instructions()
 			}
@@ -201,10 +238,14 @@ func probeCandidateLSPHealth(
 		return cand
 	}
 
+	if len(srvDef.command) == 0 {
+		cand.kind = lspHealthMissing
+		return cand
+	}
 	prog, fromProject, found := findExecutableWithOrigin(srvDef.command[0], root, wsRoot, srvDef.localPaths, env)
 	if !found {
 		cand.kind = lspHealthMissing
-		cand.install = resolveLSPInstallPlan(root, langID, srvDef.name, env)
+		cand.install = resolveLSPInstallPlanWithPlugins(root, langID, srvDef.name, env, pluginServers)
 		if cand.install != nil {
 			cand.detail = cand.install.instructions()
 		}
@@ -213,12 +254,12 @@ func probeCandidateLSPHealth(
 	cand.programPath = prog
 	cand.fromProject = fromProject
 
-	if srvDef.name == tsServerProgram {
+	if srvDef.pluginID == "" && srvDef.name == tsServerProgram {
 		tsLib := tsProjectLib(root)
 		if tsLib != "" && !isRegularFile(filepath.Join(tsLib, "tsserver.js")) {
 			cand.kind = lspHealthUnsupported
 			cand.detail = loc.LspTypescriptNoTsserver()
-			cand.install = resolveLSPInstallPlan(root, langID, srvDef.name, env)
+			cand.install = resolveLSPInstallPlanWithPlugins(root, langID, srvDef.name, env, pluginServers)
 			return cand
 		}
 	}
@@ -239,6 +280,17 @@ func probeSingleLSPHealth(
 	configs, wsConfigs map[string]settings.LSPServerConfig,
 	env []string,
 ) lspHealthEntry {
+	return probeSingleLSPHealthWithPlugins(ctx, wsRoot, target, configs, wsConfigs, env, nil)
+}
+
+func probeSingleLSPHealthWithPlugins(
+	ctx context.Context,
+	wsRoot string,
+	target lspHealthTarget,
+	configs, wsConfigs map[string]settings.LSPServerConfig,
+	env []string,
+	pluginServers []builtinLSPServer,
+) lspHealthEntry {
 	entry := lspHealthEntry{
 		key:       target.key,
 		label:     target.label,
@@ -257,20 +309,20 @@ func probeSingleLSPHealth(
 			entry.detail = loc.LspDisabledLabel()
 			return entry
 		}
-		srvDef, ok := builtinServerNamed(target.auxiliary)
+		srvDef, ok := mergedServerNamed(target.auxiliary, pluginServers)
 		if !ok {
 			entry.kind = lspHealthMissing
 			return entry
 		}
-		cand := probeCandidateLSPHealth(ctx, wsRoot, filePath, target.langID, srvDef, env)
+		cand := probeCandidateLSPHealthWithPlugins(ctx, wsRoot, filePath, target.langID, srvDef, env, pluginServers)
 		applyCandidateToEntry(&entry, cand)
 		return entry
 	}
 
-	// Probe all built-in candidates for this language so the Settings dropdown
-	// can show every installed/uninstalled server and let the user choose.
-	for _, srvDef := range builtinServersForLanguage(target.langID) {
-		entry.candidates = append(entry.candidates, probeCandidateLSPHealth(ctx, wsRoot, filePath, target.langID, srvDef, env))
+	// Probe all plugin and built-in candidates for this language so the Settings
+	// dropdown can show every installed/uninstalled server and let the user choose.
+	for _, srvDef := range mergedServersForLanguage(target.langID, pluginServers) {
+		entry.candidates = append(entry.candidates, probeCandidateLSPHealthWithPlugins(ctx, wsRoot, filePath, target.langID, srvDef, env, pluginServers))
 	}
 
 	if hasCfg && cfg.IsDisabled() {
@@ -291,12 +343,9 @@ func probeSingleLSPHealth(
 		}
 	}
 
-	res := resolveLSPServerDetailed(wsRoot, filePath, target.langID, configs, wsConfigs, env, nil)
+	res := resolveLSPServerWithPlugins(wsRoot, filePath, target.langID, configs, wsConfigs, env, nil, pluginServers)
 	if res.server == nil {
 		if res.unsupportedReason != "" {
-			// Distinguish an actual TypeScript 7 project from a non-TS workspace
-			// where typescript-language-server is installed globally without global
-			// typescript: surface the installed binary as ready instead of claiming TS 7.
 			if !entry.configured {
 				for _, cand := range entry.candidates {
 					if !cand.auxiliary && cand.kind == lspHealthReady {
@@ -337,15 +386,18 @@ func probeSingleLSPHealth(
 	entry.serverName = res.server.name
 	entry.programPath = res.server.command[0]
 	entry.fromProject = res.server.fromProject
-	srvDef, _ := builtinServerNamed(res.server.name)
-	fillHealthVersion(ctx, &entry, res.server.command[0], srvDef, res.server.root, wsRoot, res.server.env, res.server.fromWorkspaceConfig)
+	var srvDef builtinLSPServer
+	if res.server.pluginID == "" {
+		srvDef, _ = builtinServerNamed(res.server.name)
+	}
+	fillHealthVersion(ctx, &entry, res.server.command[0], srvDef, res.server.root, wsRoot, res.server.env, res.server.fromWorkspaceConfig || res.server.pluginID != "")
 	return entry
 }
 
-func fillHealthVersion(ctx context.Context, entry *lspHealthEntry, prog string, def builtinLSPServer, root, wsRoot string, env []string, fromWorkspaceConfig bool) {
-	// Security boundary: never execute project-local binaries or workspace-defined
-	// commands/env during passive Settings health probing.
-	if len(def.versionArgs) == 0 || entry.fromProject || fromWorkspaceConfig || isInsideProjectRoots(prog, root, wsRoot) {
+func fillHealthVersion(ctx context.Context, entry *lspHealthEntry, prog string, def builtinLSPServer, root, wsRoot string, env []string, skipExec bool) {
+	// Security boundary: never execute project-local binaries, workspace-defined
+	// commands/env, or plugin-contributed servers during passive Settings health probing.
+	if skipExec || def.pluginID != "" || len(def.versionArgs) == 0 || entry.fromProject || isInsideProjectRoots(prog, root, wsRoot) {
 		entry.kind = lspHealthReady
 		return
 	}
@@ -524,9 +576,13 @@ func (a *app) lspHealthStatusPanel(scope int, onEditCustom func(langID string)) 
 		if scope == workspaceScope {
 			wsConfigs = a.prefs.lspServerLayer(workspaceScope)
 		}
+		var pluginServers []builtinLSPServer
+		if a.plugins != nil {
+			pluginServers = a.plugins.lspServerSnapshot()
+		}
 		go func() {
 			env := a.lsp.env()
-			res := probeAllLSPHealth(ctx, wsRoot, configs, wsConfigs, env)
+			res := probeAllLSPHealthWithPlugins(ctx, wsRoot, configs, wsConfigs, env, pluginServers)
 			cancel()
 			c.Post(func() {
 				if mySeq != seq {
@@ -547,16 +603,22 @@ func (a *app) lspHealthStatusPanel(scope int, onEditCustom func(langID string)) 
 	})
 
 	type probeKey struct {
-		rev  int
-		user string
-		work string
+		rev       int
+		pluginRev int
+		user      string
+		work      string
 	}
-	// Trigger initial detection and refresh whenever LSP state or lsp.servers changes.
+	// Trigger initial detection and refresh whenever LSP state, plugins, or lsp.servers changes.
 	ui.Watch(func() probeKey {
+		pluginRev := 0
+		if a.plugins != nil {
+			pluginRev = a.plugins.revision.Get()
+		}
 		return probeKey{
-			rev:  a.lsp.revision.Get(),
-			user: a.prefs.layers[userScope].Get()[settings.LSPServers],
-			work: a.prefs.layers[workspaceScope].Get()[settings.LSPServers],
+			rev:       a.lsp.revision.Get(),
+			pluginRev: pluginRev,
+			user:      a.prefs.layers[userScope].Get()[settings.LSPServers],
+			work:      a.prefs.layers[workspaceScope].Get()[settings.LSPServers],
 		}
 	}, func(_, _ probeKey) {
 		runProbe()
@@ -659,60 +721,75 @@ func (a *app) lspHealthStatusPanel(scope int, onEditCustom func(langID string)) 
 						}
 						if !entry.auxiliary {
 							btnLabel := lspSelectorButtonLabel(entry, matchedIdx)
-							ui.ButtonBase().Label(loc.LspSelectServer(entry.label)).
-								Style(fixedRow, s.Height(26), s.MinWidth(148), s.MaxWidth(216), s.PaddingX(8), s.Gap(6),
-									s.Radius(4), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-									a.themeStyle(tpHoverBG), s.NoShrink(true)).
-								Menu(func(m *ui.Menu) {
-									a.stylePopupMenu(m)
-									for i, cand := range entry.candidates {
-										cand := cand
-										label := cand.name
-										tip := shortenHomePath(cand.programPath)
-										switch cand.kind {
-										case lspHealthMissing:
-											label = loc.LspNotInstalled(cand.name)
-											tip = cand.detail
-										case lspHealthVersionFailed, lspHealthUnsupported:
-											label = loc.LspUnavailable(cand.name)
-											tip = cand.detail
+							isCustom := entry.configured && entry.kind != lspHealthDisabled && matchedIdx < 0
+							activeID := "__auto__"
+							switch {
+							case entry.kind == lspHealthDisabled:
+								activeID = "__disable__"
+							case matchedIdx >= 0 && matchedIdx < len(entry.candidates):
+								activeID = "cand:" + entry.candidates[matchedIdx].name
+							case isCustom:
+								activeID = "__custom__"
+							}
+							a.settingsRichSelect(loc.LspSelectServer(entry.label), btnLabel, activeID, func() []settingsDropdownItem {
+								items := make([]settingsDropdownItem, 0, len(entry.candidates)+4)
+								for _, cand := range entry.candidates {
+									cand := cand
+									label := cand.name
+									tip := shortenHomePath(cand.programPath)
+									switch cand.kind {
+									case lspHealthMissing:
+										label = loc.LspNotInstalled(cand.name)
+										tip = cand.detail
+									case lspHealthVersionFailed, lspHealthUnsupported:
+										label = loc.LspUnavailable(cand.name)
+										tip = cand.detail
+									}
+									items = append(items, settingsDropdownItem{
+										id:       "cand:" + cand.name,
+										label:    label,
+										subtitle: strings.Join(cand.command, " "),
+										tooltip:  tip,
+										onSelect: func() {
+											a.selectLSPServerCandidate(scope, entry.langID, cand.command)
+										},
+									})
+								}
+								if len(entry.candidates) > 0 {
+									items = append(items, settingsDropdownItem{separator: true})
+								}
+								if entry.configured || matchedIdx < 0 {
+									items = append(items, settingsDropdownItem{
+										id:    "__auto__",
+										label: loc.AutoDetect(),
+										onSelect: func() {
+											a.resetLSPServerChoice(scope, entry.langID)
+										},
+									})
+								}
+								customSub := ""
+								if isCustom && len(entry.configuredCmd) > 0 {
+									customSub = strings.Join(entry.configuredCmd, " ")
+								}
+								items = append(items, settingsDropdownItem{
+									id:       "__custom__",
+									label:    loc.LspCustomCommand(),
+									subtitle: customSub,
+									onSelect: func() {
+										if onEditCustom != nil {
+											onEditCustom(entry.langID)
 										}
-										it := m.Item(label).Subtitle(strings.Join(cand.command, " ")).Checked(i == matchedIdx).
-											OnClick(func() {
-												a.selectLSPServerCandidate(scope, entry.langID, cand.command)
-											})
-										if tip != "" {
-											it.Tooltip(tip)
-										}
-									}
-									if len(entry.candidates) > 0 {
-										m.Separator()
-									}
-									if entry.configured || matchedIdx < 0 {
-										m.Item(loc.AutoDetect()).Checked(!entry.configured && matchedIdx < 0).
-											OnClick(func() {
-												a.resetLSPServerChoice(scope, entry.langID)
-											})
-									}
-									isCustom := entry.configured && entry.kind != lspHealthDisabled && matchedIdx < 0
-									customItem := m.Item(loc.LspCustomCommand()).Checked(isCustom).
-										OnClick(func() {
-											if onEditCustom != nil {
-												onEditCustom(entry.langID)
-											}
-										})
-									if isCustom && len(entry.configuredCmd) > 0 {
-										customItem.Subtitle(strings.Join(entry.configuredCmd, " "))
-									}
-									m.Item(loc.LspDisableServer()).Checked(entry.kind == lspHealthDisabled).
-										OnClick(func() {
-											a.disableLSPServerChoice(scope, entry.langID)
-										})
-								}).
-								Children(func() {
-									ui.Text(btnLabel).Style(single, flex, s.FontSize(12), s.TextColor(pickStrong))
-									icon(downIcon, 11).Style(s.TextColor(muted), s.NoShrink(true))
+									},
 								})
+								items = append(items, settingsDropdownItem{
+									id:    "__disable__",
+									label: loc.LspDisableServer(),
+									onSelect: func() {
+										a.disableLSPServerChoice(scope, entry.langID)
+									},
+								})
+								return items
+							})
 						}
 					})
 				})

@@ -50,12 +50,15 @@ func TestSecurityVuePluginPropagatesFromProjectFlag(t *testing.T) {
 		t.Fatalf("server with project-local @vue/typescript-plugin must set fromProject=true: %+v", res.server)
 	}
 
-	// Even in a trusted workspace, a server injecting a project-local plugin
-	// must not silently auto-start without explicit command-bound approval.
+	// Untrusted workspace must block project-local Vue plugin injection;
+	// once the workspace is trusted, it is allowed immediately under single-layer Workspace Trust.
 	a := newApp(ws)
-	a.trustWorkspace(ws)
 	if a.lsp.mayAutoStart(a, res.server) {
-		t.Fatal("mayAutoStart must reject unapproved project-local Vue plugin injection")
+		t.Fatal("mayAutoStart must reject project-local Vue plugin injection in untrusted workspace")
+	}
+	a.trustWorkspace(ws)
+	if !a.lsp.mayAutoStart(a, res.server) {
+		t.Fatal("mayAutoStart should allow project-local Vue plugin injection once workspace is trusted")
 	}
 }
 

@@ -51,7 +51,7 @@ func TestWorkspaceTrustTabShowsAllAndCRUD(t *testing.T) {
 
 	// Verify table header/row alignment and full-width row actions on the right.
 	hostHdr, okH := tt.Find(loc.WorkspaceTrustColHost())
-	pathHdr, okP := tt.Find(loc.WorkspaceTrustColPath())
+	pathHdr, okP := tt.Find(loc.GitSortOrderPath())
 	rowPath, okRP := tt.Find(parentDir)
 	rowDel, okDel := tt.AccessByRole(ui.RoleButton, loc.WorkspaceTrustDeleteAction()+": "+parentDir)
 	if !okH || !okP || !okRP || !okDel {
@@ -165,7 +165,7 @@ func TestWorkspaceTrustTabWithoutOpenFolder(t *testing.T) {
 
 	until(t, tt, func() bool {
 		return a.current() != nil && a.current().workspaceTrust &&
-			tt.HasExactText(loc.WorkspaceTrustHeaderNoFolder()) &&
+			tt.HasExactText(loc.WorkspaceTrustTabTitle()) &&
 			tt.HasExactText(savedDir)
 	})
 

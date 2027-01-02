@@ -129,6 +129,34 @@ func loadUserConfigs(dir string) ([]UserLanguageConfig, []error) {
 	return configs, errs
 }
 
+// ParseUserLanguageData parses JSON bytes representing a single
+// UserLanguageConfig object, an array of configs, or {"languages":[...]}.
+func ParseUserLanguageData(data []byte) ([]UserLanguageConfig, error) {
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" {
+		return nil, nil
+	}
+	if strings.HasPrefix(trimmed, "[") {
+		var list []UserLanguageConfig
+		if err := json.Unmarshal(data, &list); err != nil {
+			return nil, err
+		}
+		return list, nil
+	}
+	var env userLanguagesEnvelope
+	if err := json.Unmarshal(data, &env); err == nil && env.Languages != nil {
+		return env.Languages, nil
+	}
+	var single UserLanguageConfig
+	if err := json.Unmarshal(data, &single); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(single.Name) == "" {
+		return nil, errors.New("language definition requires a name")
+	}
+	return []UserLanguageConfig{single}, nil
+}
+
 func readUserLanguageFile(path string) ([]UserLanguageConfig, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -142,29 +170,11 @@ func readUserLanguageFile(path string) ([]UserLanguageConfig, error) {
 	if len(data) > maxUserLanguageFileBytes {
 		return nil, fmt.Errorf("%s: exceeds %d byte limit", filepath.Base(path), maxUserLanguageFileBytes)
 	}
-	trimmed := strings.TrimSpace(string(data))
-	if trimmed == "" {
-		return nil, nil
-	}
-	if strings.HasPrefix(trimmed, "[") {
-		var list []UserLanguageConfig
-		if err := json.Unmarshal(data, &list); err != nil {
-			return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
-		}
-		return list, nil
-	}
-	var env userLanguagesEnvelope
-	if err := json.Unmarshal(data, &env); err == nil && env.Languages != nil {
-		return env.Languages, nil
-	}
-	var single UserLanguageConfig
-	if err := json.Unmarshal(data, &single); err != nil {
+	cfgs, err := ParseUserLanguageData(data)
+	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
-	if strings.TrimSpace(single.Name) == "" {
-		return nil, fmt.Errorf("%s: language definition requires a name", filepath.Base(path))
-	}
-	return []UserLanguageConfig{single}, nil
+	return cfgs, nil
 }
 
 func compileUserLexerRules(r *UserLexerRules) (editor.Tokenizer, error) {

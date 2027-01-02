@@ -217,6 +217,11 @@ func (t *treeActions) menu(e workspace.Entry) func(*ui.Menu) {
 			t.app.scopedMenuItem(m, loc.RenameMenu(), "explorer.rename").OnClick(func() { t.renaming.Set(e.Path) })
 			t.app.scopedMenuItem(m, loc.Delete(), "explorer.delete").OnClick(func() { t.askDelete(e) })
 		}
+		if e.Dir {
+			t.app.appendPluginMenus(m, "explorerDir", full, true)
+		} else if item {
+			t.app.appendPluginMenus(m, "explorerFile", full, true)
+		}
 	}
 }
 

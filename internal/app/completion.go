@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -37,7 +38,9 @@ func (a *app) bindEditingAssist(d *document) {
 		words, keywords, snippets, symbols bool
 		lspComp, lspDef, lspHover, hover   bool
 		lspMenu                            bool
+		pluginMenu                         bool
 		gitBlame                           bool
+		pluginRev                          int
 		language                           *editor.Language
 		user, workspace                    string
 	}
@@ -45,6 +48,10 @@ func (a *app) bindEditingAssist(d *document) {
 		p := a.prefs
 		on := func(key string) bool { return p.get(key, workspaceScope) == "true" }
 		a.lsp.revision.Get()
+		pluginRev := 0
+		if a.plugins != nil {
+			pluginRev = a.plugins.revision.Get()
+		}
 		lspOn, hoverOn := on(lspEnabled), on(lspHoverEnabled)
 		var lspComp, lspDef, lspHover, lspMenu bool
 		if lspOn {
@@ -72,8 +79,17 @@ func (a *app) bindEditingAssist(d *document) {
 					settings.FormatConfig{Commands: userCmds},
 					settings.FormatConfig{Commands: wsCmds},
 				)
-				if cmd, ok := lookupFormatCommand(merged.Commands, langID); ok && !strings.EqualFold(strings.TrimSpace(cmd), "off") {
-					lspMenu = true
+				if cmd, ok := lookupFormatCommand(merged.Commands, langID); ok {
+					if !strings.EqualFold(strings.TrimSpace(cmd), "off") {
+						lspMenu = true
+					}
+				} else if a.plugins != nil {
+					for _, pf := range a.plugins.formatterSnapshot() {
+						if slices.Contains(pf.languages, langID) {
+							lspMenu = true
+							break
+						}
+					}
 				}
 			}
 		}
@@ -81,18 +97,24 @@ func (a *app) bindEditingAssist(d *document) {
 			words: on(wordSuggestions), keywords: on(keywordSuggestions),
 			snippets: on(snippetSuggestions), symbols: on(sameNameEnabled),
 			lspComp: lspComp, lspDef: lspDef, lspHover: lspHover, hover: hoverOn,
-			lspMenu:  lspMenu,
-			gitBlame: on(gitBlameEnabled),
-			language: d.language.Get(),
-			user:     p.layers[userScope].Get()[snippetTemplates], workspace: p.layers[workspaceScope].Get()[snippetTemplates],
+			lspMenu:    lspMenu,
+			pluginMenu: a.hasPluginMenus("editor"),
+			gitBlame:   on(gitBlameEnabled),
+			pluginRev:  pluginRev,
+			language:   d.language.Get(),
+			user:       p.layers[userScope].Get()[snippetTemplates], workspace: p.layers[workspaceScope].Get()[snippetTemplates],
 		}
 	}, func(o, _ options) {
 		st.OnDefinition, st.LinkAt, st.OnCompletion, st.OnHover = nil, nil, nil, nil
 		st.NoPointerHover = !o.hover
 		if d.gitEdit == nil || !d.gitEdit.lineMarkers {
-			if o.lspMenu {
+			if o.lspMenu || o.pluginMenu {
 				st.ContextMenu = func(menu *ui.Menu) {
-					a.appendLSPEditorMenu(menu, d)
+					added := false
+					if o.lspMenu {
+						added = a.appendLSPEditorMenu(menu, d)
+					}
+					a.appendPluginMenus(menu, "editor", d.path, added)
 				}
 			} else {
 				st.ContextMenu = nil
@@ -174,7 +196,15 @@ func (a *app) bindEditingAssist(d *document) {
 		if isSettings || o.lspComp || o.words || o.keywords || o.snippets {
 			var templates []snippetTemplate
 			if o.snippets {
-				templates = a.prefs.snippetsFor(o.language)
+				var pluginSnips []snippetTemplate
+				if a.plugins != nil {
+					pluginSnips = a.plugins.snippetSnapshot()
+				}
+				templates = a.prefs.snippetsForWithPlugins(o.language, pluginSnips)
+			}
+			var extraKeywords []string
+			if o.keywords && o.language != nil && a.plugins != nil {
+				extraKeywords = a.plugins.keywordsFor(o.language.Name)
 			}
 			// While replacing a selection (in particular a snippet field),
 			// don't steal Tab for an automatic suggestion. An explicit
@@ -199,7 +229,7 @@ func (a *app) bindEditingAssist(d *document) {
 				}
 				var local []editor.Completion
 				if o.words || o.keywords || o.snippets {
-					local = completionItems(d, req, o.words, o.keywords, templates)
+					local = completionItemsWithKeywords(d, req, o.words, o.keywords, templates, extraKeywords)
 				}
 				if o.lspComp {
 					a.requestLSPCompletion(d, req, local)
@@ -335,6 +365,10 @@ const (
 )
 
 func completionItems(d *document, req editor.CompletionRequest, words, keywords bool, templates []snippetTemplate) []editor.Completion {
+	return completionItemsWithKeywords(d, req, words, keywords, templates, nil)
+}
+
+func completionItemsWithKeywords(d *document, req editor.CompletionRequest, words, keywords bool, templates []snippetTemplate, extraKeywords []string) []editor.Completion {
 	prefix := req.Prefix
 	if len(prefix) > maxWordBytes || !req.Explicit && utf8.RuneCountInString(prefix) < 2 {
 		return nil
@@ -369,7 +403,7 @@ func completionItems(d *document, req editor.CompletionRequest, words, keywords 
 	}
 	if keywords {
 		detail := loc.CompletionKeyword()
-		for _, word := range languageKeywords(lang) {
+		for _, word := range languageKeywordsWithExtra(lang, extraKeywords) {
 			if word != prefix && match(word) {
 				items = append(items, editor.Completion{Label: word, Kind: editor.CompletionKeyword, Detail: detail})
 				seen[word] = true

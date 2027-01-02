@@ -141,10 +141,10 @@ func TestMinimapSettings(t *testing.T) {
 	click(t, tt, "设置")
 	click(t, tt, "文本编辑器")
 	click(t, tt, "代码缩略图")
-	if box, ok := tt.AccessByRole(ui.RoleCheckBox, "显示代码缩略图"); !ok || !box.Checked || !tt.HasExactText("右侧") {
+	if box, ok := tt.AccessByRole(ui.RoleCheckBox, "已启用"); !ok || !box.Checked || !tt.HasExactText("右侧") {
 		t.Fatal("expected a visible minimap on the right", tt.Texts())
 	}
-	click(t, tt, "缩略图位置")
+	click(t, tt, "位置")
 	click(t, tt, "左侧")
 	left := a.activeEditor().Bounds()
 	// The right-side minimap overlays without changing the editor's box;
@@ -157,7 +157,7 @@ func TestMinimapSettings(t *testing.T) {
 		t.Fatalf("minimap inset by side: right %v, left %v", rightInset, d.edit.MinimapInset)
 	}
 	click(t, tt, "工作区")
-	click(t, tt, "显示代码缩略图")
+	click(t, tt, "已启用")
 	if full := a.activeEditor().Bounds(); full.X != right.X || full.W != right.W {
 		t.Fatalf("hiding the minimap must not change the editor bounds: %v", full)
 	}
@@ -169,7 +169,7 @@ func TestMinimapSettings(t *testing.T) {
 	if restarted.pref(minimapEnabled) != "false" || restarted.pref(minimapSide) != "left" {
 		t.Fatal("minimap preferences did not survive restart")
 	}
-	click(t, tt, "重置显示代码缩略图")
+	click(t, tt, "重置已启用")
 	click(t, tt, "关闭设置")
 	if a.activeEditor().Bounds() != left || d.edit.SelectedText() != "example" {
 		t.Fatal("reset did not restore the user's minimap or lost the selection")

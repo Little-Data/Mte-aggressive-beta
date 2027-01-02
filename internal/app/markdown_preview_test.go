@@ -84,8 +84,8 @@ title: Demo
 
 	// Trust the workspace from the banner and confirm dialog -> remote badges load immediately.
 	click(t, tt, "信任工作区")
-	until(t, tt, func() bool { return tt.HasExactText("信任此工作区") })
-	click(t, tt, "信任此工作区")
+	until(t, tt, func() bool { return tt.HasExactText("是，我信任此作者") })
+	click(t, tt, "是，我信任此作者")
 
 	// Wait for the 3 remote extensionless SVG badges to load and render horizontally.
 	var b1, b2, b3 ui.AccessInfo

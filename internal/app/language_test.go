@@ -33,10 +33,10 @@ func TestDisplayLanguage(t *testing.T) {
 	click(t, tt, "管理")
 	click(t, tt, "设置")
 	click(t, tt, "工作台")
-	click(t, tt, "界面语言")
+	click(t, tt, "显示语言")
 	click(t, tt, "English")
 	until(t, tt, func() bool { return a.prefs.saveNote.Peek() == "Saved automatically" && tt.HasExactText("Workbench") })
-	if !tt.HasExactText("Workbench") || !tt.HasExactText("Enable Preview") || tt.HasExactText("界面语言") {
+	if !tt.HasExactText("Workbench") || !tt.HasExactText("Enable Preview") || tt.HasExactText("显示语言") {
 		t.Fatal(tt.Texts())
 	}
 	checkDialog("Open File", "Open Folder", "Open")
@@ -68,7 +68,7 @@ func TestDisplayLanguage(t *testing.T) {
 	if a.pref(displayLanguage) != "zh-Hans" || !tt.HasExactText("搜索结果") || tt.HasExactText("字体大小") {
 		t.Fatal("language or search not preserved", tt.Texts())
 	}
-	click(t, tt, "重置界面语言")
+	click(t, tt, "重置显示语言")
 	a.prefs.wait()
 	if got := newConfiguredApp(root, store).pref(displayLanguage); got != "system" {
 		t.Fatalf("reset language = %q", got)

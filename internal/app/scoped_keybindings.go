@@ -77,7 +77,7 @@ func scopedKeySpecs() []keySpec {
 	}
 	add(loc.Search(), loc.KeySearchResult(), "search.open", loc.SearchOpenMatch(), "open match", open...)
 	add(loc.Search(), loc.KeySearchResult(), "search.openSide", loc.SearchOpenSide(), "open match to side", keyOf(ui.Ctrl, ui.KeyEnter))
-	add("Git", loc.KeyGit(), "git.commit", loc.GitCommit(), "commit", keyOf(ui.Cmd, ui.KeyEnter))
+	add("Git", loc.GitCommitMessage(), "git.commit", loc.GitCommit(), "commit", keyOf(ui.Cmd, ui.KeyEnter))
 	return specs
 }
 

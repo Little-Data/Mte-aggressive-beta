@@ -2,13 +2,17 @@ package app
 
 import (
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo"
+
+	"mte/internal/plugins"
 )
 
 const (
@@ -478,5 +482,100 @@ Options:
   -w, --wait                  Wait for the files or window to be closed before returning.
   -v, --version               Print version.
   -h, --help                  Print usage.
+
+Subcommands:
+  plugin check <dir>          Validate a plugin directory's plugin.json and assets.
 `, cliVersionText(), cliCommandName, cliCommandName)
+}
+
+func runPluginCLISubcommand(args []string, workingDir string, stdout, stderr io.Writer) (bool, int) {
+	// Strip internal launcher flags (such as --mte-cli) before checking subcommand.
+	filtered := make([]string, 0, len(args))
+	afterDash := false
+	for _, a := range args {
+		if !afterDash {
+			if a == "--" {
+				if len(filtered) < 2 {
+					// Explicit end-of-options marker before subcommand (e.g.
+					// `mte -- plugin ...` or `mte plugin -- check <dir>`) means
+					// subsequent arguments are literal file/dir paths, not subcommands.
+					return false, 0
+				}
+				afterDash = true
+				continue
+			}
+			if a == cliFlagMode || a == cliFlagLaunched || strings.HasPrefix(a, "-psn_") {
+				continue
+			}
+		}
+		filtered = append(filtered, a)
+	}
+	if len(filtered) == 0 || filtered[0] != "plugin" {
+		return false, 0
+	}
+	// Preserve existing CLI flags on a file named "plugin" (e.g. `mte plugin -n`).
+	if len(filtered) >= 2 && strings.HasPrefix(filtered[1], "-") && filtered[1] != "-h" && filtered[1] != "--help" {
+		return false, 0
+	}
+	// Preserve opening an existing local file/directory named "plugin" unless
+	// an explicit subcommand or help flag is passed (e.g. "mte plugin check <dir>").
+	explicitSub := len(filtered) >= 2 && (filtered[1] == "check" || filtered[1] == "-h" || filtered[1] == "--help")
+	if !explicitSub {
+		if _, err := os.Stat(resolveCLIPath(filtered[0], workingDir)); err == nil {
+			return false, 0
+		}
+	}
+	if stdout == nil || stderr == nil {
+		cleanup := attachCLIStreams()
+		defer cleanup()
+	}
+	if stdout == nil {
+		stdout = os.Stdout
+	}
+	if stderr == nil {
+		stderr = os.Stderr
+	}
+	if len(filtered) < 2 || filtered[1] == "-h" || filtered[1] == "--help" {
+		fmt.Fprintf(stdout, "Usage: %s plugin check <dir>\n", cliCommandName)
+		return true, 0
+	}
+	if filtered[1] != "check" {
+		fmt.Fprintf(stderr, "%s plugin: unknown subcommand %q (expected 'check')\n", cliCommandName, filtered[1])
+		return true, 2
+	}
+	if len(filtered) == 3 && !afterDash && (filtered[2] == "-h" || filtered[2] == "--help") {
+		fmt.Fprintf(stdout, "Usage: %s plugin check <dir>\n", cliCommandName)
+		return true, 0
+	}
+	if len(filtered) != 3 || strings.TrimSpace(filtered[2]) == "" {
+		fmt.Fprintf(stderr, "Usage: %s plugin check <dir>\n", cliCommandName)
+		return true, 2
+	}
+	dir := resolveCLIPath(filtered[2], workingDir)
+	rep := plugins.ValidateDir(dir)
+	if rep.Err != nil {
+		fmt.Fprintf(stderr, "FAIL %s: %v\n", dir, rep.Err)
+		return true, 1
+	}
+	m := rep.Manifest
+	name := m.Name.Resolve("en")
+	if name == "" {
+		name = m.ID
+	}
+	fmt.Fprintf(stdout, "OK %s (%s v%s)\n", m.ID, name, m.Version)
+	if progs := m.RequiredPrograms(runtime.GOOS); len(progs) > 0 {
+		parts := make([]string, 0, len(progs))
+		for _, pr := range progs {
+			if pr.Shell {
+				parts = append(parts, pr.Program+" [shell]")
+			} else {
+				parts = append(parts, pr.Program)
+			}
+		}
+		fmt.Fprintf(stdout, "External programs (%s): %s\n", runtime.GOOS, strings.Join(parts, ", "))
+	}
+	for _, w := range rep.Warnings {
+		fmt.Fprintf(stdout, "WARN: %s\n", w)
+	}
+	return true, 0
 }

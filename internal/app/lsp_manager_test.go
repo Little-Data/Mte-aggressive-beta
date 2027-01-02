@@ -155,15 +155,24 @@ func TestLSPManagerEndToEndFlow(t *testing.T) {
 
 	a.lsp.reconcile(a)
 
-	// Workspace-scoped overrides must pause for approval before spawning.
+	// Untrusted workspace must pause and offer a Workspace Trust prompt (not an LSP-only toast).
 	pump(func() bool {
 		st := a.lsp.statusFor(a, doc1)
 		return st.needsApproval && st.pendingSpec != nil && len(toasts) > 0
 	})
 	if toasts[0].OnAction == nil {
-		t.Fatalf("expected approval toast with OnAction, got %+v", toasts[0])
+		t.Fatalf("expected workspace trust toast with OnAction, got %+v", toasts[0])
+	}
+	if !strings.HasPrefix(toasts[0].ID, "workspace-trust:") {
+		t.Fatalf("expected workspace-trust toast ID, got %q", toasts[0].ID)
 	}
 	toasts[0].OnAction()
+	if req := a.trust.dialog.Peek(); req == nil {
+		t.Fatal("expected Workspace Trust confirmation dialog to open")
+	}
+	a.trust.dialog.Set(nil)
+	a.trustWorkspace(ws)
+	a.trust.wait()
 
 	// Wait until server is ready and diagnostics have arrived on both split views.
 	pump(func() bool {

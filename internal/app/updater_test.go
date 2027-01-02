@@ -127,7 +127,7 @@ func TestUpdatePreferencesInSettingsView(t *testing.T) {
 	}
 
 	click(t, tt, loc.Manage())
-	click(t, tt, loc.AppSettings())
+	click(t, tt, loc.Settings())
 	click(t, tt, loc.SettingsApplication())
 	click(t, tt, loc.SettingsApplicationUpdate())
 	if !tt.HasExactText(loc.UpdateAutoCheck()) || !tt.HasExactText(loc.UpdateAutoDownload()) {
@@ -576,9 +576,7 @@ func TestUpdateDialogViewStatesAndInteractions(t *testing.T) {
 		!tt.HasExactText(loc.UpdateSkipVersion()) {
 		t.Fatalf("available view missing expected elements: %v", tt.Texts())
 	}
-	if tt.HasExactText(loc.UpdateReleaseNotes()) ||
-		tt.HasExactText(loc.UpdateRemindLater()) ||
-		tt.HasExactText(loc.UpdateAvailableDetail("v0.2.0", "v0.1.1")) {
+	if tt.HasExactText("更新说明") || tt.HasExactText("稍后提醒") {
 		t.Fatalf("available view still rendered removed copy/button: %v", tt.Texts())
 	}
 
@@ -792,9 +790,7 @@ func TestUpdateDialogAvailableNotesLayout(t *testing.T) {
 	if !tt.HasExactText("v0.1.1") || !tt.HasExactText("v0.1.2") {
 		t.Fatalf("missing version badge texts: %v", tt.Texts())
 	}
-	if tt.HasExactText(loc.UpdateReleaseNotes()) ||
-		tt.HasExactText(loc.UpdateRemindLater()) ||
-		tt.HasExactText(loc.UpdateAvailableDetail("v0.1.2", "v0.1.1")) {
+	if tt.HasExactText("更新说明") || tt.HasExactText("稍后提醒") {
 		t.Fatalf("available view should not render removed copy/button: %v", tt.Texts())
 	}
 

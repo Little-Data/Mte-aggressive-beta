@@ -135,10 +135,6 @@ func TestResolveFormatPlanPriority(t *testing.T) {
 	if len(wsPlan.args) != 4 || wsPlan.args[1] != tsFile || wsPlan.args[3] != "2" {
 		t.Fatalf("expanded args = %#v", wsPlan.args)
 	}
-	// Approval record binds to unexpanded template args, not the specific file path.
-	if strings.Contains(wsPlan.approvalRecord(), "app.ts") {
-		t.Fatalf("approvalRecord should not bind to specific filename: %s", wsPlan.approvalRecord())
-	}
 
 	// 3. No explicit command and no project config -> prefers ready LSP.
 	lspPlan := resolveFormatPlan(formatResolveInput{
@@ -236,30 +232,33 @@ func TestFormatterExternalExecutionApprovalAndSavePipeline(t *testing.T) {
 		}),
 	})
 
-	// 1. Open main.rs, trigger save -> should show project tool approval dialog.
+	// 1. Open main.rs in untrusted workspace, trigger save -> silently skips formatting and saves immediately!
 	d := openPreferenceFile(t, a, tt, "main.rs")
 	d.edit.Buffer.Edit(editor.Edit{Start: d.edit.Buffer.Len(), End: d.edit.Buffer.Len(), Text: "// edit\n"})
 	d.edit.Refresh()
 	tt.Key(ui.Cmd, ui.KeyS)
-	until(t, tt, func() bool { return a.formatter.approval.Peek() != nil })
-
-	// Rejecting approval skips formatting but still saves the document!
-	click(t, tt, "取消")
 	until(t, tt, func() bool { return !d.modified() && !d.saving.Peek() })
+	if a.trust.dialog.Peek() != nil {
+		t.Fatal("save in untrusted workspace must silently skip formatting without prompting")
+	}
 	savedRaw, err := os.ReadFile(filepath.Join(root, "main.rs"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(savedRaw), "UNFORMATTED") || !strings.Contains(string(savedRaw), "// edit") {
-		t.Fatalf("rejecting approval should still save unformatted edits, got: %q", string(savedRaw))
+		t.Fatalf("untrusted workspace save should still save unformatted edits, got: %q", string(savedRaw))
 	}
 
-	// 2. Modify again and trigger save -> approve this time -> formats via diff & saves!
+	// Manual format in untrusted workspace prompts Workspace Trust instead of executing.
+	a.formatDocument(d, nil)
+	until(t, tt, func() bool { return a.trust.dialog.Peek() != nil })
+	a.trust.dialog.Set(nil)
+
+	// 2. Trust workspace -> modify again and trigger save -> formats directly via diff & saves with no extra modal!
+	a.trustWorkspace(root)
 	d.edit.Buffer.Edit(editor.Edit{Start: d.edit.Buffer.Len(), End: d.edit.Buffer.Len(), Text: "// edit2\n"})
 	d.edit.Refresh()
 	tt.Key(ui.Cmd, ui.KeyS)
-	until(t, tt, func() bool { return a.formatter.approval.Peek() != nil })
-	click(t, tt, "允许并格式化")
 	until(t, tt, func() bool {
 		return !d.modified() && !d.saving.Peek() && strings.Contains(d.edit.Buffer.String(), "FORMATTED") && !strings.Contains(d.edit.Buffer.String(), "UNFORMATTED")
 	})
@@ -278,15 +277,21 @@ func TestFormatterExternalExecutionApprovalAndSavePipeline(t *testing.T) {
 		t.Fatalf("single undo did not revert formatter edits: %q", d.edit.Buffer.String())
 	}
 
-	// 3. Subsequent manual format in the same project must NOT prompt again (already approved).
+	// 3. Subsequent manual format in trusted workspace executes directly without prompting.
 	done := false
 	a.formatDocument(d, func() { done = true })
 	until(t, tt, func() bool { return done })
-	if a.formatter.approval.Peek() != nil {
-		t.Fatal("approved formatter unexpectedly prompted again")
+	if a.trust.dialog.Peek() != nil {
+		t.Fatal("trusted workspace formatter unexpectedly prompted")
 	}
 	if strings.Contains(d.edit.Buffer.String(), "UNFORMATTED") {
 		t.Fatalf("second format did not apply: %q", d.edit.Buffer.String())
+	}
+
+	// Verify expandFormatArgs preserves non-formatter placeholders and nested braces.
+	expanded := expandFormatArgs([]string{"{line}", "{selection}", "{foo {file}}"}, filepath.Join(root, "main.rs"), root, 4)
+	if expanded[0] != "{line}" || expanded[1] != "{selection}" || !strings.Contains(expanded[2], "main.rs") {
+		t.Fatalf("expandFormatArgs altered unrelated placeholders: %#v", expanded)
 	}
 
 	// 4. Markdown is excluded from onSave -> saving README.md skips formatting.
@@ -318,7 +323,7 @@ func TestFormattingSettingsSectionUI(t *testing.T) {
 	}
 
 	click(t, tt, "格式化")
-	if !tt.HasExactText("保存时格式化") || !tt.HasExactText("保存时修复问题") || !tt.HasExactText("排除语言") || !tt.HasExactText("格式化工具") || !tt.HasExactText("语言格式化工具") {
+	if !tt.HasExactText("保存时格式化") || !tt.HasExactText("保存时修复问题") || !tt.HasExactText("排除语言") || !tt.HasExactText("格式化程序") || !tt.HasExactText("语言格式化程序") {
 		t.Fatalf("Formatting settings panel content missing: %q", tt.Texts())
 	}
 
@@ -411,7 +416,7 @@ func TestFormatSelectionContextMenuAndRangeFiltering(t *testing.T) {
 		if l == "格式化文档" {
 			hasDoc = true
 		}
-		if l == "格式化选择" {
+		if l == "格式化选定内容" {
 			hasSel = true
 		}
 	}
@@ -429,7 +434,7 @@ func TestFormatSelectionContextMenuAndRangeFiltering(t *testing.T) {
 	labelsWithSel := openMenuLabels(tt)
 	hasSel = false
 	for _, l := range labelsWithSel {
-		if l == "格式化选择" {
+		if l == "格式化选定内容" {
 			hasSel = true
 		}
 	}
@@ -438,7 +443,7 @@ func TestFormatSelectionContextMenuAndRangeFiltering(t *testing.T) {
 	}
 
 	// Trigger Format Selection from the context menu and verify ONLY line 2 changed.
-	if err := tryChooseMenuItem(tt, "格式化选择"); err != nil {
+	if err := tryChooseMenuItem(tt, "格式化选定内容"); err != nil {
 		t.Fatalf("choose Format Selection: %v", err)
 	}
 	until(t, tt, func() bool {

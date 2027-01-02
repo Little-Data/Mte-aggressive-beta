@@ -191,17 +191,17 @@ func TestDragRenderedPreview(t *testing.T) {
 	tt.Type("# Changes\n\n")
 	pos := guide.edit.Cursor()
 	click(t, tt, loc.EditorSwitchOpenWith())
-	click(t, tt, loc.EditorMarkdownPreviewName())
+	click(t, tt, loc.FilesMarkdownPreview())
 	tt.Drag(dragBounds(t, tt, ui.RoleTab, guide).Center(), ui.Point{X: 1040, Y: 240})
 	left := dragBounds(t, tt, ui.RoleTextField, note)
 	if !tt.HasExactText("Changes") || !tt.HasExactText("Markdown 预览") || a.current() != guide {
 		t.Fatal("dragging a rendered tab lost its preview or unsaved changes")
 	}
 	tt.ClickAt(left.Center())
-	click(t, tt, loc.EditorMarkdownPreviewName())
+	click(t, tt, loc.FilesMarkdownPreview())
 	var textItem ui.Rect
 	for _, n := range tt.AccessAll() {
-		if n.Name == loc.EditorTextName() {
+		if n.Name == loc.TextEditor() {
 			textItem = n.Bounds
 		}
 	}

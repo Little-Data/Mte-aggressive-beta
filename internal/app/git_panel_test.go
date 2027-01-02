@@ -132,14 +132,14 @@ func TestGitPanelDiffAndSmartCommit(t *testing.T) {
 	click(t, tt, "readme.md")
 	gitIdle(t, a, tt)
 	chooseGitDiffLayout(t, tt, loc.GitInline())
-	click(t, tt, loc.SearchPreviewMore())
+	click(t, tt, loc.GitMore())
 	chooseExplorerItem(t, tt, loc.GitStageChanges())
 	gitIdle(t, a, tt)
 	if d := a.current(); d == nil || !d.change.Staged || d.diff == nil || d.diff.Layout != editor.DiffUnified {
 		t.Fatalf("did not follow stage: %q", tt.Texts())
 	}
 	checkGitDiffTab(t, tt, a.current(), loc.GitHeadToIndex())
-	click(t, tt, loc.SearchPreviewMore())
+	click(t, tt, loc.GitMore())
 	chooseExplorerItem(t, tt, loc.GitUnstageChanges())
 	gitIdle(t, a, tt)
 	if d := a.current(); d == nil || d.change.Staged || d.diff == nil || d.diff.Layout != editor.DiffUnified {
@@ -219,7 +219,7 @@ func TestGitDiscardQuestion(t *testing.T) {
 		{[]gitview.Change{removed}, nil, "是否确实要还原“old.go”?", "", "还原文件"},
 		{[]gitview.Change{removed, alsoRemoved}, nil, "是否确定要还原全部 2 个文件?", "", "还原所有 2 文件"},
 		{[]gitview.Change{removed, modified}, nil, "是否确实要放弃 2 个文件中的全部更改?", loc.GitDiscardAllWarning(), "放弃所有 2 个文件"},
-		{nil, untracked, "是否确实要删除 2 个未跟踪的文件?", "您可以从回收站还原这些文件。", loc.FilesMoveToTrash(trashName())},
+		{nil, untracked, "是否确实要删除 2 个未跟踪的文件?", trashRecoveryDetail(len(untracked)), loc.FilesMoveToTrash(trashName())},
 	} {
 		q := discardQuestion(tc.tracked, tc.untracked)
 		if q.title != tc.title || q.message != tc.message || q.accept != tc.accept {
@@ -584,7 +584,7 @@ func TestGitSyncDontRemindPreference(t *testing.T) {
 
 	// Checking "不再提醒" and canceling must not persist the preference or sync.
 	click(t, tt, loc.GitSyncChanges())
-	if a.scm.question.Peek() == nil || !tt.Focused(loc.GitOk()) || !tt.HasExactText(loc.DoNotRemindAgain()) || tt.Checked(loc.DoNotRemindAgain()) {
+	if a.scm.question.Peek() == nil || !tt.Focused(loc.QuickPickConfirm()) || !tt.HasExactText(loc.DoNotRemindAgain()) || tt.Checked(loc.DoNotRemindAgain()) {
 		t.Fatalf("expected focused sync confirmation with unchecked don't-remind option: %q", tt.Texts())
 	}
 	click(t, tt, loc.DoNotRemindAgain())
@@ -606,7 +606,7 @@ func TestGitSyncDontRemindPreference(t *testing.T) {
 		t.Fatal("checkbox should reset to unchecked on next prompt")
 	}
 	click(t, tt, loc.DoNotRemindAgain())
-	click(t, tt, loc.GitOk())
+	click(t, tt, loc.QuickPickConfirm())
 	gitIdle(t, a, tt)
 	until(t, tt, func() bool { return a.git.Peek() != nil && a.git.Peek().Ahead == 0 && a.git.Peek().Behind == 0 })
 	a.prefs.wait()

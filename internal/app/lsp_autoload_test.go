@@ -284,7 +284,7 @@ func TestLSPProjectSecurityBoundaryPersistenceAndAutoStartToggle(t *testing.T) {
 		}
 	}
 
-	// First open: even with lsp.autoStart=true, project-local binary must wait for approval.
+	// First open: untrusted workspace pauses and offers a Workspace Trust prompt.
 	a1, d1, ev1, toasts1 := runApp()
 	defer a1.lsp.reset(a1)
 	pump(ev1, func() bool {
@@ -292,9 +292,18 @@ func TestLSPProjectSecurityBoundaryPersistenceAndAutoStartToggle(t *testing.T) {
 		return st.needsApproval && st.pendingSpec != nil && st.pendingSpec.fromProject && len(*toasts1) == 1
 	})
 	if (*toasts1)[0].OnAction == nil {
-		t.Fatal("expected approval toast action")
+		t.Fatal("expected workspace trust toast action")
+	}
+	if !strings.HasPrefix((*toasts1)[0].ID, "workspace-trust:") {
+		t.Fatalf("expected workspace-trust toast ID, got %q", (*toasts1)[0].ID)
 	}
 	(*toasts1)[0].OnAction()
+	if req := a1.trust.dialog.Peek(); req == nil {
+		t.Fatal("expected Workspace Trust confirmation dialog to open")
+	}
+	a1.trust.dialog.Set(nil)
+	a1.trustWorkspace(ws)
+	a1.trust.wait()
 	pump(ev1, func() bool {
 		_, srv, _ := a1.lsp.readyBinding(d1)
 		return srv != nil

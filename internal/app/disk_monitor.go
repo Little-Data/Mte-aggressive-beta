@@ -236,7 +236,7 @@ func (a *app) diskError(d *document, err error) {
 		Description: message,
 		Timeout:     12 * time.Second,
 		Actions: []notificationAction{{
-			Label:   loc.DiskSaveCopy(),
+			Label:   loc.SaveAs(),
 			Primary: true,
 			Run: func() {
 				if w := a.disk.files[d.textModel]; w != nil && w.canRead(a) && a.canRunMenu(false) {

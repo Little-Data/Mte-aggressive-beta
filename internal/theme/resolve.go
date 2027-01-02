@@ -69,6 +69,11 @@ type Resolved struct {
 	InputBorder              s.Color
 	InputBorderHover         s.Color
 	InputPlaceholder         s.Color
+	DropdownBG               s.Color
+	DropdownFG               s.Color
+	DropdownBorder           s.Color
+	DropdownListBG           s.Color
+	DropdownListBorder       s.Color
 
 	// Borders & interactive states
 	Border                    s.Color
@@ -613,6 +618,11 @@ func resolveFromMerged(id, name, typ string, semanticHighlighting bool, raw map[
 	r.HoverCardDivider = r.ElevatedBorder.Mix(r.HoverCardBG, 0.25)
 	r.InputBorder = pick(r.BorderStrong, "input.border")
 	r.InputBorderHover = r.InputBorder.Mix(r.Foreground, 0.20)
+	r.DropdownBG = pick(r.InputBG, "settings.dropdownBackground", "dropdown.background")
+	r.DropdownFG = pick(r.Foreground, "settings.dropdownForeground", "dropdown.foreground")
+	r.DropdownBorder = pick(r.InputBorder, "settings.dropdownBorder", "dropdown.border")
+	r.DropdownListBG = pick(r.ElevatedBG, "dropdown.listBackground")
+	r.DropdownListBorder = pick(r.DropdownBorder, "settings.dropdownListBorder", "dropdown.border", "editorWidget.border")
 
 	// 5. Hover & Selection (aligned with VS Code color registries)
 	var defaultListHover, defaultToolbarHover, defaultToolbarActive s.Color

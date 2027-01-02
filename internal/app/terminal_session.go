@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -98,8 +99,12 @@ func (a *app) startCommandTerminal(dir, title string, command, env []string, onE
 		title:       ui.NewSignal(title), finding: ui.NewSignal(false),
 		query: ui.NewSignal(""), matches: ui.NewSignal(terminal.SearchStatus{}),
 	}
+	cmd := slices.Clone(command)
+	if len(cmd) > 0 {
+		cmd[0] = resolveCommandProgram(cmd[0], env, runtime.GOOS)
+	}
 	term, err := terminal.New(terminal.Options{
-		Command: command, Dir: dir, Env: env, ShellIntegration: false, NoExitMessage: false,
+		Command: cmd, Dir: dir, Env: env, ShellIntegration: false, NoExitMessage: false,
 		Font: terminal.Font{Size: codeFont.Size}, Padding: terminal.Padding{X: 10, Y: 6},
 		Theme:     p.termLight,
 		DarkTheme: p.termDark,

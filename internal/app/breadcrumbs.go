@@ -103,7 +103,7 @@ func (a *app) breadcrumbOpenWithButton(g *editorGroup, view documentView) {
 					a.reopenTabWithEditor(d, spec.ID, forceTextOnSelect && spec.ID == editorText)
 				})
 				if spec.ID == defID && len(available) > 1 {
-					item.Trailing(loc.EditorBadgeDefault())
+					item.Trailing(loc.ProfileDefault())
 				}
 			}
 			m.Separator()

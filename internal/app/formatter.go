@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -16,37 +17,28 @@ import (
 	"mte/internal/loc"
 	"mte/internal/lsp"
 	"mte/internal/osutil"
+	"mte/internal/plugins"
 	"mte/internal/settings"
 )
 
 const formatterExecTimeout = 10 * time.Second
 
-type formatApprovalRequest struct {
-	plan   formatPlan
-	accept func()
-	reject func()
-}
-
 type formatterManager struct {
 	store    settings.Store
-	policy   settings.FormatPolicy
+	postMu   sync.Mutex
 	uiCtx    *ui.Context
+	bound    bool
 	envFunc  func() []string
-	approval *ui.Signal[*formatApprovalRequest]
 	revision *ui.Signal[int]
 
-	epoch         uint64
-	gen           uint64
-	cancel        context.CancelFunc
-	policyPending chan struct{}
+	epoch  uint64
+	gen    uint64
+	cancel context.CancelFunc
 }
 
 func newFormatterManager(store settings.Store) *formatterManager {
-	policy, _ := store.LoadFormatPolicy()
 	return &formatterManager{
 		store:    store,
-		policy:   policy,
-		approval: ui.NewSignal[*formatApprovalRequest](nil),
 		revision: ui.NewSignal(0),
 	}
 }
@@ -55,12 +47,33 @@ func (m *formatterManager) bind(c *ui.Context) {
 	if m == nil {
 		return
 	}
+	m.postMu.Lock()
 	m.uiCtx = c
+	if c != nil {
+		m.bound = true
+	}
+	m.postMu.Unlock()
 }
 
 func (m *formatterManager) post(fn func()) {
-	if m != nil && m.uiCtx != nil {
-		m.uiCtx.Post(fn)
+	if fn == nil {
+		return
+	}
+	if m == nil {
+		fn()
+		return
+	}
+	m.postMu.Lock()
+	c := m.uiCtx
+	wasBound := m.bound
+	m.postMu.Unlock()
+	if c != nil {
+		c.Post(fn)
+		return
+	}
+	if wasBound {
+		// Window already closed (bind(nil)); never run UI/buffer mutations on
+		// a background goroutine.
 		return
 	}
 	fn()
@@ -81,12 +94,6 @@ func (m *formatterManager) reset() {
 	if m.cancel != nil {
 		m.cancel()
 		m.cancel = nil
-	}
-	if req := m.approval.Peek(); req != nil {
-		m.approval.Set(nil)
-		if req.reject != nil {
-			req.reject()
-		}
 	}
 	m.bump()
 }
@@ -113,45 +120,6 @@ func (m *formatterManager) env(a *app) []string {
 		return a.lsp.env()
 	}
 	return loginShellEnv()
-}
-
-func (m *formatterManager) approve(plan formatPlan) {
-	if m == nil {
-		return
-	}
-	rec := plan.approvalRecord()
-	if m.policy.Approve(rec) {
-		snapshot := m.policy.Clone()
-		store := m.store
-		if store.Dir != "" {
-			prev := m.policyPending
-			done := make(chan struct{})
-			m.policyPending = done
-			go func() {
-				if prev != nil {
-					<-prev
-				}
-				_ = store.SaveFormatPolicy(snapshot)
-				close(done)
-			}()
-		}
-		m.bump()
-	}
-}
-
-func (m *formatterManager) wait() {
-	if m == nil || m.policyPending == nil {
-		return
-	}
-	<-m.policyPending
-	m.policyPending = nil
-}
-
-func (m *formatterManager) isApproved(plan formatPlan) bool {
-	if m == nil {
-		return false
-	}
-	return m.policy.IsApproved(plan.approvalRecord())
 }
 
 func (a *app) effectiveFormatConfig() settings.FormatConfig {
@@ -253,20 +221,26 @@ func (a *app) formatDocumentRange(d *document, rangeStart, rangeEnd int, done fu
 		lspName = lspSrv.spec.name
 	}
 
+	var pluginFormatters []builtinFormatter
+	if a.plugins != nil {
+		pluginFormatters = a.plugins.formatterSnapshot()
+	}
+
 	_, cancel, epoch, gen := a.formatter.startRun(formatterExecTimeout)
 
 	go func() {
 		env := a.formatter.env(a)
 		plan := resolveFormatPlan(formatResolveInput{
-			workspaceRoot: wsRoot,
-			filePath:      filePath,
-			langID:        langID,
-			tabSize:       tabSize,
-			userCfg:       userCfg,
-			wsCfg:         wsCfg,
-			lspReady:      lspReady,
-			lspServerName: lspName,
-			env:           env,
+			workspaceRoot:    wsRoot,
+			filePath:         filePath,
+			langID:           langID,
+			tabSize:          tabSize,
+			userCfg:          userCfg,
+			wsCfg:            wsCfg,
+			lspReady:         lspReady,
+			lspServerName:    lspName,
+			env:              env,
+			pluginFormatters: pluginFormatters,
 		})
 
 		a.formatter.post(func() {
@@ -308,28 +282,34 @@ func (a *app) formatDocumentRange(d *document, rangeStart, rangeEnd int, done fu
 
 			case formatPlanExternal:
 				trusted := a.isWorkspaceTrusted(plan.root)
-				if plan.requiresApprovalFor(trusted) && !a.formatter.isApproved(plan) {
+				if plan.requiresApprovalFor(trusted) {
 					cancel()
-					a.formatter.approval.Set(&formatApprovalRequest{
-						plan: plan,
-						accept: func() {
-							a.formatter.approve(plan)
-							if a.currentViewOf(d) == nil || d.saving.Peek() || d.edit.Buffer.Version() != ver {
-								finish()
-								return
-							}
-							_, _, nextEpoch, nextGen := a.formatter.startRun(formatterExecTimeout)
-							a.executeExternalFormatPlan(d, plan, snap.String(), ver, ending, rangeStart, rangeEnd, env, nextEpoch, nextGen, fromSave, finish)
-						},
-						reject: func() {
-							finish()
-						},
-					})
+					if !fromSave {
+						trustRoot := a.trustRootFor(plan.root)
+						if plan.pluginID != "" {
+							a.notifyWarn("", loc.PluginsRestrictedWorkspace(a.pluginDisplayName(plan.pluginID)))
+						} else if trustRoot == "" {
+							a.notifyWarn("", loc.WorkspaceTrustHeaderRestrictedSubtitle())
+						}
+						if trustRoot != "" {
+							a.promptWorkspaceTrustWithAction(trustRoot, func() {
+								if a.currentViewOf(d) == nil || d.saving.Peek() || d.edit.Buffer.Version() != ver {
+									return
+								}
+								a.formatDocumentRange(d, rangeStart, rangeEnd, nil)
+							})
+						}
+					}
+					finish()
 					return
 				}
 				cancel()
-				_, _, nextEpoch, nextGen := a.formatter.startRun(formatterExecTimeout)
-				a.executeExternalFormatPlan(d, plan, snap.String(), ver, ending, rangeStart, rangeEnd, env, nextEpoch, nextGen, fromSave, finish)
+				execCtx, execCancel, nextEpoch, nextGen := a.formatter.startRun(formatterExecTimeout)
+				execEnv := env
+				if len(plan.env) > 0 {
+					execEnv = mergeEnv(env, plugins.SanitizePluginEnv(plan.env))
+				}
+				a.executeExternalFormatPlan(d, plan, snap.String(), ver, ending, rangeStart, rangeEnd, execEnv, execCtx, execCancel, nextEpoch, nextGen, fromSave, finish)
 			}
 		})
 	}()
@@ -343,13 +323,13 @@ func (a *app) executeExternalFormatPlan(
 	ending []byte,
 	rangeStart, rangeEnd int,
 	env []string,
+	ctx context.Context,
+	cancel context.CancelFunc,
 	epoch, gen uint64,
 	fromSave bool,
 	finish func(),
 ) {
 	isSelection := rangeStart >= 0 && rangeEnd > rangeStart
-	ctx, cancel := context.WithTimeout(context.Background(), formatterExecTimeout)
-	a.formatter.cancel = cancel
 
 	go func() {
 		defer cancel()
@@ -406,6 +386,8 @@ func runExternalFormatter(ctx context.Context, plan formatPlan, input string, en
 		cmd.Env = env
 	}
 	osutil.HideWindow(cmd)
+	osutil.PrepareProcessGroup(cmd)
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Stdin = strings.NewReader(input)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -465,10 +447,130 @@ func (a *app) runSavePipeline(d *document, save func()) {
 		save()
 	}
 	if a.isFixOnSaveEnabled() {
-		a.fixDocumentOnSaveWithLSP(d, doFormat)
+		a.fixDocumentOnSaveWithLSP(d, func() {
+			a.fixDocumentOnSaveWithPlugins(d, doFormat)
+		})
 		return
 	}
 	doFormat()
+}
+
+// fixDocumentOnSaveWithPlugins runs workspace-trusted plugin fixers
+// (stdin/stdout -> incremental diff preserving undo stack) during save.
+func (a *app) fixDocumentOnSaveWithPlugins(d *document, done func()) {
+	finish := func() {
+		if done != nil {
+			done()
+		}
+	}
+	if a == nil || a.plugins == nil || d == nil || d.edit == nil || d.edit.ReadOnly || d.saving.Peek() {
+		finish()
+		return
+	}
+	fixers := a.plugins.fixerSnapshot()
+	if len(fixers) == 0 {
+		finish()
+		return
+	}
+	langID := a.documentFormatLangID(d)
+	if langID == "" {
+		finish()
+		return
+	}
+	snap := d.edit.Buffer.Snapshot()
+	ver := snap.Version()
+	ind := d.indent.Peek()
+	tabSize := ind.Width
+	if tabSize <= 0 {
+		tabSize = 4
+	}
+	ending := append([]byte(nil), d.ending.Peek()...)
+	wsRoot := a.root.Peek()
+	filePath := d.path
+	inputText := snap.String()
+	trustEnabled := a.workspaceTrustEnabled()
+	var trustPolicy settings.WorkspaceTrustPolicy
+	if a.trust != nil {
+		trustPolicy = a.trust.policySnapshot()
+	}
+
+	fixCtx, fixCancel, epoch, gen := a.formatter.startRun(formatterExecTimeout * time.Duration(max(1, len(fixers))))
+
+	go func() {
+		defer fixCancel()
+		env := a.formatter.env(a)
+		plans := resolvePluginFixerPlans(wsRoot, filePath, langID, tabSize, env, fixers)
+		if len(plans) == 0 {
+			a.formatter.post(finish)
+			return
+		}
+		// Filter by Workspace Trust snapshot before executing.
+		var runnable []formatPlan
+		for _, plan := range plans {
+			if trustEnabled && !trustPolicy.IsTrusted(plan.root) {
+				continue
+			}
+			runnable = append(runnable, plan)
+		}
+		if len(runnable) == 0 {
+			a.formatter.post(finish)
+			return
+		}
+		curText := inputText
+		changed := false
+		usedPlugins := make(map[string]bool)
+		for _, plan := range runnable {
+			if fixCtx.Err() != nil {
+				break
+			}
+			perCtx, perCancel := context.WithTimeout(fixCtx, formatterExecTimeout)
+			outText, err := runExternalFormatter(perCtx, plan, curText, mergeEnv(env, plugins.SanitizePluginEnv(plan.env)))
+			perCancel()
+			if err != nil {
+				continue
+			}
+			// Guard against in-place tools that exit 0 with empty stdout wiping a non-empty buffer.
+			if strings.TrimSpace(curText) != "" && outText == "" {
+				continue
+			}
+			norm := normalizeFormatterLineEndings(outText, ending)
+			if norm != curText {
+				curText = norm
+				changed = true
+				if plan.pluginID != "" {
+					usedPlugins[plan.pluginID] = true
+				}
+			}
+		}
+		var edits []editor.Edit
+		if changed && fixCtx.Err() == nil {
+			edits = computeFormatEdits(inputText, curText)
+		}
+		a.formatter.post(func() {
+			if !a.formatter.active(epoch, gen) || a.root.Peek() != wsRoot || a.currentViewOf(d) == nil || d.saving.Peek() || d.edit.Buffer.Version() != ver {
+				finish()
+				return
+			}
+			// Verify every contributing plugin is still active before mutating the buffer.
+			if a.plugins != nil && a.plugins.registry() != nil {
+				for pid := range usedPlugins {
+					if p := a.plugins.registry().Get(pid); p == nil || !p.Active() {
+						finish()
+						return
+					}
+				}
+			}
+			if len(edits) > 0 {
+				d.edit.Buffer.Edit(edits...)
+				d.edit.Buffer.NameStep(loc.FormatFixOnSave())
+				for _, v := range a.tabs.viewsOf(d) {
+					v.refreshBuffer()
+				}
+				a.lsp.notifyBufferChanged(a, d)
+			}
+			finish()
+		})
+	}()
 }
 
 // fixDocumentOnSaveWithLSP requests source.fixAll / source.organizeImports
@@ -586,34 +688,4 @@ func (a *app) fixDocumentOnSaveWithLSP(d *document, done func()) {
 			finish()
 		})
 	}()
-}
-
-// formatApprovalDialog renders the project formatter tool authorization modal.
-func (a *app) formatApprovalDialog() {
-	confirmDialog(a.formatter.approval, func(req *formatApprovalRequest) confirmation {
-		return confirmation{
-			body: func() confirmBody {
-				detail := loc.FormatApproveDetail(req.plan.displayCommand(), shortenHomePath(req.plan.root))
-				if !req.plan.fromProject && !req.plan.fromWorkspaceConfig && req.plan.configFile != "" {
-					detail = loc.FormatApproveConfigDetail(req.plan.displayCommand(), shortenHomePath(req.plan.configFile), shortenHomePath(req.plan.root))
-				}
-				return confirmBody{
-					message: loc.FormatApproveTitle(req.plan.toolName),
-					detail:  detail,
-					warning: true,
-				}
-			},
-			action: loc.FormatApproveAllow(),
-			accept: func() {
-				if req.accept != nil {
-					req.accept()
-				}
-			},
-			cancel: func() {
-				if req.reject != nil {
-					req.reject()
-				}
-			},
-		}
-	})
 }

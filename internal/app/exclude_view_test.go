@@ -71,7 +71,7 @@ func TestExcludeSettingsList(t *testing.T) {
 	if !p.exclusions.Peek().Hidden("dir/tmp", true) || p.searchExclusions.Peek().Hidden("dir/.DS_Store", false) {
 		t.Fatal("restart lost exclusions")
 	}
-	click(t, tt, "重置忽略目录")
+	click(t, tt, "重置排除")
 	if !tt.HasExactText("**/.DS_Store") || tt.HasExactText("**/tmp") {
 		t.Fatal(tt.Texts())
 	}
@@ -129,7 +129,7 @@ func TestExcludeWorkspaceOverrides(t *testing.T) {
 	click(t, tt, "Workspace")
 	click(t, tt, "Files")
 	click(t, tt, "Explorer")
-	click(t, tt, "Reset Exclude Files and Folders")
+	click(t, tt, "Reset Exclude")
 	if !tt.HasExactText("**/tmp") || tt.HasExactText("!.svn/keep") {
 		t.Fatal(tt.Texts())
 	}

@@ -238,7 +238,7 @@ func TestConfirmationFooterCheckboxLayoutAndNavigation(t *testing.T) {
 						warning: true,
 					}
 				},
-				action:      loc.GitOk(),
+				action:      loc.QuickPickConfirm(),
 				accept:      func() { t.Fatal("checkbox navigation confirmed action") },
 				footerCheck: skip,
 				footerLabel: loc.DoNotRemindAgain(),
@@ -259,7 +259,7 @@ func TestConfirmationFooterCheckboxLayoutAndNavigation(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing cancel button: %q", tt.Texts())
 	}
-	okBtn, ok := tt.AccessByRole(ui.RoleButton, loc.GitOk())
+	okBtn, ok := tt.AccessByRole(ui.RoleButton, loc.QuickPickConfirm())
 	if !ok {
 		t.Fatalf("missing ok button: %q", tt.Texts())
 	}
@@ -281,9 +281,9 @@ func TestConfirmationFooterCheckboxLayoutAndNavigation(t *testing.T) {
 		t.Fatalf("footer checkbox center Y = %.2f, button center Y = %.2f", chkMidY, btnMidY)
 	}
 
-	labels := []string{loc.DoNotRemindAgain(), loc.Cancel(), loc.GitOk()}
+	labels := []string{loc.DoNotRemindAgain(), loc.Cancel(), loc.QuickPickConfirm()}
 	if runtime.GOOS == "windows" {
-		labels = []string{loc.Cancel(), loc.DoNotRemindAgain(), loc.GitOk()}
+		labels = []string{loc.Cancel(), loc.DoNotRemindAgain(), loc.QuickPickConfirm()}
 	}
 	for _, key := range []ui.Key{ui.KeyTab, ui.KeyRight} {
 		for _, label := range labels {

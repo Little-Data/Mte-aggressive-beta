@@ -197,7 +197,10 @@
     "changelog": "dev-notes.md"
   },
   "macos": {
-    "signingIdentity": "-"
+    "signingIdentity": "-",
+    "infoPlist": {
+      "CFBundleAllowMixedLocalizations": true
+    }
   },
   "windows": {
     "installerInclude": "packaging/windows/installer.nsh"

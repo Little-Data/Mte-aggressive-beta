@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync/atomic"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -19,8 +20,10 @@ import (
 	"mte/internal/icontheme"
 	"mte/internal/languages"
 	"mte/internal/loc"
+	"mte/internal/locpack"
 	"mte/internal/osutil"
 	"mte/internal/pathutil"
+	"mte/internal/plugins"
 	"mte/internal/settings"
 	"mte/internal/textfile"
 	"mte/internal/theme"
@@ -36,7 +39,7 @@ const (
 
 type app struct {
 	keys               *keymapState
-	langs              *languages.Registry
+	langs              atomic.Pointer[languages.Registry]
 	editorReg          *editorRegistry
 	theme              *themeState
 	iconTheme          *iconThemeState
@@ -86,6 +89,7 @@ type app struct {
 	terminals             terminalPanel
 	dock                  *workbenchDock
 	output                *outputManager
+	plugins               *pluginManager
 	trust                 *workspaceTrustManager
 	lsp                   *lspManager
 	formatter             *formatterManager
@@ -111,6 +115,8 @@ type app struct {
 	notifications         *notificationService
 	proceed               func()
 	allowClose            bool
+	windowClosing         atomic.Bool
+	tornDown              atomic.Bool
 	updateAvailable       *ui.Signal[string]
 	checkUpdates          func()
 	setAutoCheck          func(bool)
@@ -130,33 +136,53 @@ func newWorkbench(root string, history *openHistory) *app {
 }
 
 func newWorkbenchWithLanguages(root string, history *openHistory, langs *languages.Registry, langErrs []error) *app {
+	return newWorkbenchWithBoot(root, history, langs, langErrs, nil, nil)
+}
+
+func newWorkbenchWithBoot(root string, history *openHistory, langs *languages.Registry, langErrs []error, bootPlugins *plugins.Registry, bootPluginErrs []error) *app {
 	output := newOutputManager()
+	baseStore := history.store.Base()
+	pm := newPluginManagerFromRegistry(bootPlugins, bootPluginErrs, baseStore.Dir, currentAppVersion(), runtime.GOOS, output)
 	if langs == nil {
-		langs, langErrs = languages.New(history.store.Dir)
+		pluginLangs, pLangErrs := pm.collectLanguages()
+		for _, err := range pLangErrs {
+			log.Printf("plugin language: %v", err)
+			output.log(outputChannelApp, outputLevelWarning, "plugin language: "+err.Error())
+		}
+		langs, langErrs = languages.NewWithPlugins(baseStore.Dir, pluginLangs)
 	}
 	for _, err := range langErrs {
 		log.Printf("language override: %v", err)
 		output.log(outputChannelApp, outputLevelWarning, "language override: "+err.Error())
 	}
-	themes, themeErrs := theme.New(history.store.Dir)
+	pluginThemes, pThemeErrs := pm.collectThemeFiles()
+	for _, err := range pThemeErrs {
+		log.Printf("plugin theme: %v", err)
+		output.log(outputChannelApp, outputLevelWarning, "plugin theme: "+err.Error())
+	}
+	themes, themeErrs := theme.NewWithPlugins(baseStore.Dir, pluginThemes)
 	for _, err := range themeErrs {
 		log.Printf("theme load: %v", err)
 		output.log(outputChannelApp, outputLevelWarning, "theme load: "+err.Error())
 	}
-	iconThemes, iconThemeErrs := icontheme.New(history.store.Dir, materialArchive)
+	pluginIcons, pIconErrs := pm.collectIconThemeEntries()
+	for _, err := range pIconErrs {
+		log.Printf("plugin icon theme: %v", err)
+		output.log(outputChannelApp, outputLevelWarning, "plugin icon theme: "+err.Error())
+	}
+	iconThemes, iconThemeErrs := icontheme.NewWithPlugins(baseStore.Dir, materialArchive, pluginIcons)
 	for _, err := range iconThemeErrs {
 		log.Printf("icon theme load: %v", err)
 		output.log(outputChannelApp, outputLevelWarning, "icon theme load: "+err.Error())
 	}
 	root = pathutil.Spelling(root)
-	baseStore := history.store.Base()
 	activeProfileID, profileCfg, profileErr := baseStore.ResolveProfile(root)
 	if profileErr != nil {
 		log.Printf("profiles load: %v", profileErr)
 		output.log(outputChannelApp, outputLevelWarning, "profiles load: "+profileErr.Error())
 	}
 	profileStore := baseStore.ForProfile(activeProfileID)
-	prefs := newPreferencesWithIconThemes(profileStore, root, langs, themes, iconThemes)
+	prefs := newPreferencesFull(profileStore, root, langs, themes, iconThemes, pm.locpackRegistry())
 	if root != "" {
 		output.log(outputChannelApp, outputLevelInfo, "workspace: "+root)
 	}
@@ -173,7 +199,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 	}
 	editorReg := newEditorRegistry()
 	a := &app{
-		keys: newKeymap(profileStore), langs: langs, editorReg: editorReg, prefs: prefs,
+		keys: newKeymap(profileStore), editorReg: editorReg, prefs: prefs,
 		profiles: newProfileState(baseStore, profileCfg, activeProfileID),
 		history:  history, quick: newQuickOpenState(),
 		isAdmin:      osutil.IsAdmin(),
@@ -187,7 +213,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0), treeRefresh: ui.NewSignal(0),
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: scm,
-		tabs: newEditorTabsWithRegistry(editorReg), terminals: terminals, dock: dock, output: output, trust: newWorkspaceTrustManager(history.store), lsp: newLSPManager(output, history.store),
+		tabs: newEditorTabsWithRegistry(editorReg), terminals: terminals, dock: dock, output: output, plugins: pm, trust: newWorkspaceTrustManager(history.store), lsp: newLSPManager(output, history.store),
 		formatter: newFormatterManager(history.store),
 		mdImages:  newMarkdownImageStore(),
 		loading:   ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
@@ -196,6 +222,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		notifications: newNotificationServiceWithStore(baseStore),
 		confirm:       ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
+	a.setRegistry(langs)
 	a.notifications.onStateChange = func(st settings.NotificationState) {
 		if a.manager != nil {
 			a.manager.syncNotificationState(a, st)
@@ -204,6 +231,8 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 	cc, tc := a.effectiveThemeCustomizations()
 	a.theme = newThemeState(themes, a.pref(colorTheme), cc, tc)
 	a.iconTheme = newIconThemeState(iconThemes, a.pref(iconTheme))
+	a.refreshPluginKeybindings()
+	a.lsp.seedPluginLSPState(a)
 	a.tabs.onAuxEmpty = func(w *auxWindow) {
 		w.allowClose = true
 		w.suppressHistory = true
@@ -214,10 +243,67 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 }
 
 func (a *app) registry() *languages.Registry {
-	if a != nil && a.langs != nil {
-		return a.langs
+	if a != nil {
+		if reg := a.langs.Load(); reg != nil {
+			return reg
+		}
 	}
 	return languages.Default()
+}
+
+func (a *app) setRegistry(reg *languages.Registry) {
+	if a != nil {
+		a.langs.Store(reg)
+	}
+}
+
+// teardownWorkbenchResources releases all long-lived window resources (tab media,
+// terminals, plugin background jobs, LSP clients, formatters, and pending saves).
+// It is idempotent and invoked from both ui.OnCleanup (on true window close) and
+// windowManager.onClosed as a guaranteed backstop.
+func (a *app) teardownWorkbenchResources() {
+	if a == nil || !a.tornDown.CompareAndSwap(false, true) {
+		return
+	}
+	a.releaseAllTabResources()
+	a.terminals.closeAll()
+	if a.plugins != nil {
+		a.plugins.cancelAllBackground()
+		a.plugins.bind(nil)
+	}
+	if a.lsp != nil {
+		a.lsp.reset(nil)
+		a.lsp.bind(nil)
+	}
+	if a.formatter != nil {
+		a.formatter.reset()
+		a.formatter.bind(nil)
+	}
+	if a.output != nil {
+		a.output.bind(nil)
+	}
+	if a.notifications != nil {
+		a.notifications.dispose()
+		a.notifications.waitSave()
+	}
+	if a.trust != nil {
+		a.trust.wait()
+	}
+	if a.lsp != nil {
+		a.lsp.waitPolicy()
+	}
+	if a.dock != nil {
+		a.dock.waitSave()
+	}
+	if a.history != nil {
+		a.history.wait()
+	}
+	if a.cancelLoad != nil {
+		a.cancelLoad()
+	}
+	if a.cancelGit != nil {
+		a.cancelGit()
+	}
 }
 
 func (a *app) languageForText(path, text string) *editor.Language {
@@ -466,7 +552,7 @@ func (a *app) canRunMenu(allowQuickOpen bool) bool {
 
 func (a *app) workbenchReady(allowQuickOpen bool) bool {
 	return a.searchOptions.confirm.Peek() == nil && !a.sessionBusy() && !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
-		a.formatter.approval.Peek() == nil &&
+		(a.plugins == nil || !a.plugins.dialogOpen()) &&
 		!a.profileDialogOpen() &&
 		(a.trust == nil || a.trust.dialog.Peek() == nil) &&
 		a.historyUI.restore.Peek() == nil && a.historyUI.recover.Peek() == nil &&
@@ -587,6 +673,7 @@ func (a *app) menu(goos string) *mygo.Menu {
 
 func (a *app) onClose(e *mygo.CloseEvent) {
 	if a.allowClose || (!a.sessionEnabled() && !hasChanges(a.tabs.Peek())) {
+		a.windowClosing.Store(true)
 		if !e.Quitting {
 			a.closeAllAuxWindows()
 		}
@@ -600,6 +687,7 @@ func (a *app) onClose(e *mygo.CloseEvent) {
 	a.win.Update(func() {
 		a.requestCloseWindow(func() {
 			a.allowClose = true
+			a.windowClosing.Store(true)
 			if quit {
 				if a.manager != nil {
 					a.manager.quitApp()
@@ -680,10 +768,25 @@ func Run() {
 	history := newHistory(store)
 	mgr := newWindowManager(store, history)
 	mgr.reclaimer = newDefaultMemoryReclaimer()
-	mgr.preloadBootLanguages(store.Dir)
-	bootThemes, _ := theme.New(store.Dir)
-	bootIconThemes, _ := icontheme.New(store.Dir, materialArchive)
-	bootPrefs := newPreferencesWithIconThemes(store, "", nil, bootThemes, bootIconThemes)
+	// Mount plugins and external localization packs before bootPrefs validation
+	// and SetLocale so external languages, themes, icons, and languages are ready at boot.
+	bootPlugins, bootPluginErrs := plugins.Load(store.Base().Dir, currentAppVersion(), runtime.GOOS)
+	mgr.setBootPlugins(bootPlugins, bootPluginErrs)
+	bootLPInputs, _ := pluginLocpackInputs(bootPlugins)
+	bootLocpacks, _ := locpack.New(store.Base().Dir, bootLPInputs)
+	if store.Base().Dir != "" || len(bootLPInputs) > 0 {
+		_ = bootLocpacks.ApplyTo(loc.Catalog)
+	}
+	bootPluginLangs, bootPluginLangErrs := bootPlugins.CollectLanguages()
+	for _, err := range bootPluginLangErrs {
+		log.Printf("plugin language: %v", err)
+	}
+	mgr.preloadBootLanguagesWithPlugins(store.Base().Dir, bootPluginLangs)
+	bootPluginThemes, _ := bootPlugins.CollectThemes("")
+	bootThemes, _ := theme.NewWithPlugins(store.Base().Dir, bootPluginThemes)
+	bootPluginIcons, _ := pluginIconThemeEntries(bootPlugins, "")
+	bootIconThemes, _ := icontheme.NewWithPlugins(store.Base().Dir, materialArchive, bootPluginIcons)
+	bootPrefs := newPreferencesFull(store, "", nil, bootThemes, bootIconThemes, bootLocpacks)
 	bootPreferredEnc := textfile.Encoding(bootPrefs.value(fileEncoding, userScope))
 	if bootPreferredEnc == "auto" {
 		bootPreferredEnc = ""
@@ -713,6 +816,7 @@ func Run() {
 		if len(mgr.windows) == 0 {
 			mgr.syncMenu()
 		}
+		mgr.syncTitles()
 		mgr.syncTaskbarMenu()
 		if mgr.updater != nil {
 			mgr.updater.syncTitle(loc.UpdateDialogTitle())

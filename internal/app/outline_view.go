@@ -73,7 +73,7 @@ func (a *app) outlineSectionIn(folded *ui.Signal[bool], els map[workbenchViewID]
 }
 
 func (a *app) outlineActions(collapse *ui.Signal[int]) {
-	iconButton(collapseResultsIcon, loc.OutlineCollapseAll(), func() {
+	iconButton(collapseResultsIcon, loc.SearchCollapse(), func() {
 		collapse.Update(func(n int) int { return n + 1 })
 	}).KeepFocus().Style(s.Width(23), s.Height(23))
 	ui.ButtonBase().Style(tool, s.Width(23), s.Height(23)).KeepFocus().

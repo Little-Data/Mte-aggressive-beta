@@ -25,7 +25,7 @@ func checkGitDiffTab(t *testing.T, tt *ui.Tester, d *document, comparison string
 
 func chooseGitDiffLayout(t *testing.T, tt *ui.Tester, layout string) {
 	t.Helper()
-	click(t, tt, loc.SearchPreviewMore())
+	click(t, tt, loc.GitMore())
 	chooseMenuItem(t, tt, loc.SearchPreviewLayout(), layout)
 }
 

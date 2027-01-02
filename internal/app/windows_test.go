@@ -151,7 +151,7 @@ func TestMultiWindowOpenSwitchAndDeduplicate(t *testing.T) {
 	if len(th.mgr.windows) != 2 {
 		t.Fatalf("expected 2 windows, got %d", len(th.mgr.windows))
 	}
-	if th.titles[winA] != filepath.Base(projA)+" — MTE(pre beta)" || th.titles[winB] != filepath.Base(projB)+" — MTE(pre beta)" {
+	if th.titles[winA] != windowTitle(projA, winA.titlebarBrand()) || th.titles[winB] != windowTitle(projB, winB.titlebarBrand()) {
 		t.Fatalf("unexpected window titles: %q, %q", th.titles[winA], th.titles[winB])
 	}
 
@@ -172,7 +172,7 @@ func TestMultiWindowOpenSwitchAndDeduplicate(t *testing.T) {
 		t.Fatalf("expected 3 windows after Cmd+Shift+N, got %d", len(th.mgr.windows))
 	}
 	winEmpty := th.mgr.windows[2]
-	if winEmpty.root.Peek() != "" || th.titles[winEmpty] != "MTE(pre beta)" {
+	if winEmpty.root.Peek() != "" || th.titles[winEmpty] != winEmpty.titlebarBrand() {
 		t.Fatalf("expected empty window, got root=%q title=%q", winEmpty.root.Peek(), th.titles[winEmpty])
 	}
 
@@ -481,7 +481,7 @@ func TestStartupMenuDedupAndBootLanguagesReuse(t *testing.T) {
 	th.mgr.bootLangs, th.mgr.bootLangErrs = bootLangs, bootErrs
 
 	first := th.mgr.open("", nil, false)
-	if first.langs != bootLangs {
+	if first.langs.Load() != bootLangs {
 		t.Fatal("expected initial window to reuse boot language registry")
 	}
 	if th.mgr.bootLangs != nil {
@@ -494,7 +494,7 @@ func TestStartupMenuDedupAndBootLanguagesReuse(t *testing.T) {
 	}
 
 	second := th.mgr.open("", nil, false)
-	if second.langs == bootLangs {
+	if second.langs.Load() == bootLangs {
 		t.Fatal("expected subsequent window to load fresh language registry")
 	}
 	beforeSwitch := th.appMenuSet

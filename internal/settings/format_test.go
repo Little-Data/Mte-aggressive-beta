@@ -133,28 +133,3 @@ func TestSplitCommandArgs(t *testing.T) {
 		t.Fatal("expected error for unterminated quote")
 	}
 }
-
-func TestFormatPolicyRoundTrip(t *testing.T) {
-	store := Store{Dir: t.TempDir()}
-	var p FormatPolicy
-	rec := `["/proj","/proj/node_modules/.bin/prettier","--stdin-filepath"]`
-	if !p.Approve(rec) {
-		t.Fatal("expected first Approve to return true")
-	}
-	if p.Approve(rec) {
-		t.Fatal("expected duplicate Approve to return false")
-	}
-	if !p.IsApproved(rec) {
-		t.Fatal("expected record to be approved")
-	}
-	if err := store.SaveFormatPolicy(p); err != nil {
-		t.Fatalf("SaveFormatPolicy: %v", err)
-	}
-	loaded, err := store.LoadFormatPolicy()
-	if err != nil {
-		t.Fatalf("LoadFormatPolicy: %v", err)
-	}
-	if !loaded.IsApproved(rec) {
-		t.Fatal("loaded policy missing approved record")
-	}
-}

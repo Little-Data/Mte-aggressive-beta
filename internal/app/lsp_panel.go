@@ -175,6 +175,9 @@ func (a *app) lspStatusTooltip(d *document) string {
 		return main
 	}
 	if st.needsApproval && st.pendingSpec != nil {
+		if !a.isWorkspaceTrusted(st.pendingSpec.root) {
+			return loc.WorkspaceTrustRestrictedTooltip()
+		}
 		return loc.LspOfferTitle(filepath.Base(st.pendingSpec.root), st.pendingSpec.name)
 	}
 	if st.projectDisabled && st.pendingSpec != nil {
@@ -199,16 +202,31 @@ func (a *app) pickLSPAction(d *document) {
 	st := a.lsp.statusFor(a, d)
 	var items []pickItem
 	if (st.needsApproval || st.projectDisabled) && st.pendingSpec != nil {
-		items = append(items, pickItem{
-			ID:     "approve",
-			Title:  loc.LspEnableForProject(st.pendingSpec.name),
-			Detail: filepath.Base(st.pendingSpec.root),
-		})
-		if !st.projectDisabled {
-			items = append(items,
-				pickItem{ID: "ignore", Title: loc.LspIgnoreProject()},
-				pickItem{ID: "disable", Title: loc.LspDisableProject()},
-			)
+		if !a.isWorkspaceTrusted(st.pendingSpec.root) {
+			trustRoot := a.lsp.trustRootFor(a, st.pendingSpec.root)
+			items = append(items, pickItem{
+				ID:     "trust",
+				Title:  loc.WorkspaceTrustEnableAction(),
+				Detail: filepath.Base(trustRoot),
+			})
+			if !st.projectDisabled {
+				items = append(items,
+					pickItem{ID: "ignore", Title: loc.LspIgnoreProject()},
+					pickItem{ID: "disable", Title: loc.LspDisableProject()},
+				)
+			}
+		} else {
+			items = append(items, pickItem{
+				ID:     "approve",
+				Title:  loc.LspEnableForProject(st.pendingSpec.name),
+				Detail: filepath.Base(st.pendingSpec.root),
+			})
+			if !st.projectDisabled {
+				items = append(items,
+					pickItem{ID: "ignore", Title: loc.LspIgnoreProject()},
+					pickItem{ID: "disable", Title: loc.LspDisableProject()},
+				)
+			}
 		}
 	}
 	if st.server != nil {
@@ -253,6 +271,10 @@ func (a *app) pickLSPAction(d *document) {
 	)
 	a.pick(loc.LspStatus(), items, func(id string) {
 		switch id {
+		case "trust":
+			if st.pendingSpec != nil {
+				a.promptWorkspaceTrust(a.lsp.trustRootFor(a, st.pendingSpec.root))
+			}
 		case "approve":
 			if st.pendingSpec != nil {
 				a.lsp.approveAndStart(a, st.pendingSpec)
@@ -962,31 +984,17 @@ func (a *app) lspServerInput(scope int, prevLang, initialLang string, prevCfg se
 				inLang = ui.TextInputBase(langSig).Placeholder("go / typescript").OnSubmit(apply).OnChange(func() { problem.Set("") })
 				inLang.Label(loc.StatusLanguage()).FocusRing(false).
 					Style(flex, s.Width(0), s.Height(s.Fill), s.PaddingX(8), s.Font("monospace"), s.FontSize(12), a.themeStyle(tpPlaceholder))
-				ui.ButtonBase().KeepFocus().Label(loc.LspChooseLanguage()).Tooltip(loc.LspChooseLanguage()).
-					Style(fixedRow, s.Width(24), s.Height(s.Fill), s.Justify(s.Center),
-						s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Border), a.themeStyle(tpHoverBG), s.NoShrink(true)).
-					Menu(func(m *ui.Menu) {
-						a.stylePopupMenu(m)
-						cur := strings.ToLower(strings.TrimSpace(langSig.Peek()))
-						for _, opt := range a.lspLanguageOptions() {
-							opt := opt
-							m.Item(opt.label).Subtitle(opt.id).Checked(cur == opt.id).OnClick(func() {
-								langSig.Set(opt.id)
-								problem.Set("")
-								inCmd.Focus()
-							})
-						}
-					}).
-					Children(func() {
-						icon(downIcon, 11).Style(s.TextColor(muted))
-					})
+				a.settingsLanguagePickerButton(langSig, func(_ string) {
+					problem.Set("")
+					inCmd.Focus()
+				})
 			})
 			inCmd = ui.TextInputBase(cmdSig).Placeholder("gopls  /  typescript-language-server --stdio").OnSubmit(apply).OnChange(func() { problem.Set("") })
 			inCmd.Label(loc.LspServerCommand()).FocusRing(false).
 				Style(flex, s.Width(0), s.Height(28), s.PaddingX(8), s.Font("monospace"), s.FontSize(12),
 					s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4),
 					s.Focused(s.BorderColor(s.Palette.Focus)), a.themeStyle(tpPlaceholder))
-			ui.PrimaryButton(loc.ExcludeApply()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(apply)
+			ui.PrimaryButton(loc.QuickPickConfirm()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(apply)
 			ui.Button(loc.Cancel()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(cancel)
 			if initialLang == "" {
 				inLang.Focus()

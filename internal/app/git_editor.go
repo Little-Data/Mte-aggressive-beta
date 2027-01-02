@@ -216,32 +216,33 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 	d.syncEditorInput()
 	st.ContextMenu = func(menu *ui.Menu) {
 		addedLSP := g.a.appendLSPEditorMenu(menu, d)
-		if g.base.Peek() == nil {
-			return
-		}
-		type lineMenuItem struct {
-			title, id string
-			run       func()
-		}
-		var items []lineMenuItem
-		g.lineCommands(func(title, _, id string, run func()) {
-			items = append(items, lineMenuItem{title: title, id: id, run: run})
-		})
-		if len(items) == 0 {
-			return
-		}
-		if addedLSP {
-			menu.Separator()
-		}
-		menu.Submenu(loc.GitChanges(), func(sub *ui.Menu) {
-			for _, it := range items {
-				if it.id == "" {
-					sub.Item(it.title).OnClick(it.run)
-				} else {
-					g.a.scopedMenuItem(sub, it.title, it.id).OnClick(it.run)
-				}
+		addedGit := false
+		if g.base.Peek() != nil {
+			type lineMenuItem struct {
+				title, id string
+				run       func()
 			}
-		})
+			var items []lineMenuItem
+			g.lineCommands(func(title, _, id string, run func()) {
+				items = append(items, lineMenuItem{title: title, id: id, run: run})
+			})
+			if len(items) > 0 {
+				addedGit = true
+				if addedLSP {
+					menu.Separator()
+				}
+				menu.Submenu(loc.GitChanges(), func(sub *ui.Menu) {
+					for _, it := range items {
+						if it.id == "" {
+							sub.Item(it.title).OnClick(it.run)
+						} else {
+							g.a.scopedMenuItem(sub, it.title, it.id).OnClick(it.run)
+						}
+					}
+				})
+			}
+		}
+		g.a.appendPluginMenus(menu, "editor", d.path, addedLSP || addedGit)
 	}
 	st.Refresh()
 	ui.OnCleanup(g.clearLineMarkers)

@@ -114,7 +114,7 @@ func newEditorRegistry() *editorRegistry {
 	// Layer 2: register single-file editors.
 	r.registerFileEditor(fileEditorSpec{
 		ID:         editorText,
-		Label:      loc.EditorTextName,
+		Label:      loc.TextEditor,
 		Detail:     loc.EditorBuiltin,
 		Priority:   editorPriorityFallback,
 		Matches:    func(string) bool { return true },
@@ -135,7 +135,7 @@ func newEditorRegistry() *editorRegistry {
 	})
 	r.registerFileEditor(fileEditorSpec{
 		ID:         editorMarkdownPreview,
-		Label:      loc.EditorMarkdownPreviewName,
+		Label:      loc.FilesMarkdownPreview,
 		Detail:     loc.EditorBuiltin,
 		Priority:   editorPriorityOption,
 		Matches:    isMarkdown,
@@ -147,7 +147,7 @@ func newEditorRegistry() *editorRegistry {
 	})
 	r.registerFileEditor(fileEditorSpec{
 		ID:         editorImagePreview,
-		Label:      loc.EditorImagePreviewName,
+		Label:      loc.FilesImagePreview,
 		Detail:     loc.EditorBuiltin,
 		Priority:   editorPriorityDefault,
 		Matches:    isImagePath,
@@ -171,7 +171,7 @@ func newEditorRegistry() *editorRegistry {
 	})
 	r.registerFileEditor(fileEditorSpec{
 		ID:       editorVideoPreview,
-		Label:    loc.EditorVideoPreviewName,
+		Label:    loc.FilesVideoPreview,
 		Detail:   loc.EditorBuiltin,
 		Priority: editorPriorityDefault,
 		Matches:  isVideoPath,
@@ -180,7 +180,7 @@ func newEditorRegistry() *editorRegistry {
 	})
 	r.registerFileEditor(fileEditorSpec{
 		ID:       editorAudioPreview,
-		Label:    loc.EditorAudioPreviewName,
+		Label:    loc.FilesAudioPreview,
 		Detail:   loc.EditorBuiltin,
 		Priority: editorPriorityDefault,
 		Matches:  isAudioPath,

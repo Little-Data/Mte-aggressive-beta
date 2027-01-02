@@ -78,10 +78,10 @@ func (a *app) editorAssociationsEditor(scope int) {
 					if !settings.ValidEditorAssociationPattern(p) {
 						label.Style(s.TextColor(red)).Tooltip(loc.EditorAssociationInvalid())
 					}
-					ui.SelectNamed(selected, options, func(opt string) string {
+					a.settingsSelect(selected, options, func(opt string) string {
 						return reg.labelFor(editorID(opt))
-					}).Label(loc.EditorAssociationEditor()+" "+p).Style(s.Width(200), s.NoShrink(true), s.Height(26), s.Radius(4),
-						s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
+					}, settingsSelectConfig{matchWidth: true}).Label(loc.CmdEditor()+" "+p).
+						Style(s.Width(200), s.NoShrink(true), s.Height(26)).
 						OnChange(func() {
 							a.setEditorAssociation(scope, p, p, editorID(selected.Peek()))
 						})
@@ -133,13 +133,13 @@ func (a *app) editorAssociationInput(scope int, previous string, currentEditor e
 			s.When(func() bool { return problem.Get() != "" }, s.BorderColor(red)))
 		in.SetTextSelection(0, utf8.RuneCountInString(previous)).Focus()
 
-		ui.SelectNamed(chosen, options, func(opt string) string {
+		a.settingsSelect(chosen, options, func(opt string) string {
 			return reg.labelFor(editorID(opt))
-		}).Label(loc.EditorAssociationEditor()).Style(s.Width(200), s.NoShrink(true), s.Height(26), s.Radius(4),
-			s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
+		}, settingsSelectConfig{matchWidth: true}).Label(loc.CmdEditor()).
+			Style(s.Width(200), s.NoShrink(true), s.Height(26))
 		ui.Box().Style(flex)
 
-		ui.PrimaryButton(loc.ExcludeApply()).Style(s.Height(26), s.PaddingX(10), s.Radius(3)).OnClick(apply)
+		ui.PrimaryButton(loc.QuickPickConfirm()).Style(s.Height(26), s.PaddingX(10), s.Radius(3)).OnClick(apply)
 		ui.Button(loc.Cancel()).Style(s.Height(26), s.PaddingX(10), s.Radius(3)).OnClick(cancel)
 	})
 	ui.Show(func() bool { return problem.Get() != "" }, func() {

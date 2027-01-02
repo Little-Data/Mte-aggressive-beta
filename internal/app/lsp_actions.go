@@ -643,8 +643,17 @@ func (a *app) appendLSPEditorMenu(m *ui.Menu, d *document) bool {
 	}
 	if !hasFormat && !d.edit.ReadOnly {
 		if langID := a.documentFormatLangID(d); langID != "" {
-			if cmd, ok := lookupFormatCommand(a.effectiveFormatConfig().Commands, langID); ok && !strings.EqualFold(strings.TrimSpace(cmd), "off") {
-				hasFormat = true
+			if cmd, ok := lookupFormatCommand(a.effectiveFormatConfig().Commands, langID); ok {
+				if !strings.EqualFold(strings.TrimSpace(cmd), "off") {
+					hasFormat = true
+				}
+			} else if a.plugins != nil {
+				for _, pf := range a.plugins.formatterSnapshot() {
+					if slices.Contains(pf.languages, langID) {
+						hasFormat = true
+						break
+					}
+				}
 			}
 		}
 	}

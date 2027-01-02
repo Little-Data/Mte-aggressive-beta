@@ -65,6 +65,8 @@ func parseStroke(s string) (ui.KeyShortcut, bool) {
 			mods |= ui.Ctrl
 		case "super", "cmd":
 			mods |= ui.Super
+		case "cmdorctrl", "mod":
+			mods |= ui.Cmd
 		case "shift":
 			mods |= ui.Shift
 		case "alt":
@@ -112,20 +114,23 @@ func allKeySpecs() []keySpec {
 type keyTable map[string][]hotkey
 
 type keymapState struct {
-	open, recording *ui.Signal[bool]
-	version         *ui.Signal[int]
-	defaults        keyTable
-	current         keyTable
-	global          map[hotkey]string
-	globalPrefixes  map[ui.KeyShortcut]bool
-	editorPrefixes  map[ui.KeyShortcut]bool
-	chords          map[hotkey]editor.Command
-	editorKeys      editorBindingSet
-	overrides       settings.Keybindings
-	loadErr         error
-	prefix          *ui.Signal[ui.KeyShortcut]
-	cancel          func()
-	diff            *document
+	open, recording      *ui.Signal[bool]
+	version              *ui.Signal[int]
+	pluginSpecs          []keySpec
+	defaults             keyTable
+	current              keyTable
+	global               map[hotkey]string
+	pluginGlobal         map[hotkey][]string
+	pluginGlobalPrefixes map[ui.KeyShortcut][]string
+	globalPrefixes       map[ui.KeyShortcut]bool
+	editorPrefixes       map[ui.KeyShortcut]bool
+	chords               map[hotkey]editor.Command
+	editorKeys           editorBindingSet
+	overrides            settings.Keybindings
+	loadErr              error
+	prefix               *ui.Signal[ui.KeyShortcut]
+	cancel               func()
+	diff                 *document
 }
 
 func newKeymap(store settings.Store) *keymapState {
@@ -145,18 +150,30 @@ func (k *keymapState) loadFromStore(store settings.Store) {
 		if _, ok := k.defaults[id]; !ok {
 			continue
 		}
+		isPlugin := strings.HasPrefix(id, "plugin.")
 		if names == nil {
+			if isPlugin {
+				continue
+			}
 			k.loadErr = errors.New(loc.KeyInvalidFile())
 			break
 		}
-		list := make([]hotkey, len(names))
-		for i, name := range names {
+		list := make([]hotkey, 0, len(names))
+		valid := true
+		for _, name := range names {
 			h, ok := parseHotkey(name)
 			if !ok || !validBinding(id, h) {
-				k.loadErr = errors.New(loc.KeyInvalidFile())
+				valid = false
 				break
 			}
-			list[i] = h
+			list = append(list, h)
+		}
+		if !valid {
+			if isPlugin {
+				continue
+			}
+			k.loadErr = errors.New(loc.KeyInvalidFile())
+			break
 		}
 		keys[id] = list
 	}
@@ -197,14 +214,42 @@ func (k *keymapState) hint(label, id string) func() string {
 	}
 }
 
+func (k *keymapState) setPluginSpecs(specs []keySpec) bool {
+	if k == nil {
+		return false
+	}
+	if slices.EqualFunc(k.pluginSpecs, specs, func(a, b keySpec) bool {
+		return a.id == b.id && a.group == b.group && a.title == b.title &&
+			a.when == b.when && a.aliases == b.aliases && slices.Equal(a.defaults, b.defaults)
+	}) {
+		return false
+	}
+	// Remove previous plugin defaults/current entries.
+	for _, old := range k.pluginSpecs {
+		delete(k.defaults, old.id)
+		delete(k.current, old.id)
+	}
+	k.pluginSpecs = slices.Clone(specs)
+	for _, spec := range k.pluginSpecs {
+		k.defaults[spec.id] = spec.defaults
+	}
+	k.indexBindings()
+	return true
+}
+
 func (a *app) keyRows() []keyRow {
 	k := a.keys
 	k.version.Get()
 	var rows []keyRow
-	for _, spec := range allKeySpecs() {
+	specs := slices.Concat(allKeySpecs(), k.pluginSpecs)
+	for _, spec := range specs {
 		bindings := k.peek(spec.id)
+		modified := !slices.Equal(bindings, spec.defaults)
+		if strings.HasPrefix(spec.id, "plugin.") {
+			_, modified = k.overrides[spec.id]
+		}
 		r := keyRow{id: spec.id, group: spec.group, title: spec.title, when: spec.when, aliases: spec.aliases, index: -1,
-			modified: !slices.Equal(bindings, spec.defaults)}
+			modified: modified}
 		if len(bindings) == 0 {
 			rows = append(rows, r)
 		}
@@ -225,6 +270,9 @@ func sameKeyScope(left, right string) bool {
 		return searchKeyScope(left)&searchKeyScope(right) != 0
 	}
 	if isGitLineKey(left) && y == "editor" || isGitLineKey(right) && x == "editor" {
+		return true
+	}
+	if x == "plugin" || y == "plugin" {
 		return true
 	}
 	if x == "mergeEditor" || y == "mergeEditor" {
@@ -253,6 +301,11 @@ func (a *app) keyConflict(row keyRow, next hotkey) string {
 		if (other.id == row.id && other.index == row.index) || !sameKeyScope(row.id, other.id) {
 			continue
 		}
+		if strings.HasPrefix(row.id, "plugin.") && strings.HasPrefix(other.id, "plugin.") && other.binding == next {
+			// Multiple plugin commands may share the exact same stroke and are
+			// disambiguated by their `when` conditions at dispatch time.
+			continue
+		}
 		if other.binding.conflicts(next) {
 			return other.title
 		}
@@ -267,7 +320,7 @@ func validBinding(id string, h hotkey) bool {
 	if h.first.Mods&^ui.Shift != 0 || (h.first.Key >= ui.KeyF1 && h.first.Key <= ui.KeyF12) {
 		return true
 	}
-	if strings.HasPrefix(id, "workbench.") || strings.HasPrefix(id, "terminal.") {
+	if strings.HasPrefix(id, "workbench.") || strings.HasPrefix(id, "terminal.") || strings.HasPrefix(id, "plugin.") {
 		return false
 	}
 	// Never take the first character of ordinary typing as a command.

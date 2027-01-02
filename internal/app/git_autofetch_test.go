@@ -41,7 +41,7 @@ func TestGitAutofetchAndAutorefreshSettings(t *testing.T) {
 
 	// Verify all three settings are searchable in the Settings dialog.
 	a.openSettingsAt("git.auto")
-	for _, want := range []string{"Git 自动提取", "Git 自动提取间隔（秒）", "Git 自动刷新"} {
+	for _, want := range []string{"自动提取", "自动提取间隔", "自动刷新"} {
 		if !tt.HasExactText(want) {
 			t.Fatalf("missing setting %q in Settings UI: %q", want, tt.Texts())
 		}

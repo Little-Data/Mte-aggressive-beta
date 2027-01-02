@@ -3,12 +3,11 @@
 //
 // Resolution strictly follows this priority order (highest to lowest):
 //
-//	User custom overrides > MTE explicit overrides/extensions > limn > MyGo built-ins
+//	User custom overrides > Plugin contributions > MTE explicit overrides/extensions > limn > MyGo built-ins
 package languages
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -25,6 +24,7 @@ const (
 	SourceMyGo Source = iota
 	SourceLimn
 	SourceMTE
+	SourcePlugin
 	SourceUser
 )
 
@@ -32,6 +32,8 @@ func (s Source) String() string {
 	switch s {
 	case SourceUser:
 		return "user"
+	case SourcePlugin:
+		return "plugin"
 	case SourceMTE:
 		return "mte"
 	case SourceLimn:
@@ -49,9 +51,9 @@ type entry struct {
 	lineTokenizer editor.Tokenizer
 }
 
-// Registry resolves filenames, shebangs and language names across all four tiers.
+// Registry resolves filenames, shebangs and language names across all five tiers.
 type Registry struct {
-	layers   [4][]*entry // indexed by Source; lookup checks User -> MTE -> Limn -> MyGo
+	layers   [5][]*entry // indexed by Source; lookup checks User -> Plugin -> MTE -> Limn -> MyGo
 	all      []*editor.Language
 	byPtr    map[*editor.Language]*entry
 	loadErrs []error
@@ -75,11 +77,17 @@ func Default() *Registry {
 // configDir (languages.json and languages/*.json). Any non-fatal user config
 // errors are returned alongside the usable registry.
 func New(configDir string) (*Registry, []error) {
+	return NewWithPlugins(configDir, nil)
+}
+
+// NewWithPlugins constructs a Registry with plugin-contributed languages in
+// SourcePlugin (above SourceMTE and below SourceUser).
+func NewWithPlugins(configDir string, pluginCfgs []UserLanguageConfig) (*Registry, []error) {
 	r := &Registry{
 		byPtr: make(map[*editor.Language]*entry),
 	}
 
-	// Tier 4: MyGo built-ins.
+	// Tier 5: MyGo built-ins.
 	mygoByName := make(map[string]*editor.Language)
 	for _, l := range editor.Languages() {
 		mygoByName[l.Name] = l
@@ -90,7 +98,7 @@ func New(configDir string) (*Registry, []error) {
 		})
 	}
 
-	// Tier 3: limn built-in grammars (metadata registered eagerly, bytecode VM
+	// Tier 4: limn built-in grammars (metadata registered eagerly, bytecode VM
 	// compiled lazily per grammar on first highlight).
 	for i := range limnBuiltinSpecs {
 		spec := &limnBuiltinSpecs[i]
@@ -103,9 +111,22 @@ func New(configDir string) (*Registry, []error) {
 		r.addEntry(buildLimnEntry(spec, canonical, base))
 	}
 
-	// Tier 2: MTE explicit overrides and extensions.
+	// Tier 3: MTE explicit overrides and extensions.
 	for _, spec := range mteOverrideSpecs() {
 		e, err := buildMTEEntry(spec, mygoByName)
+		if err != nil {
+			r.loadErrs = append(r.loadErrs, err)
+			continue
+		}
+		r.addEntry(e)
+	}
+
+	// Tier 2: Plugin language definitions.
+	for _, cfg := range pluginCfgs {
+		if cfg.Disabled {
+			continue
+		}
+		e, err := r.buildConfigEntry(cfg, SourcePlugin, mygoByName)
 		if err != nil {
 			r.loadErrs = append(r.loadErrs, err)
 			continue
@@ -120,7 +141,7 @@ func New(configDir string) (*Registry, []error) {
 		if cfg.Disabled {
 			continue
 		}
-		e, err := r.buildUserEntry(cfg, mygoByName)
+		e, err := r.buildConfigEntry(cfg, SourceUser, mygoByName)
 		if err != nil {
 			r.loadErrs = append(r.loadErrs, err)
 			continue
@@ -538,13 +559,15 @@ func buildMTEEntry(
 	}, nil
 }
 
-func (r *Registry) buildUserEntry(
+func (r *Registry) buildConfigEntry(
 	cfg UserLanguageConfig,
+	source Source,
 	mygoByName map[string]*editor.Language,
 ) (*entry, error) {
+	label := source.String()
 	name := strings.TrimSpace(cfg.Name)
 	if name == "" {
-		return nil, errors.New("user language config missing name")
+		return nil, fmt.Errorf("%s language config missing name", label)
 	}
 
 	var baseEntry *entry
@@ -552,7 +575,7 @@ func (r *Registry) buildUserEntry(
 		if baseLang := r.Named(target); baseLang != nil {
 			baseEntry = r.byPtr[baseLang]
 		} else {
-			return nil, fmt.Errorf("user language %q: extends unknown language %q", name, target)
+			return nil, fmt.Errorf("%s language %q: extends unknown language %q", label, name, target)
 		}
 	} else if existing := r.Named(name); existing != nil {
 		// Defining a user entry with the same name as a lower-tier language
@@ -597,33 +620,33 @@ func (r *Registry) buildUserEntry(
 	if len(cfg.BlockComment) == 2 {
 		lang.BlockComment = [2]string{cfg.BlockComment[0], cfg.BlockComment[1]}
 	} else if len(cfg.BlockComment) != 0 {
-		return nil, fmt.Errorf("user language %q: blockComment must have 2 elements", name)
+		return nil, fmt.Errorf("%s language %q: blockComment must have 2 elements", label, name)
 	}
 	if len(cfg.Brackets) > 0 {
 		bp, err := compileUserBrackets(cfg.Brackets)
 		if err != nil {
-			return nil, fmt.Errorf("user language %q: %w", name, err)
+			return nil, fmt.Errorf("%s language %q: %w", label, name, err)
 		}
 		lang.Brackets = bp
 	}
 	if len(cfg.AutoClose) > 0 {
 		ac, err := compileUserBrackets(cfg.AutoClose)
 		if err != nil {
-			return nil, fmt.Errorf("user language %q: %w", name, err)
+			return nil, fmt.Errorf("%s language %q: %w", label, name, err)
 		}
 		lang.AutoClose = ac
 	}
 	if cfg.IncreaseIndent != "" {
 		re, err := compileOptionalRegexp(cfg.IncreaseIndent)
 		if err != nil {
-			return nil, fmt.Errorf("user language %q increaseIndent: %w", name, err)
+			return nil, fmt.Errorf("%s language %q increaseIndent: %w", label, name, err)
 		}
 		lang.IncreaseIndent = re
 	}
 	if cfg.DecreaseIndent != "" {
 		re, err := compileOptionalRegexp(cfg.DecreaseIndent)
 		if err != nil {
-			return nil, fmt.Errorf("user language %q decreaseIndent: %w", name, err)
+			return nil, fmt.Errorf("%s language %q decreaseIndent: %w", label, name, err)
 		}
 		lang.DecreaseIndent = re
 	}
@@ -644,14 +667,14 @@ func (r *Registry) buildUserEntry(
 	case cfg.Rules != nil:
 		tok, err := compileUserLexerRules(cfg.Rules)
 		if err != nil {
-			return nil, fmt.Errorf("user language %q rules: %w", name, err)
+			return nil, fmt.Errorf("%s language %q rules: %w", label, name, err)
 		}
 		lang.Tokenizer = tok
 		lineTok = tok
 	case strings.TrimSpace(cfg.Limn) != "":
 		ls := lookupLimnSpec(cfg.Limn)
 		if ls == nil {
-			return nil, fmt.Errorf("user language %q: unknown limn grammar %q", name, cfg.Limn)
+			return nil, fmt.Errorf("%s language %q: unknown limn grammar %q", label, name, cfg.Limn)
 		}
 		fallback := lineTok
 		if fallback == nil {
@@ -665,7 +688,7 @@ func (r *Registry) buildUserEntry(
 
 	return &entry{
 		lang:          &lang,
-		source:        SourceUser,
+		source:        source,
 		aliases:       aliases,
 		prefixes:      prefixes,
 		lineTokenizer: lineTok,

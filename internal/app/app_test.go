@@ -232,7 +232,7 @@ func TestGitDiff(t *testing.T) {
 	chooseGitDiffLayout(t, tt, loc.GitInline())
 	refresh := func() {
 		t.Helper()
-		click(t, tt, loc.SearchPreviewMore())
+		click(t, tt, loc.GitMore())
 		chooseExplorerItem(t, tt, loc.GitRefreshDiff())
 	}
 	if d.diff.Layout != editor.DiffUnified || d.diff.New.String() != "package newer\n" || d.diff.Old.String() != "package old\n" {

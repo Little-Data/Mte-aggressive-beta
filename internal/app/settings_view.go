@@ -39,16 +39,27 @@ type settingsDialog struct {
 func (a *app) openSettings() { a.openSettingsAt("") }
 
 func (a *app) openSettingsAt(key string) {
+	a.openSettingsSection(sectionCommon, key)
+}
+
+func (a *app) openSettingsSection(sectionID, key string) {
 	if a.confirm.Peek() || a.picker.Peek() != nil {
 		return
 	}
 	if a.focusedAux != nil {
 		a.focusMainWindow()
 	}
+	if sectionID == "" {
+		sectionID = sectionCommon
+	}
+	expanded := ui.NewSet[string]()
+	if parent, child := findSettingSection(sectionID); child != nil && parent != nil {
+		expanded.Add(parent.id)
+	}
 	a.prefs.dialog = settingsDialog{
 		large: ui.NewSignal(false), modified: ui.NewSignal(false),
-		scope: ui.NewSignal(userScope), section: ui.NewSignal(sectionCommon),
-		expanded: ui.NewSet[string](),
+		scope: ui.NewSignal(userScope), section: ui.NewSignal(sectionID),
+		expanded: expanded,
 		query:    ui.NewSignal(key),
 	}
 	a.prefs.open.Set(true)
@@ -236,19 +247,19 @@ type settingsViewMode struct {
 
 func preferenceSearchIndex(def preference) string {
 	parent, child := findSettingSection(def.section)
-	zh, en := loc.In("zh-Hans"), loc.In("en")
+	zh, en, cur := loc.In("zh-Hans"), loc.In("en"), loc.In(i18n.Locale())
 	terms := []string{
 		def.key,
-		parent.name(zh), parent.name(en),
-		def.name(zh), def.name(en),
+		parent.name(zh), parent.name(en), parent.name(cur),
+		def.name(zh), def.name(en), def.name(cur),
 		def.description(),
 	}
 	if child != nil {
-		terms = append(terms, child.name(zh), child.name(en))
+		terms = append(terms, child.name(zh), child.name(en), child.name(cur))
 	}
 	switch def.key {
 	case displayLanguage:
-		terms = append(terms, "简体中文 English locale")
+		terms = append(terms, "简体中文 English locale language pack 语言包")
 	case sidebarVisible:
 		terms = append(terms, "window sidebar 窗口 侧边栏")
 	case diffHideUnchanged:
@@ -370,6 +381,42 @@ func (a *app) preferenceList(scope int, section *ui.Signal[string], query *ui.Si
 								matches = append(matches, show)
 								ui.Show(show, func() { a.preferenceRow(scope, def, true) })
 							}
+							if vm.search && scope == userScope {
+								zh, en, cur := loc.In("zh-Hans"), loc.In("en"), loc.In(i18n.Locale())
+								pluginSearchText := strings.ToLower(strings.Join([]string{
+									sectionApplicationPlugins,
+									zh.Plugins(), en.Plugins(), cur.Plugins(),
+									zh.PluginsManage(), en.PluginsManage(), cur.PluginsManage(),
+									loc.PluginsSectionDescription(),
+									"plugin plugins extension extensions 插件 扩展 管理插件",
+								}, " "))
+								showPlugins := ui.NewMemo(func() bool {
+									if modified.Get() {
+										return false
+									}
+									q := strings.ToLower(strings.TrimSpace(query.Get()))
+									if q == "" {
+										return false
+									}
+									for _, term := range strings.Fields(q) {
+										if !strings.Contains(pluginSearchText, term) {
+											return false
+										}
+									}
+									return true
+								})
+								matches = append(matches, showPlugins)
+								ui.Show(showPlugins, func() {
+									ui.Column().Style(s.NoShrink(true), s.Margin(2, 0, 2, 0), s.Padding(10, 12, 12, 10), s.Gap(6),
+										s.Radius(4), a.themeStyle(tpSettingsRowHover)).Children(func() {
+										ui.Row().Style(fixedRow, s.MinHeight(22), s.Gap(6)).Children(func() {
+											ui.Text(messages.SettingsApplication()+" › "+messages.Plugins()+":").Style(single, s.FontSize(12), s.TextColor(pickMuted))
+											ui.Text(messages.PluginsManage()).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong))
+										})
+										a.pluginsSettingsPanel()
+									})
+								})
+							}
 							ui.Show(func() bool {
 								for _, show := range matches {
 									if show.Get() {
@@ -395,6 +442,15 @@ func (a *app) preferenceList(scope int, section *ui.Signal[string], query *ui.Si
 					parent, child := findSettingSection(vm.section)
 					settingsStickyHeading(parent.name(messages))
 					if child != nil {
+						if child.id == sectionApplicationPlugins {
+							ui.Column().Style(s.Width(s.Fill)).Children(func() {
+								settingsStickySubheading(child.name(messages))
+								settingsRowsContainer(func() {
+									a.pluginsSettingsPanel()
+								})
+							})
+							return
+						}
 						defs := sectionPreferences(scope, child.id)
 						ui.Column().Style(s.Width(s.Fill)).Children(func() {
 							settingsStickySubheading(child.name(messages))
@@ -412,6 +468,24 @@ func (a *app) preferenceList(scope int, section *ui.Signal[string], query *ui.Si
 					}
 					rendered := 0
 					for _, sub := range parent.children {
+						if sub.id == sectionApplicationPlugins {
+							if scope != userScope {
+								continue
+							}
+							subName := sub.name(messages)
+							topPad := float32(0)
+							if rendered > 0 {
+								topPad = 10
+							}
+							ui.Column().Style(s.Width(s.Fill), s.PaddingTop(topPad)).Children(func() {
+								settingsStickySubheading(subName)
+								settingsRowsContainer(func() {
+									a.pluginsSettingsPanel()
+								})
+							})
+							rendered++
+							continue
+						}
 						defs := sectionPreferences(scope, sub.id)
 						if len(defs) == 0 {
 							continue
@@ -522,7 +596,13 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 			return
 		}
 		// A change or reset remounts only the affected control.
-		ui.DynamicOn(func() string { return p.layers[scope].Get()[def.key] }, func(_ string) {
+		ui.DynamicOn(func() string {
+			val := p.layers[scope].Get()[def.key]
+			if (def.key == displayLanguage || def.key == colorTheme || def.key == iconTheme || def.key == defaultLanguage) && a.plugins != nil {
+				return val + "#" + strconv.Itoa(a.plugins.revision.Get())
+			}
+			return val
+		}, func(_ string) {
 			if def.key == snippetTemplates {
 				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
 				a.snippetEditor(scope)
@@ -556,7 +636,7 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 						case "all":
 							return loc.GitAutofetchAll()
 						default:
-							return loc.GitAutofetchOff()
+							return loc.AutoSaveOff()
 						}
 					}
 					if def.key == scmDefaultViewMode {
@@ -581,6 +661,9 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 					if def.key == terminalDefaultProfile && option != "auto" {
 						return terminalProfileDisplayName(option)
 					}
+					if def.key == displayLanguage {
+						return displayLanguageLabel(a.prefs.locpacks, option)
+					}
 					if def.key == colorTheme && option != "light" && option != "dark" && option != "system" {
 						if a.theme != nil && a.theme.reg != nil {
 							if f := a.theme.reg.Lookup(option); f != nil && f.Name != "" {
@@ -599,7 +682,9 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 					return preferenceName(option)
 				}
 				options := def.options
-				if def.key == defaultLanguage {
+				if def.key == displayLanguage {
+					options = displayLanguageOptions(a.prefs.locpacks)
+				} else if def.key == defaultLanguage {
 					options = languageOptions(a.registry())
 				} else if def.key == colorTheme {
 					var reg *theme.Registry
@@ -616,8 +701,10 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 				} else if def.key == terminalDefaultProfile {
 					options = a.terminalProfileOptions()
 				}
-				ui.SelectNamed(selected, options, label).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill),
-					s.Height(28), s.Radius(4), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
+				a.settingsSelect(selected, options, label, settingsSelectConfig{
+					defaultValue: def.initial,
+					matchWidth:   true,
+				}).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill)).
 					OnChange(func() { a.changePreference(scope, def.key, selected.Peek()) })
 			}
 		})

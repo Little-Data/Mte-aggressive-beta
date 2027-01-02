@@ -127,7 +127,7 @@ func TestOutlineCollapseAllAndFollowCursor(t *testing.T) {
 		t.Fatalf("expected Start selected before collapse: %+v", start)
 	}
 
-	click(t, tt, loc.OutlineCollapseAll())
+	click(t, tt, loc.SearchCollapse())
 	if _, ok := tt.AccessByRole(ui.RoleTreeItem, "Start"); ok {
 		t.Fatal("collapse all did not collapse child symbols")
 	}
@@ -151,7 +151,7 @@ func TestOutlineCollapseAllAndFollowCursor(t *testing.T) {
 	}
 
 	// Collapse all and move cursor into Start: stays collapsed while Follow Cursor is off.
-	click(t, tt, loc.OutlineCollapseAll())
+	click(t, tt, loc.SearchCollapse())
 	d.edit.GoTo(editor.Pos{Line: 4})
 	tt.Frame()
 	if _, ok := tt.AccessByRole(ui.RoleTreeItem, "Start"); ok {
@@ -276,7 +276,7 @@ func TestOutlineSortModesAndPersistence(t *testing.T) {
 	}
 
 	// Collapse All, then switch to Category: Beta must remain collapsed.
-	click(t, tt, loc.OutlineCollapseAll())
+	click(t, tt, loc.SearchCollapse())
 	chooseOutlineAction(t, tt, loc.OutlineSortByCategory())
 	if _, ok := tt.AccessByRole(ui.RoleTreeItem, "aMethod"); ok {
 		t.Fatal("changing sort order should preserve collapsed nodes")

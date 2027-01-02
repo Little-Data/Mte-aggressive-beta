@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -96,10 +98,56 @@ func probeAllFormatHealth(
 	lspConfigs, lspWSConfigs map[string]settings.LSPServerConfig,
 	env []string,
 ) []formatHealthEntry {
-	results := make([]formatHealthEntry, len(formatHealthTargets))
+	return probeAllFormatHealthWithPlugins(ctx, wsRoot, userCfg, wsCfg, lspConfigs, lspWSConfigs, env, nil, nil)
+}
+
+func formatTitleCaseLangID(langID string) string {
+	if langID == "" {
+		return ""
+	}
+	r, size := utf8.DecodeRuneInString(langID)
+	return string(unicode.ToUpper(r)) + langID[size:]
+}
+
+func formatHealthTargetsWithPlugins(pluginFormatters []builtinFormatter) []formatHealthTarget {
+	targets := slices.Clone(formatHealthTargets)
+	seen := make(map[string]bool, len(targets))
+	for _, t := range targets {
+		seen[t.langID] = true
+		seen[lspConfigLanguageKey(t.langID)] = true
+		seen[lspConfigFamilyKey(t.langID)] = true
+	}
+	for _, f := range pluginFormatters {
+		for _, langID := range f.languages {
+			if langID == "" || seen[langID] || seen[lspConfigLanguageKey(langID)] || seen[lspConfigFamilyKey(langID)] {
+				continue
+			}
+			seen[langID] = true
+			targets = append(targets, formatHealthTarget{
+				key:    langID,
+				label:  formatTitleCaseLangID(langID),
+				langID: langID,
+				sample: "file." + langID,
+			})
+		}
+	}
+	return targets
+}
+
+func probeAllFormatHealthWithPlugins(
+	ctx context.Context,
+	wsRoot string,
+	userCfg, wsCfg settings.FormatConfig,
+	lspConfigs, lspWSConfigs map[string]settings.LSPServerConfig,
+	env []string,
+	pluginServers []builtinLSPServer,
+	pluginFormatters []builtinFormatter,
+) []formatHealthEntry {
+	targets := formatHealthTargetsWithPlugins(pluginFormatters)
+	results := make([]formatHealthEntry, len(targets))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 6)
-	for i, target := range formatHealthTargets {
+	for i, target := range targets {
 		i, target := i, target
 		wg.Add(1)
 		go func() {
@@ -110,7 +158,7 @@ func probeAllFormatHealth(
 			case <-ctx.Done():
 				return
 			}
-			results[i] = probeSingleFormatHealth(wsRoot, target, userCfg, wsCfg, lspConfigs, lspWSConfigs, env)
+			results[i] = probeSingleFormatHealthWithPlugins(wsRoot, target, userCfg, wsCfg, lspConfigs, lspWSConfigs, env, pluginServers, pluginFormatters)
 		}()
 	}
 	wg.Wait()
@@ -124,6 +172,18 @@ func probeSingleFormatHealth(
 	lspConfigs, lspWSConfigs map[string]settings.LSPServerConfig,
 	env []string,
 ) formatHealthEntry {
+	return probeSingleFormatHealthWithPlugins(wsRoot, target, userCfg, wsCfg, lspConfigs, lspWSConfigs, env, nil, nil)
+}
+
+func probeSingleFormatHealthWithPlugins(
+	wsRoot string,
+	target formatHealthTarget,
+	userCfg, wsCfg settings.FormatConfig,
+	lspConfigs, lspWSConfigs map[string]settings.LSPServerConfig,
+	env []string,
+	pluginServers []builtinLSPServer,
+	pluginFormatters []builtinFormatter,
+) formatHealthEntry {
 	filePath := ""
 	if wsRoot != "" {
 		filePath = filepath.Join(wsRoot, target.sample)
@@ -133,21 +193,22 @@ func probeSingleFormatHealth(
 
 	lspReady := false
 	lspName := ""
-	if res := resolveLSPServerDetailed(wsRoot, filePath, target.langID, lspConfigs, lspWSConfigs, env, nil); res.server != nil {
+	if res := resolveLSPServerWithPlugins(wsRoot, filePath, target.langID, lspConfigs, lspWSConfigs, env, nil, pluginServers); res.server != nil {
 		lspReady = true
 		lspName = res.server.name
 	}
 
 	plan := resolveFormatPlan(formatResolveInput{
-		workspaceRoot: wsRoot,
-		filePath:      filePath,
-		langID:        target.langID,
-		tabSize:       4,
-		userCfg:       userCfg,
-		wsCfg:         wsCfg,
-		lspReady:      lspReady,
-		lspServerName: lspName,
-		env:           env,
+		workspaceRoot:    wsRoot,
+		filePath:         filePath,
+		langID:           target.langID,
+		tabSize:          4,
+		userCfg:          userCfg,
+		wsCfg:            wsCfg,
+		lspReady:         lspReady,
+		lspServerName:    lspName,
+		env:              env,
+		pluginFormatters: pluginFormatters,
 	})
 	return formatHealthEntry{
 		key:        target.key,
@@ -211,7 +272,7 @@ func (a *app) formatExcludeEditor(scope int) {
 		ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Gap(6)).Children(func() {
 			if len(excludes) == 0 {
 				ui.Row().Style(fixedRow, s.Width(s.Fill), s.Gap(8)).Children(func() {
-					ui.Text(loc.FormatOnSaveExcludeEmpty()).Style(single, s.FontSize(12), s.TextColor(muted))
+					ui.Text(loc.IconThemeNone()).Style(single, s.FontSize(12), s.TextColor(muted))
 					ui.Box().Style(flex)
 					a.formatAddExcludeButton(scope, excludes)
 				})
@@ -274,19 +335,41 @@ func (a *app) formatToolsEditor(scope int) {
 	// 2. Additional languages not covered by formatHealthTargets, plus inline editor
 	// when editing a custom command.
 	type editorState struct {
-		raw     string
-		editing *string
+		raw       string
+		editing   *string
+		pluginRev int
 	}
 	ui.DynamicOn(func() editorState {
+		pluginRev := 0
+		if a.plugins != nil {
+			pluginRev = a.plugins.revision.Get()
+		}
 		return editorState{
-			raw:     a.prefs.layers[scope].Get()[settings.FormatCommands],
-			editing: editing.Get(),
+			raw:       a.prefs.layers[scope].Get()[settings.FormatCommands],
+			editing:   editing.Get(),
+			pluginRev: pluginRev,
 		}
 	}, func(st editorState) {
 		layer := a.prefs.formatLayer(scope)
+		var pluginFmts []builtinFormatter
+		if a.plugins != nil {
+			pluginFmts = a.plugins.formatterSnapshot()
+		}
+		knownTargets := formatHealthTargetsWithPlugins(pluginFmts)
+		isKnownTarget := func(lang string) bool {
+			if isBuiltinFormatTarget(lang) {
+				return true
+			}
+			for _, t := range knownTargets {
+				if t.key == lang || t.langID == lang {
+					return true
+				}
+			}
+			return false
+		}
 		keys := make([]string, 0, len(layer.Commands))
 		for k := range layer.Commands {
-			if !isBuiltinFormatTarget(k) {
+			if !isKnownTarget(k) {
 				keys = append(keys, k)
 			}
 		}
@@ -355,9 +438,15 @@ func (a *app) formatHealthStatusPanel(scope int, onEditCustom func(langID string
 		}
 		lspConfigs := a.prefs.lspServersFor(scope)
 		lspWSConfigs := a.prefs.lspServerLayer(workspaceScope)
+		var pluginServers []builtinLSPServer
+		var pluginFormatters []builtinFormatter
+		if a.plugins != nil {
+			pluginServers = a.plugins.lspServerSnapshot()
+			pluginFormatters = a.plugins.formatterSnapshot()
+		}
 		go func() {
 			env := a.formatter.env(a)
-			res := probeAllFormatHealth(ctx, wsRoot, userCfg, wsCfg, lspConfigs, lspWSConfigs, env)
+			res := probeAllFormatHealthWithPlugins(ctx, wsRoot, userCfg, wsCfg, lspConfigs, lspWSConfigs, env, pluginServers, pluginFormatters)
 			cancel()
 			c.Post(func() {
 				if mySeq != seq {
@@ -474,48 +563,94 @@ func (a *app) formatHealthStatusPanel(scope int, onEditCustom func(langID string
 					})
 
 					btnLabel := formatSelectorLabel(entry)
-					ui.ButtonBase().Label(loc.FormatSelectTool(entry.label)).
-						Style(fixedRow, s.Height(26), s.MinWidth(148), s.MaxWidth(216), s.PaddingX(8), s.Gap(6),
-							s.Radius(4), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-							a.themeStyle(tpHoverBG), s.NoShrink(true)).
-						Menu(func(m *ui.Menu) {
-							a.stylePopupMenu(m)
-							isAuto := !entry.configured
-							isLSP := entry.configured && strings.EqualFold(strings.TrimSpace(entry.rawCmd), "lsp")
-							isOff := entry.kind == formatPlanDisabled
-							m.Item(loc.AutoDetect()).Checked(isAuto).OnClick(func() {
-								a.saveFormatCommand(scope, entry.langID, "")
-							})
-							m.Item(loc.FormatUseLsp()).Checked(isLSP).OnClick(func() {
-								a.saveFormatCommand(scope, entry.langID, "lsp")
-							})
-							m.Separator()
-							for _, cand := range builtinFormattersForLanguage(entry.langID) {
-								cand := cand
-								cmdLine := settings.JoinCommandArgs(cand.command)
-								m.Item(cand.name).Subtitle(cmdLine).Checked(entry.configured && entry.rawCmd == cmdLine).
-									OnClick(func() {
-										a.saveFormatCommand(scope, entry.langID, cmdLine)
-									})
+					isAuto := !entry.configured
+					isLSP := entry.configured && strings.EqualFold(strings.TrimSpace(entry.rawCmd), "lsp")
+					isOff := entry.kind == formatPlanDisabled
+					var pluginFmts []builtinFormatter
+					if a.plugins != nil {
+						pluginFmts = a.plugins.formatterSnapshot()
+					}
+					cands := mergedFormattersForLanguage(entry.langID, pluginFmts)
+					activeID := "__auto__"
+					matchedCand := false
+					switch {
+					case isAuto:
+						activeID = "__auto__"
+					case isLSP:
+						activeID = "__lsp__"
+					case isOff:
+						activeID = "__disable__"
+					default:
+						for _, cand := range cands {
+							if cmdLine := settings.JoinCommandArgs(cand.command); entry.rawCmd == cmdLine {
+								activeID = "cand:" + cmdLine
+								matchedCand = true
+								break
 							}
-							m.Separator()
-							isCustom := entry.configured && !isLSP && !isOff
-							customItem := m.Item(loc.LspCustomCommand()).Checked(isCustom).OnClick(func() {
-								if onEditCustom != nil {
-									onEditCustom(entry.langID)
-								}
+						}
+						if !matchedCand {
+							activeID = "__custom__"
+						}
+					}
+					a.settingsRichSelect(loc.FormatSelectTool(entry.label), btnLabel, activeID, func() []settingsDropdownItem {
+						items := make([]settingsDropdownItem, 0, len(cands)+6)
+						items = append(items,
+							settingsDropdownItem{
+								id:    "__auto__",
+								label: loc.AutoDetect(),
+								onSelect: func() {
+									a.saveFormatCommand(scope, entry.langID, "")
+								},
+							},
+							settingsDropdownItem{
+								id:    "__lsp__",
+								label: loc.FormatUseLsp(),
+								onSelect: func() {
+									a.saveFormatCommand(scope, entry.langID, "lsp")
+								},
+							},
+						)
+						if len(cands) > 0 {
+							items = append(items, settingsDropdownItem{separator: true})
+						}
+						for _, cand := range cands {
+							cand := cand
+							cmdLine := settings.JoinCommandArgs(cand.command)
+							items = append(items, settingsDropdownItem{
+								id:       "cand:" + cmdLine,
+								label:    cand.name,
+								subtitle: cmdLine,
+								onSelect: func() {
+									a.saveFormatCommand(scope, entry.langID, cmdLine)
+								},
 							})
-							if isCustom {
-								customItem.Subtitle(entry.rawCmd)
-							}
-							m.Item(loc.LspDisableServer()).Checked(isOff).OnClick(func() {
-								a.saveFormatCommand(scope, entry.langID, "off")
-							})
-						}).
-						Children(func() {
-							ui.Text(btnLabel).Style(single, flex, s.FontSize(12), s.TextColor(pickStrong))
-							icon(downIcon, 11).Style(s.TextColor(muted), s.NoShrink(true))
-						})
+						}
+						items = append(items, settingsDropdownItem{separator: true})
+						customSub := ""
+						if entry.configured && !isLSP && !isOff && !matchedCand {
+							customSub = entry.rawCmd
+						}
+						items = append(items,
+							settingsDropdownItem{
+								id:       "__custom__",
+								label:    loc.LspCustomCommand(),
+								subtitle: customSub,
+								onSelect: func() {
+									if onEditCustom != nil {
+										onEditCustom(entry.langID)
+									}
+								},
+							},
+							settingsDropdownItem{
+								id:    "__disable__",
+								label: loc.LspDisableServer(),
+								onSelect: func() {
+									a.saveFormatCommand(scope, entry.langID, "off")
+								},
+							},
+						)
+						return items
+					})
 				})
 			})
 		})
@@ -556,31 +691,17 @@ func (a *app) formatCommandInput(scope int, prevLang, initialLang, initialCmd st
 				inLang = ui.TextInputBase(langSig).Placeholder("rust / typescript").OnSubmit(apply).OnChange(func() { problem.Set("") })
 				inLang.Label(loc.StatusLanguage()).FocusRing(false).
 					Style(flex, s.Width(0), s.Height(s.Fill), s.PaddingX(8), s.Font("monospace"), s.FontSize(12), a.themeStyle(tpPlaceholder))
-				ui.ButtonBase().KeepFocus().Label(loc.LspChooseLanguage()).Tooltip(loc.LspChooseLanguage()).
-					Style(fixedRow, s.Width(24), s.Height(s.Fill), s.Justify(s.Center),
-						s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Border), a.themeStyle(tpHoverBG), s.NoShrink(true)).
-					Menu(func(m *ui.Menu) {
-						a.stylePopupMenu(m)
-						cur := strings.ToLower(strings.TrimSpace(langSig.Peek()))
-						for _, opt := range a.lspLanguageOptions() {
-							opt := opt
-							m.Item(opt.label).Subtitle(opt.id).Checked(cur == opt.id).OnClick(func() {
-								langSig.Set(opt.id)
-								problem.Set("")
-								inCmd.Focus()
-							})
-						}
-					}).
-					Children(func() {
-						icon(downIcon, 11).Style(s.TextColor(muted))
-					})
+				a.settingsLanguagePickerButton(langSig, func(_ string) {
+					problem.Set("")
+					inCmd.Focus()
+				})
 			})
 			inCmd = ui.TextInputBase(cmdSig).Placeholder(loc.FormatCommandPlaceholder("{file}")).OnSubmit(apply).OnChange(func() { problem.Set("") })
 			inCmd.Label(loc.FormatCommandInput()).FocusRing(false).
 				Style(flex, s.Width(0), s.Height(28), s.PaddingX(8), s.Font("monospace"), s.FontSize(12),
 					s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4),
 					s.Focused(s.BorderColor(s.Palette.Focus)), a.themeStyle(tpPlaceholder))
-			ui.PrimaryButton(loc.ExcludeApply()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(apply)
+			ui.PrimaryButton(loc.QuickPickConfirm()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(apply)
 			ui.Button(loc.Cancel()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(cancel)
 			if initialLang == "" {
 				inLang.Focus()

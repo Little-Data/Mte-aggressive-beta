@@ -73,7 +73,7 @@ func (a *app) exclusionInput(scope int, key, previous string, rules map[string]b
 			s.When(func() bool { return problem.Get() != "" }, s.BorderColor(red)))
 		in.SetTextSelection(0, utf8.RuneCountInString(previous)).Focus()
 		in.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
-		ui.PrimaryButton(loc.ExcludeApply()).Style(s.Height(25), s.PaddingX(10), s.Radius(3)).OnClick(apply)
+		ui.PrimaryButton(loc.QuickPickConfirm()).Style(s.Height(25), s.PaddingX(10), s.Radius(3)).OnClick(apply)
 		ui.Button(loc.Cancel()).Style(s.Height(25), s.PaddingX(10), s.Radius(3)).OnClick(cancel)
 	})
 	ui.Show(func() bool { return problem.Get() != "" }, func() {

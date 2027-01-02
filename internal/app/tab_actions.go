@@ -86,6 +86,9 @@ func (a *app) tabMenu(d *document) func(*ui.Menu) {
 		}
 		m.Separator()
 		a.scopedMenuItem(m, loc.ReopenClosed(), "workbench.reopenClosed").Disabled(!a.canReopenClosed()).OnClick(a.reopenClosed)
+		if d != nil && d.path != "" {
+			a.appendPluginMenus(m, "tab", d.path, true)
+		}
 	}
 }
 

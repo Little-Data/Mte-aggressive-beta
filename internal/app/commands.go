@@ -12,17 +12,26 @@ import (
 )
 
 type paletteCommand struct {
-	group, title, aliases, shortcut string
-	run                             func()
+	key, group, title, aliases, shortcut string
+	run                                  func()
 }
 
 type commandList []paletteCommand
 
 func (cmds *commandList) add(group, title, aliases, shortcut string, run func()) {
-	*cmds = append(*cmds, paletteCommand{group, title, aliases, shortcut, run})
+	*cmds = append(*cmds, paletteCommand{group: group, title: title, aliases: aliases, shortcut: shortcut, run: run})
 }
 
-func (cmd paletteCommand) id() string { return cmd.group + "：" + cmd.title }
+func (cmds *commandList) addWithID(id, group, title, aliases, shortcut string, run func()) {
+	*cmds = append(*cmds, paletteCommand{key: id, group: group, title: title, aliases: aliases, shortcut: shortcut, run: run})
+}
+
+func (cmd paletteCommand) id() string {
+	if cmd.key != "" {
+		return cmd.key
+	}
+	return cmd.group + "：" + cmd.title
+}
 
 // Build from the same actions and context as the menus. Commands are never
 // evaluated as shell text, even when no command matches what was typed.
@@ -44,6 +53,20 @@ func (a *app) availableCommands() commandList {
 	}
 	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题 配色", "", a.openThemePicker)
 	cmds.add(loc.CmdPreferences(), loc.FileIconTheme(), "file icon theme 图标 主题 文件图标", "", a.openIconThemePicker)
+	cmds.add(loc.CmdPreferences(), loc.DisplayLanguageConfigure(), "configure display language locale i18n language pack 配置显示语言 语言包 切换语言", "", a.openDisplayLanguagePicker)
+	if a.plugins != nil {
+		cmds.add(loc.Plugins(), loc.PluginsManage(), "plugins extensions manage 插件 管理插件 扩展", "", func() { a.openSettingsSection(sectionApplicationPlugins, "") })
+		cmds.add(loc.Plugins(), loc.PluginsInstallFromFolder(), "install plugin folder 插件 从文件夹安装", "", a.promptInstallPluginFromFolder)
+		cmds.add(loc.Plugins(), loc.PluginsInstallFromZip(), "install plugin zip 插件 从ZIP安装", "", a.promptInstallPluginFromZip)
+		cmds.add(loc.Plugins(), loc.PluginsLoadDevFolder(), "load dev plugin development 插件 加载开发目录", "", a.promptLoadDevPluginFolder)
+		cmds.add(loc.Plugins(), loc.PluginsReloadAll(), "reload plugins refresh 插件 重载插件 刷新", "", func() {
+			a.reloadPlugins()
+			a.notifyInfo("", loc.PluginsReloadedNotice())
+		})
+		if a.plugins.reg != nil && a.plugins.reg.PluginsDir() != "" {
+			cmds.add(loc.Plugins(), loc.PluginsOpenFolder(), "open plugins folder directory 插件 打开插件目录", "", a.openPluginsFolder)
+		}
+	}
 	if a.baseStore().Dir != "" {
 		cmds.add(loc.Profiles(), loc.ProfileSwitch(), "profiles switch 切换配置文件", "", a.openProfilePicker)
 		cmds.add(loc.Profiles(), loc.ProfileCreate(), "profiles create new 新建配置文件", "", a.openCreateProfileDialog)
@@ -169,6 +192,7 @@ func (a *app) availableCommands() commandList {
 		a.explorerCommands(&cmds)
 	}
 	a.gitCommands(&cmds, d)
+	a.appendPluginCommands(&cmds)
 	return cmds
 }
 

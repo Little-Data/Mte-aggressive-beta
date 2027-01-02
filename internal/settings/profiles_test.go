@@ -31,9 +31,6 @@ func TestProfileStoreIsolationAndWorkspaceSettings(t *testing.T) {
 	if err := base.SaveLSPPolicy(LSPPolicy{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := base.SaveFormatPolicy(FormatPolicy{}); err != nil {
-		t.Fatal(err)
-	}
 	if err := base.Save(ws, Values{"editor.tabSize": "2"}); err != nil {
 		t.Fatal(err)
 	}

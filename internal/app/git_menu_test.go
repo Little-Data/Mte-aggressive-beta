@@ -88,7 +88,7 @@ func TestGitMenuStructureAlignment(t *testing.T) {
 		loc.GitSubmenuPullPush(),
 		loc.GitSubmenuBranch(),
 		loc.GitSubmenuRemote(),
-		loc.GitSubmenuStash(),
+		loc.GitStash(),
 		loc.GitSubmenuTags(),
 		loc.GitSubmenuWorktrees(),
 		"-",
@@ -174,7 +174,7 @@ func TestGitMenuStructureAlignment(t *testing.T) {
 			},
 		},
 		{
-			submenu: loc.GitSubmenuStash(),
+			submenu: loc.GitStash(),
 			want: []string{
 				loc.GitStash(),
 				loc.GitStashIncludeUntracked(),
@@ -524,14 +524,14 @@ func TestAlignedGitMenuActions(t *testing.T) {
 	refreshSourceControl(tt)
 	until(t, tt, func() bool { return tt.HasExactText("signed.txt") })
 	click(t, tt, loc.GitMoreActions())
-	chooseMenuItem(t, tt, loc.GitSubmenuStash(), loc.GitStashStaged())
+	chooseMenuItem(t, tt, loc.GitStash(), loc.GitStashStaged())
 	until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
 	tt.Type("wip staged")
 	tt.Key(0, ui.KeyEnter)
 	gitIdle(t, a, tt)
 
 	click(t, tt, loc.GitMoreActions())
-	chooseMenuItem(t, tt, loc.GitSubmenuStash(), loc.GitStashView())
+	chooseMenuItem(t, tt, loc.GitStash(), loc.GitStashView())
 	until(t, tt, func() bool { return a.picker.Peek() != nil && tt.HasText("wip staged") })
 	tt.Key(0, ui.KeyEnter)
 	until(t, tt, func() bool { return a.picker.Peek() != nil && tt.HasExactText("signed.txt") })
@@ -542,7 +542,7 @@ func TestAlignedGitMenuActions(t *testing.T) {
 	}
 
 	click(t, tt, loc.GitMoreActions())
-	chooseMenuItem(t, tt, loc.GitSubmenuStash(), loc.GitStashDropAll())
+	chooseMenuItem(t, tt, loc.GitStash(), loc.GitStashDropAll())
 	until(t, tt, func() bool { return a.scm.question.Peek() != nil })
 	click(t, tt, loc.Delete())
 	gitIdle(t, a, tt)

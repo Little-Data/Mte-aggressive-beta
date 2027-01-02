@@ -1,5 +1,4 @@
-﻿diff --git a/ui/editor/editor.go b/ui/editor/editor.go
-index e18dab2..0cad374 100644
+diff --git a/ui/editor/editor.go b/ui/editor/editor.go
 --- a/ui/editor/editor.go
 +++ b/ui/editor/editor.go
 @@ -93,6 +93,13 @@ type options struct {
@@ -16,67 +15,7 @@ index e18dab2..0cad374 100644
  	// minDigits is how many digits the gutter has room for at least.
  	minDigits int
  	// gutterPad is the space after the gutter: zero uses the default,
-@@ -219,6 +226,12 @@ type editor struct {
- 	addDir   int
- 	// selUndo and selRedo are the selections Undo Selection takes back.
- 	selUndo, selRedo [][]sel
-+	// selOccs caches the primary selection's occurrences for the scroll
-+	// bar's marks, by query and buffer version; the selection's own span
-+	// is filtered out as the marks paint.
-+	selOccs      []lineSpan
-+	selOccsQuery string
-+	selOccsVer   uint64
- 	folds            []fold
- 	// foldSnapshot and foldHidden cache merged fold spans by value, so
- 	// every mutation path, including an edit in place, is observed.
-@@ -783,6 +796,46 @@ func (ed *editor) setSels(sels []sel, reveal reveal) {
- 	ed.larged = ed.larged[:0]
- }
- 
-+// updateSelOccs collects the primary selection's occurrences for the
-+// scroll bar's marks, as VS Code marks a selection's matches: none for
-+// an empty, multi-line or long selection, and none while several cursors
-+// are up. The cache holds by query and buffer version; which of them the
-+// selection itself covers is filtered out as the marks paint.
-+func (ed *editor) updateSelOccs() {
-+	if len(ed.sels) != 1 {
-+		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
-+		return
-+	}
-+	p := ed.primary()
-+	if p.empty() {
-+		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
-+		return
-+	}
-+	r := &ed.view.text
-+	query := r.Slice(p.start(), p.end())
-+	if len(query) > 256 || strings.ContainsAny(query, "\r\n") {
-+		ed.selOccs, ed.selOccsQuery = ed.selOccs[:0], ""
-+		return
-+	}
-+	ver := ed.buf().Version()
-+	if query == ed.selOccsQuery && ver == ed.selOccsVer {
-+		return
-+	}
-+	ed.selOccs, ed.selOccsQuery, ed.selOccsVer = ed.selOccs[:0], query, ver
-+	text := r.String()
-+	// A one-way scan: searchFwd wraps to the start, which would not
-+	// advance a collecting loop.
-+	for from := 0; len(ed.selOccs) < maxScrollMarks; {
-+		i := strings.Index(text[from:], query)
-+		if i < 0 {
-+			break
-+		}
-+		i += from
-+		ed.selOccs = append(ed.selOccs, lineSpan{from: i, to: i + len(query)})
-+		from = i + 1
-+	}
-+}
-+
- // primary returns the newest selection.
- func (ed *editor) primary() sel { return ed.sels[newest(ed.sels)] }
- 
-@@ -1188,7 +1241,7 @@ func (ed *editor) doReveal() {
+@@ -1188,7 +1195,7 @@ func (ed *editor) doReveal() {
  	// would hide the start of the text selected, as a find bar's match.
  	// The ends of a selection spanning lines are on their own lines: only
  	// the one on the caret's counts.
@@ -86,7 +25,6 @@ index e18dab2..0cad374 100644
  	if !keepX && !v.wrap && w > 0 && !v.heights.isHidden(line) {
  		start, end := cr.X, cr.X
 diff --git a/ui/editor/state.go b/ui/editor/state.go
-index d83243e..4fd6149 100644
 --- a/ui/editor/state.go
 +++ b/ui/editor/state.go
 @@ -143,6 +143,15 @@ type State struct {
@@ -114,7 +52,6 @@ index d83243e..4fd6149 100644
  		folding: !st.NoFolding, keepFoldMarkers: st.KeepFoldMarkers,
  		bracketColors: st.BracketColors, activeLine: !st.NoActiveLine, cursorShape: st.CursorShape, fitContent: st.FitContent,
 diff --git a/ui/editor/input.go b/ui/editor/input.go
-index a6cb269..9cf961c 100644
 --- a/ui/editor/input.go
 +++ b/ui/editor/input.go
 @@ -610,9 +610,9 @@ func (ed *editor) scrollbars() (vertical, horizontal bool) {
@@ -148,7 +85,6 @@ index a6cb269..9cf961c 100644
  		}
  	}
 diff --git a/ui/editor/diffview.go b/ui/editor/diffview.go
-index 367751b..c6b2090 100644
 --- a/ui/editor/diffview.go
 +++ b/ui/editor/diffview.go
 @@ -94,10 +94,12 @@ type DiffState struct {
@@ -197,7 +133,6 @@ index 367751b..c6b2090 100644
  		}
  		if j := side.hunkOf(ed.hoverLine); j >= 0 {
 diff --git a/ui/editor/diffmount.go b/ui/editor/diffmount.go
-index 4ce3a7f..3492102 100644
 --- a/ui/editor/diffmount.go
 +++ b/ui/editor/diffmount.go
 @@ -260,6 +260,22 @@ func (p *diffPlacer) Place(w, h float32) {
@@ -325,7 +260,6 @@ index 4ce3a7f..3492102 100644
  
  // textUnder reports whether text of ed, or a block showing something,
 diff --git a/ui/editor/paint.go b/ui/editor/paint.go
-index 21d8359..b458d22 100644
 --- a/ui/editor/paint.go
 +++ b/ui/editor/paint.go
 @@ -79,7 +79,7 @@ func (ed *editor) layout(w, h, scale float32) {
@@ -404,47 +338,7 @@ index 21d8359..b458d22 100644
  		// Changes against the base, or of the whole diff, on the left.
  		ds, isDiff := ed.o.decor.(*diffSide)
  		if isDiff {
-@@ -1421,7 +1434,8 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
- 				mark(top, float32(h.top(max(hk.B1, hk.B0+1))-top), 0, 3, c)
- 			}
- 		}
--		// Matches in the middle.
-+		// Matches in the middle, or the selection's other occurrences
-+		// while no find is open, as VS Code marks them.
- 		if ed.find.open {
- 			last := float32(-10)
- 			for i, m := range ed.find.matches {
-@@ -1434,7 +1448,28 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
- 					continue
- 				}
- 				last = yy
--				mark(y, v.lineHeight, 3, 4, ct.CurrentMatch)
-+				// The translucent match color blends into a light
-+				// track: the bar's marks draw opaque either theme.
-+				cm := ct.CurrentMatch
-+				mark(y, v.lineHeight, 3, 4, style.RGBA(cm.R, cm.G, cm.B, 1))
-+			}
-+		} else {
-+			ed.updateSelOccs()
-+			if p := ed.primary(); len(ed.sels) == 1 && !p.empty() {
-+				last := float32(-10)
-+				for _, sp := range ed.selOccs {
-+					if sp.from < p.end() && sp.to > p.start() {
-+						continue // the selection itself
-+					}
-+					y := h.top(v.text.LineOf(sp.from))
-+					yy := float32(y / float64(span) * float64(bar.Box.H))
-+					if yy-last < 2 {
-+						continue
-+					}
-+					last = yy
-+					cm := ct.CurrentMatch
-+					mark(y, v.lineHeight, 3, 4, style.RGBA(cm.R, cm.G, cm.B, 1))
-+				}
- 			}
- 		}
- 		// App marks and diagnostics on the right, with diagnostics above.
-@@ -1459,12 +1494,6 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
+@@ -1459,12 +1472,6 @@ func (ed *editor) paintScrollbars(p *ui.Painter, r ui.Rect) {
  		if !shown {
  			return
  		}
@@ -458,7 +352,6 @@ index 21d8359..b458d22 100644
  			Hovered:  ed.pointerIn && ed.region == regionVScroll,
  			Dragging: ed.scrollbar.active && !ed.scrollbar.horizontal,
 diff --git a/ui/editor/sticky.go b/ui/editor/sticky.go
-index 42675d8..e90e3cb 100644
 --- a/ui/editor/sticky.go
 +++ b/ui/editor/sticky.go
 @@ -247,9 +247,12 @@ func (ed *editor) paintSticky(p *ui.Painter, r ui.Rect) {
@@ -496,7 +389,6 @@ index 42675d8..e90e3cb 100644
  	}
  }
 diff --git a/ui/editor/parts.go b/ui/editor/parts.go
-index c01a413..61877c5 100644
 --- a/ui/editor/parts.go
 +++ b/ui/editor/parts.go
 @@ -362,7 +362,7 @@ func (ed *editor) placeParts(w, h float32) {
@@ -527,7 +419,6 @@ index c01a413..61877c5 100644
  			ed.goTo.focus = false
  			p.goIn.Focus()
 diff --git a/ui/editor/editor_test.go b/ui/editor/editor_test.go
-index fc89a42..1377b8f 100644
 --- a/ui/editor/editor_test.go
 +++ b/ui/editor/editor_test.go
 @@ -549,6 +549,9 @@ func TestCodeEditorScrollbarTrackUnderMarks(t *testing.T) {
@@ -573,7 +464,6 @@ index fc89a42..1377b8f 100644
 +
 +// TEMP diagnostic for bars over the minimap and the old bar position.
 diff --git a/ui/editor/scrollmarks_test.go b/ui/editor/scrollmarks_test.go
-index 3e06d92..b6706f6 100644
 --- a/ui/editor/scrollmarks_test.go
 +++ b/ui/editor/scrollmarks_test.go
 @@ -72,7 +72,7 @@ func TestDiffScrollbarDeletedFile(t *testing.T) {
@@ -585,42 +475,7 @@ index 3e06d92..b6706f6 100644
  			d.SetPatch(files[0])
  			tt := newScrollMarkTester(t, func() { DiffView(d).Style(fillStyle) })
  			ed := &d.eds[1]
-@@ -312,3 +312,33 @@ func assertNoScrollMark(t *testing.T, tt *ui.Tester, unwanted style.Color) {
- 		}
- 	}
- }
-+
-+// The scroll bar marks the primary selection's other occurrences, as
-+// VS Code does, and stops when the selection clears.
-+func TestCodeEditorSelectionScrollMarks(t *testing.T) {
-+	text := "alpha beta gamma\nbeta delta beta\nextra beta line\n"
-+	st := &State{Buffer: NewBuffer(text)}
-+	tt := newScrollMarkTester(t, func() { View(st).Style(fillStyle) })
-+	ed := &st.ed
-+
-+	off := strings.Index(text, "beta")
-+	st.Select(off, off+4)
-+	tt.Frame()
-+	ed.updateSelOccs()
-+	if len(ed.selOccs) != 4 {
-+		t.Fatalf("occurrences of the selection = %d, want 4", len(ed.selOccs))
-+	}
-+	// The second line's beta, other than the selection, marks on the
-+	// bar: its match color drawn opaque, so a light track cannot blend
-+	// it away.
-+	checkScrollMark(t, tt, ed, st.LineTop(1), 5, style.RGB(255, 140, 0))
-+
-+	// Clearing the selection takes the marks away.
-+	st.Select(0, 0)
-+	tt.Frame()
-+	ed.updateSelOccs()
-+	if len(ed.selOccs) != 0 {
-+		t.Fatalf("occurrences after clearing = %d, want 0", len(ed.selOccs))
-+	}
-+	assertNoUntracked(t, tt)
-+}
 diff --git a/ui/editor/minimap.go b/ui/editor/minimap.go
-index 6836388..6957db5 100644
 --- a/ui/editor/minimap.go
 +++ b/ui/editor/minimap.go
 @@ -412,6 +412,15 @@ func (m *minimap) goToEnd() {
@@ -640,7 +495,6 @@ index 6836388..6957db5 100644
  	case ui.PointerPress:
  		if ev.Button == 0 {
 diff --git a/ui/editor/diffparts_test.go b/ui/editor/diffparts_test.go
-index 38ceabc..1ffd6c9 100644
 --- a/ui/editor/diffparts_test.go
 +++ b/ui/editor/diffparts_test.go
 @@ -208,15 +208,16 @@ func TestHunkActionsKeepOffTheText(t *testing.T) {
@@ -714,7 +568,6 @@ index 38ceabc..1ffd6c9 100644
 +
 +// TEMP: does activeHunk resolve over a unified deletion's filler?
 diff --git a/ui/editor/diffparts.go b/ui/editor/diffparts.go
-index e10c62b..c195c4f 100644
 --- a/ui/editor/diffparts.go
 +++ b/ui/editor/diffparts.go
 @@ -138,6 +138,9 @@ type DiffHunkActions struct {

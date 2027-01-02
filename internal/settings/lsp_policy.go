@@ -9,17 +9,16 @@ import (
 	"mte/internal/pathutil"
 )
 
-// LSPPolicy records per-project LSP trust approvals, silenced prompts, and
-// explicitly disabled project roots outside project directories.
+// LSPPolicy records per-project silenced prompts and explicitly disabled
+// project roots outside project directories. Execution trust itself is
+// controlled solely by WorkspaceTrustPolicy.
 type LSPPolicy struct {
-	Approved []string `json:"approved,omitempty"`
 	Ignored  []string `json:"ignored,omitempty"`
 	Disabled []string `json:"disabled,omitempty"`
 }
 
 func (p LSPPolicy) Clone() LSPPolicy {
 	return LSPPolicy{
-		Approved: slices.Clone(p.Approved),
 		Ignored:  slices.Clone(p.Ignored),
 		Disabled: slices.Clone(p.Disabled),
 	}
@@ -37,16 +36,9 @@ func (p LSPPolicy) Excludes(root string) bool {
 	return p.IsDisabled(root) || p.IsIgnored(root)
 }
 
-func (p LSPPolicy) IsApproved(root, record string) bool {
-	if record == "" || p.IsDisabled(root) {
-		return false
-	}
-	return slices.Contains(p.Approved, record)
-}
-
-// Approve trusts record for root, clearing any disabled or ignored state for root.
-func (p *LSPPolicy) Approve(root, record string) bool {
-	if root == "" || record == "" {
+// Enable clears any disabled or ignored state for root.
+func (p *LSPPolicy) Enable(root string) bool {
+	if root == "" {
 		return false
 	}
 	changed := false
@@ -56,15 +48,10 @@ func (p *LSPPolicy) Approve(root, record string) bool {
 	if removeRoot(&p.Ignored, root) {
 		changed = true
 	}
-	if !slices.Contains(p.Approved, record) {
-		p.Approved = append(p.Approved, record)
-		changed = true
-	}
 	return changed
 }
 
-// Ignore silences automatic prompts and auto-start for root without removing
-// prior explicit approvals.
+// Ignore silences automatic prompts and auto-start for root.
 func (p *LSPPolicy) Ignore(root string) bool {
 	if root == "" || p.Excludes(root) {
 		return false
@@ -73,19 +60,12 @@ func (p *LSPPolicy) Ignore(root string) bool {
 	return true
 }
 
-// Disable stops LSP for root and revokes all saved approvals belonging to root.
-func (p *LSPPolicy) Disable(root string, belongsToRoot func(record string) bool) bool {
+// Disable stops LSP for root and prevents auto-start until explicitly re-enabled.
+func (p *LSPPolicy) Disable(root string) bool {
 	if root == "" {
 		return false
 	}
 	changed := false
-	if belongsToRoot != nil {
-		before := len(p.Approved)
-		p.Approved = slices.DeleteFunc(p.Approved, belongsToRoot)
-		if len(p.Approved) != before {
-			changed = true
-		}
-	}
 	if removeRoot(&p.Ignored, root) {
 		changed = true
 	}

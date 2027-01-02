@@ -197,7 +197,7 @@ func (a *app) gitMenuFor(m *ui.Menu, root string, g *gitview.Status) {
 		sub.Item(loc.GitRemoveRemote()).Disabled(busy).OnClick(action(func() { a.removeRemoteAt(root) }))
 	})
 
-	m.Submenu(loc.GitSubmenuStash(), func(sub *ui.Menu) {
+	m.Submenu(loc.GitStash(), func(sub *ui.Menu) {
 		a.stylePopupMenu(sub)
 		sub.Item(loc.GitStash()).Disabled(busy).OnClick(action(func() { a.stashPushAt(root, false) }))
 		sub.Item(loc.GitStashIncludeUntracked()).Disabled(busy).OnClick(action(func() { a.stashPushAt(root, true) }))
@@ -239,6 +239,7 @@ func (a *app) gitMenuFor(m *ui.Menu, root string, g *gitview.Status) {
 		a.showGitHistory()
 	}))
 	m.Item(loc.GitShowOutput()).OnClick(func() { a.showOutputChannel(outputChannelGit) })
+	a.appendPluginMenus(m, "git", root, true)
 }
 
 func (a *app) withRepoStatus(root, label string, cached *gitview.Status, fn func(*gitview.Status)) {
@@ -884,7 +885,7 @@ func (a *app) commitMenuOptionsAt(root string, all, stagedOnly, signoff bool, af
 		}
 		groups := groupChanges(g)
 		if len(groups[conflicts]) > 0 {
-			a.notifyWarn("Git", loc.GitResolveBeforeCommit())
+			a.notifyWarn("Git", loc.GitResolveAndStage())
 			return
 		}
 		staged, work := groups[indexChanges], groups[workChanges]
@@ -981,7 +982,7 @@ func (a *app) commitAmendModeAt(root string, all, stagedOnly bool) {
 		g := &status
 		groups := groupChanges(g)
 		if len(groups[conflicts]) > 0 {
-			a.notifyWarn("Git", loc.GitResolveBeforeCommit())
+			a.notifyWarn("Git", loc.GitResolveAndStage())
 			return
 		}
 		staged, work := groups[indexChanges], groups[workChanges]

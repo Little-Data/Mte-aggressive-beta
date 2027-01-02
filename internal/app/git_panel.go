@@ -362,7 +362,7 @@ func (a *app) confirmOrRunSync(root, upstream string, run func()) {
 	skip := ui.NewSignal(false)
 	a.askGitAt(root, gitQuestion{
 		title:           loc.GitSyncQuestion(upstream),
-		accept:          loc.GitOk(),
+		accept:          loc.QuickPickConfirm(),
 		message:         loc.GitSyncMessage(),
 		dontRemind:      skip,
 		dontRemindLabel: loc.DoNotRemindAgain(),

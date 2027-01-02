@@ -39,7 +39,7 @@ func editorKeySpecs() []keySpec {
 	var specs []keySpec
 	visitEditorCommands(nil, func(group, title string, cmd editor.Command, names string) {
 		specs = append(specs, keySpec{id: editorKeyID(cmd), group: group, title: title,
-			when: loc.KeyEditor(), aliases: names, defaults: defaults[cmd]})
+			when: loc.CmdEditor(), aliases: names, defaults: defaults[cmd]})
 	})
 	return specs
 }

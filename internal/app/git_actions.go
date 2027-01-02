@@ -530,7 +530,7 @@ func (a *app) commit() {
 	}
 	groups := groupChanges(g)
 	if len(groups[conflicts]) > 0 {
-		a.notifyWarn("Git", loc.GitResolveBeforeCommit())
+		a.notifyWarn("Git", loc.GitResolveAndStage())
 		return
 	}
 	done := func() {

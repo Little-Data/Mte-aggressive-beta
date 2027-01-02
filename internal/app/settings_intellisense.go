@@ -122,6 +122,19 @@ func (a *app) settingsSchemaForKey(key string) (settingsSchema, bool) {
 
 func (a *app) settingsOptionsForDef(def preference) []settingsOption {
 	switch def.key {
+	case displayLanguage:
+		opts := []settingsOption{{value: "system", detail: loc.FollowSystem()}}
+		if a != nil && a.prefs != nil && a.prefs.locpacks != nil {
+			for _, m := range a.prefs.locpacks.All() {
+				opts = append(opts, settingsOption{value: m.Tag, detail: m.Label})
+			}
+		} else {
+			opts = append(opts,
+				settingsOption{value: "zh-Hans", detail: "简体中文"},
+				settingsOption{value: "en", detail: "English"},
+			)
+		}
+		return opts
 	case colorTheme:
 		opts := []settingsOption{
 			{value: "system", detail: loc.FollowSystem()},
@@ -156,10 +169,12 @@ func (a *app) settingsOptionsForDef(def preference) []settingsOption {
 		return opts
 	case defaultLanguage:
 		opts := []settingsOption{{value: "plain", detail: loc.PlainText()}}
-		if a != nil && a.langs != nil {
-			for _, l := range a.langs.All() {
-				if l != nil && l.Name != "" {
-					opts = append(opts, settingsOption{value: l.Name})
+		if a != nil {
+			if reg := a.langs.Load(); reg != nil {
+				for _, l := range reg.All() {
+					if l != nil && l.Name != "" {
+						opts = append(opts, settingsOption{value: l.Name})
+					}
 				}
 			}
 		}
@@ -683,9 +698,9 @@ func (a *app) settingsCompletions(d *document, req editor.CompletionRequest) (in
 			detail := opt.detail
 			if opt.value == sc.initial {
 				if detail != "" {
-					detail += " · " + loc.EditorBadgeDefault()
+					detail += " · " + loc.ProfileDefault()
 				} else {
-					detail = loc.EditorBadgeDefault()
+					detail = loc.ProfileDefault()
 				}
 			}
 			insert := opt.value
@@ -1140,7 +1155,7 @@ func (a *app) validateSettingsEntryValue(sc settingsSchema, e settingsJSONEntry)
 		}
 		return loc.SettingsInvalidValue()
 	case defaultLanguage:
-		if val == "plain" || (a != nil && a.langs != nil && a.langs.Named(val) != nil) {
+		if val == "plain" || (a != nil && a.langs.Load() != nil && a.langs.Load().Named(val) != nil) {
 			return ""
 		}
 		return loc.SettingsInvalidValue()

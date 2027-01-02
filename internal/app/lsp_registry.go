@@ -1,6 +1,8 @@
 package app
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 	"mte/internal/loc"
 	"mte/internal/osutil"
 	"mte/internal/pathutil"
+	"mte/internal/plugins"
 	"mte/internal/settings"
 )
 
@@ -41,6 +44,10 @@ type builtinLSPServer struct {
 	auxiliary   bool     // Runs in parallel alongside the primary server when already installed (e.g. oxlint, ruff).
 	versionArgs []string // Safe non-interactive flags for health/version checks in Settings.
 	installWays []lspInstallWay
+	pluginID    string
+	initOptions map[string]any
+	settings    map[string]any
+	env         map[string]string
 }
 
 // builtinLSPServers lists well-known external language servers that MTE can
@@ -439,6 +446,62 @@ func lspConfigLanguageKey(langID string) string {
 	}
 }
 
+func mergedServersForLanguage(langID string, pluginServers []builtinLSPServer) []builtinLSPServer {
+	var out []builtinLSPServer
+	for _, s := range pluginServers {
+		if slices.Contains(s.languages, langID) {
+			out = append(out, s)
+		}
+	}
+	for _, s := range builtinLSPServers {
+		if slices.Contains(s.languages, langID) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func mergedServerNamed(name string, pluginServers []builtinLSPServer) (builtinLSPServer, bool) {
+	base := stripExecutableExt(name)
+	for _, s := range pluginServers {
+		if strings.EqualFold(s.name, name) || strings.EqualFold(s.name, base) ||
+			(len(s.command) > 0 && strings.EqualFold(stripExecutableExt(s.command[0]), base)) {
+			return s, true
+		}
+	}
+	return builtinServerNamed(name)
+}
+
+func mergedAutoServersForLanguage(langID string, pluginServers []builtinLSPServer) []builtinLSPServer {
+	var out []builtinLSPServer
+	for _, s := range pluginServers {
+		if s.auto && slices.Contains(s.languages, langID) {
+			out = append(out, s)
+		}
+	}
+	for _, s := range builtinLSPServers {
+		if s.auto && slices.Contains(s.languages, langID) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func mergedAuxiliaryServersForLanguage(langID string, pluginServers []builtinLSPServer) []builtinLSPServer {
+	var out []builtinLSPServer
+	for _, s := range pluginServers {
+		if s.auxiliary && slices.Contains(s.languages, langID) {
+			out = append(out, s)
+		}
+	}
+	for _, s := range builtinLSPServers {
+		if s.auxiliary && slices.Contains(s.languages, langID) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func builtinServersForLanguage(langID string) []builtinLSPServer {
 	var out []builtinLSPServer
 	for _, s := range builtinLSPServers {
@@ -470,9 +533,9 @@ func builtinAuxiliaryServersForLanguage(langID string) []builtinLSPServer {
 }
 
 func builtinServerNamed(name string) (builtinLSPServer, bool) {
-	base := strings.TrimSuffix(filepath.Base(name), ".exe")
+	base := stripExecutableExt(name)
 	for _, s := range builtinLSPServers {
-		if s.name == base {
+		if strings.EqualFold(s.name, base) {
 			return s, true
 		}
 	}
@@ -557,39 +620,45 @@ type resolvedLSPServer struct {
 	fromProject         bool // Executable resolved inside project/workspace directory.
 	fromWorkspaceConfig bool // Command or options overridden by workspace settings.
 	autoSelected        bool // Picked from built-in automatic candidates (eligible for fallback).
+	pluginID            string
+	pluginFingerprint   string
 }
 
-// approvalRecord encodes root, resolved executable, and arguments so project
-// approvals are bound to the exact command line.
-func (s *resolvedLSPServer) approvalRecord() string {
-	if s == nil {
+func pluginLSPFingerprint(def builtinLSPServer) string {
+	if def.pluginID == "" {
 		return ""
 	}
-	fields := make([]string, 0, len(s.command)+1)
-	fields = append(fields, pathutil.Spelling(s.root))
-	for i, arg := range s.command {
-		if i == 0 {
-			fields = append(fields, pathutil.Spelling(arg))
-		} else {
-			fields = append(fields, arg)
-		}
+	payload := struct {
+		PluginID    string            `json:"pluginID"`
+		Name        string            `json:"name"`
+		Command     []string          `json:"command"`
+		Languages   []string          `json:"languages"`
+		Section     string            `json:"section,omitempty"`
+		RootMarkers []string          `json:"rootMarkers,omitempty"`
+		LocalPaths  []string          `json:"localPaths,omitempty"`
+		Auto        bool              `json:"auto,omitempty"`
+		Auxiliary   bool              `json:"auxiliary,omitempty"`
+		InitOptions map[string]any    `json:"initOptions,omitempty"`
+		Settings    map[string]any    `json:"settings,omitempty"`
+		Env         map[string]string `json:"env,omitempty"`
+		InstallWays []lspInstallWay   `json:"installWays,omitempty"`
+	}{
+		PluginID:    def.pluginID,
+		Name:        def.name,
+		Command:     def.command,
+		Languages:   def.languages,
+		Section:     def.section,
+		RootMarkers: def.rootMarkers,
+		LocalPaths:  def.localPaths,
+		Auto:        def.auto,
+		Auxiliary:   def.auxiliary,
+		InitOptions: def.initOptions,
+		Settings:    def.settings,
+		Env:         def.env,
+		InstallWays: def.installWays,
 	}
-	if s.key.initOptions != "" {
-		fields = append(fields, "init:"+s.key.initOptions)
-	}
-	b, _ := json.Marshal(fields)
+	b, _ := json.Marshal(payload)
 	return string(b)
-}
-
-func lspApprovalBelongsToRoot(record, root string) bool {
-	if record == "" || root == "" {
-		return false
-	}
-	var fields []string
-	if err := json.Unmarshal([]byte(record), &fields); err != nil || len(fields) == 0 {
-		return false
-	}
-	return pathutil.Same(fields[0], root)
 }
 
 type lspResolveResult struct {
@@ -621,6 +690,17 @@ func resolveLSPServerDetailed(
 	env []string,
 	failedPrograms map[string]bool,
 ) lspResolveResult {
+	return resolveLSPServerWithPlugins(workspaceRoot, filePath, langID, configs, workspaceConfigs, env, failedPrograms, nil)
+}
+
+func resolveLSPServerWithPlugins(
+	workspaceRoot, filePath, langID string,
+	configs map[string]settings.LSPServerConfig,
+	workspaceConfigs map[string]settings.LSPServerConfig,
+	env []string,
+	failedPrograms map[string]bool,
+	pluginServers []builtinLSPServer,
+) lspResolveResult {
 	if langID == "" {
 		return lspResolveResult{}
 	}
@@ -631,34 +711,89 @@ func resolveLSPServerDetailed(
 	_, fromWorkspace := lookupLSPServerConfig(workspaceConfigs, langID)
 
 	if hasCfg && len(cfg.Command) > 0 {
-		root := lspProjectRootForLanguage(workspaceRoot, filePath, langID, rootMarkersForLanguage(langID))
-		prog, fromProject, ok := findExecutableWithOrigin(cfg.Command[0], root, workspaceRoot, nil, env)
+		// If the explicit command matches a known plugin server for this language
+		// (e.g. selected from the Settings LSP dropdown), inherit its localPaths,
+		// rootMarkers, section, initOptions, settings, env, and plugin metadata.
+		var matchedPlugin *builtinLSPServer
+		for i := range pluginServers {
+			ps := &pluginServers[i]
+			if len(ps.command) > 0 && slices.Contains(ps.languages, langID) && slices.Equal(ps.command, cfg.Command) {
+				matchedPlugin = ps
+				break
+			}
+		}
+		if matchedPlugin == nil {
+			baseProg := stripExecutableExt(cfg.Command[0])
+			for i := range pluginServers {
+				ps := &pluginServers[i]
+				if len(ps.command) > 0 && slices.Contains(ps.languages, langID) &&
+					(strings.EqualFold(ps.name, baseProg) || strings.EqualFold(stripExecutableExt(ps.command[0]), baseProg)) {
+					matchedPlugin = ps
+					break
+				}
+			}
+		}
+		markers := rootMarkersForLanguage(langID)
+		var localPaths []string
+		if matchedPlugin != nil {
+			if len(matchedPlugin.rootMarkers) > 0 {
+				markers = matchedPlugin.rootMarkers
+			}
+			localPaths = matchedPlugin.localPaths
+		}
+		root := lspProjectRootForLanguage(workspaceRoot, filePath, langID, markers)
+		prog, fromProject, ok := findExecutableWithOrigin(cfg.Command[0], root, workspaceRoot, localPaths, env)
 		if !ok {
-			plan := resolveLSPInstallPlan(root, langID, cfg.Command[0], env)
+			plan := resolveLSPInstallPlanWithPlugins(root, langID, cfg.Command[0], env, pluginServers)
 			return lspResolveResult{missingCmd: cfg.Command[0], install: plan}
 		}
 		cmd := append([]string{prog}, cfg.Command[1:]...)
-		mergedEnv := mergeEnv(env, cfg.Env)
+		mergedEnv := env
+		if matchedPlugin != nil && len(matchedPlugin.env) > 0 {
+			if safeEnv := plugins.SanitizePluginEnv(matchedPlugin.env); len(safeEnv) > 0 {
+				mergedEnv = mergeEnv(mergedEnv, safeEnv)
+			}
+		}
+		mergedEnv = mergeEnv(mergedEnv, cfg.Env)
 		initOpts := cfg.InitOptions
+		if len(initOpts) == 0 && matchedPlugin != nil && len(matchedPlugin.initOptions) > 0 {
+			initOpts = matchedPlugin.initOptions
+		}
+		srvSettings := cfg.Settings
+		if len(srvSettings) == 0 && matchedPlugin != nil && len(matchedPlugin.settings) > 0 {
+			srvSettings = matchedPlugin.settings
+		}
 		vueFromProject := false
-		if len(initOpts) == 0 && strings.EqualFold(stripExecutableExt(prog), tsServerProgram) {
+		if matchedPlugin == nil && len(initOpts) == 0 && strings.EqualFold(stripExecutableExt(prog), tsServerProgram) {
 			initOpts, vueFromProject = vueTypeScriptInitOptions(root, workspaceRoot, mergedEnv)
 		}
-		srv := buildResolvedServer(filepath.Base(prog), root, cmd, mergedEnv, initOpts, cfg.Settings, sectionForProgram(prog, langID))
+		srvName := filepath.Base(prog)
+		section := sectionForProgram(prog, langID)
+		if matchedPlugin != nil {
+			srvName = matchedPlugin.name
+			if matchedPlugin.section != "" {
+				section = matchedPlugin.section
+			}
+		}
+		srv := buildResolvedServer(srvName, root, cmd, mergedEnv, initOpts, srvSettings, section)
 		srv.fromProject = fromProject || vueFromProject
 		srv.fromWorkspaceConfig = fromWorkspace
 		srv.autoSelected = false
+		if matchedPlugin != nil {
+			srv.pluginID = matchedPlugin.pluginID
+			srv.pluginFingerprint = pluginLSPFingerprint(*matchedPlugin)
+		}
 		res := lspResolveResult{
 			server:     srv,
-			auxServers: resolveAuxiliaryLSPServers(workspaceRoot, filePath, langID, cfg, hasCfg, fromWorkspace, mergedEnv, &srv.key, failedPrograms),
+			auxServers: resolveAuxiliaryLSPServersWithPlugins(workspaceRoot, filePath, langID, cfg, hasCfg, fromWorkspace, mergedEnv, &srv.key, failedPrograms, pluginServers),
 		}
-		if langID == "vue" && strings.EqualFold(stripExecutableExt(prog), vueServerProgram) {
+		if matchedPlugin == nil && langID == "vue" && strings.EqualFold(stripExecutableExt(prog), vueServerProgram) {
 			res.companion, res.companionErr = resolveVueCompanionTSServer(root, workspaceRoot, prog, mergedEnv)
 		}
 		return res
 	}
 
-	autoCandidates := builtinAutoServersForLanguage(langID)
+	autoCandidates := mergedAutoServersForLanguage(langID, pluginServers)
 	if len(autoCandidates) == 0 {
 		return lspResolveResult{}
 	}
@@ -679,28 +814,55 @@ func resolveLSPServerDetailed(
 	)
 
 	for _, cand := range autoCandidates {
+		if len(cand.command) == 0 {
+			continue
+		}
 		root := lspProjectRootForLanguage(workspaceRoot, filePath, langID, cand.rootMarkers)
 		if primaryRoot == "" {
 			primaryRoot = root
 		}
+		if cand.pluginID != "" && plugins.ValidateProgramName(cand.command[0]) != nil {
+			continue
+		}
+		// Security boundary: resolve executables using host env only so plugin
+		// env maps cannot hijack PATH during lookup; sanitize plugin env before merge.
 		prog, fromProject, ok := findExecutableWithOrigin(cand.command[0], root, workspaceRoot, cand.localPaths, mergedEnv)
 		if !ok {
 			continue
 		}
-		if cand.name == tsServerProgram && !tsServerUsable(root, prog) {
+		candEnv := mergedEnv
+		if len(cand.env) > 0 {
+			safeEnv := cand.env
+			if cand.pluginID != "" {
+				safeEnv = plugins.SanitizePluginEnv(cand.env)
+			}
+			if len(safeEnv) > 0 {
+				candEnv = mergeEnv(candEnv, safeEnv)
+			}
+		}
+		if cand.pluginID == "" && cand.name == tsServerProgram && !tsServerUsable(root, prog) {
 			skippedTSServer = true
 			continue
 		}
 		cmd := append([]string{prog}, cand.command[1:]...)
 		candInitOpts := initOpts
-		vueFromProject := false
-		if len(candInitOpts) == 0 && cand.name == tsServerProgram {
-			candInitOpts, vueFromProject = vueTypeScriptInitOptions(root, workspaceRoot, mergedEnv)
+		if len(candInitOpts) == 0 && len(cand.initOptions) > 0 {
+			candInitOpts = cand.initOptions
 		}
-		srv := buildResolvedServer(cand.name, root, cmd, mergedEnv, candInitOpts, srvSettings, cand.section)
+		candSettings := srvSettings
+		if len(candSettings) == 0 && len(cand.settings) > 0 {
+			candSettings = cand.settings
+		}
+		vueFromProject := false
+		if cand.pluginID == "" && len(candInitOpts) == 0 && cand.name == tsServerProgram {
+			candInitOpts, vueFromProject = vueTypeScriptInitOptions(root, workspaceRoot, candEnv)
+		}
+		srv := buildResolvedServer(cand.name, root, cmd, candEnv, candInitOpts, candSettings, cand.section)
 		srv.fromProject = fromProject || vueFromProject
 		srv.fromWorkspaceConfig = fromWorkspace
 		srv.autoSelected = true
+		srv.pluginID = cand.pluginID
+		srv.pluginFingerprint = pluginLSPFingerprint(cand)
 		if failedPrograms[pathutil.Spelling(prog)] {
 			if firstFailed == nil {
 				firstFailed = srv
@@ -709,10 +871,10 @@ func resolveLSPServerDetailed(
 		}
 		res := lspResolveResult{
 			server:     srv,
-			auxServers: resolveAuxiliaryLSPServers(workspaceRoot, filePath, langID, cfg, hasCfg, fromWorkspace, mergedEnv, &srv.key, failedPrograms),
+			auxServers: resolveAuxiliaryLSPServersWithPlugins(workspaceRoot, filePath, langID, cfg, hasCfg, fromWorkspace, mergedEnv, &srv.key, failedPrograms, pluginServers),
 		}
-		if cand.name == vueServerProgram {
-			res.companion, res.companionErr = resolveVueCompanionTSServer(root, workspaceRoot, prog, mergedEnv)
+		if cand.pluginID == "" && cand.name == vueServerProgram {
+			res.companion, res.companionErr = resolveVueCompanionTSServer(root, workspaceRoot, prog, candEnv)
 		}
 		return res
 	}
@@ -732,7 +894,7 @@ func resolveLSPServerDetailed(
 			if !failedPrograms[pathutil.Spelling(prog)] {
 				return lspResolveResult{
 					server:     srv,
-					auxServers: resolveAuxiliaryLSPServers(workspaceRoot, filePath, langID, cfg, hasCfg, fromWorkspace, mergedEnv, &srv.key, failedPrograms),
+					auxServers: resolveAuxiliaryLSPServersWithPlugins(workspaceRoot, filePath, langID, cfg, hasCfg, fromWorkspace, mergedEnv, &srv.key, failedPrograms, pluginServers),
 				}
 			}
 			if firstFailed == nil {
@@ -748,17 +910,17 @@ func resolveLSPServerDetailed(
 	if primaryRoot == "" {
 		primaryRoot = lspProjectRootForLanguage(workspaceRoot, filePath, langID, rootMarkersForLanguage(langID))
 	}
-	aux := resolveAuxiliaryLSPServers(workspaceRoot, filePath, langID, cfg, hasCfg, fromWorkspace, mergedEnv, nil, failedPrograms)
+	aux := resolveAuxiliaryLSPServersWithPlugins(workspaceRoot, filePath, langID, cfg, hasCfg, fromWorkspace, mergedEnv, nil, failedPrograms, pluginServers)
 	if skippedTSServer {
 		return lspResolveResult{
 			auxServers:        aux,
 			unsupportedReason: loc.LspTypescriptNoTsserver(),
-			install:           resolveLSPInstallPlan(primaryRoot, langID, "", mergedEnv),
+			install:           resolveLSPInstallPlanWithPlugins(primaryRoot, langID, "", mergedEnv, pluginServers),
 		}
 	}
 	return lspResolveResult{
 		auxServers: aux,
-		install:    resolveLSPInstallPlan(primaryRoot, langID, "", mergedEnv),
+		install:    resolveLSPInstallPlanWithPlugins(primaryRoot, langID, "", mergedEnv, pluginServers),
 	}
 }
 
@@ -773,6 +935,18 @@ func resolveAuxiliaryLSPServers(
 	env []string,
 	primaryKey *lspServerKey,
 	failedPrograms map[string]bool,
+) []*resolvedLSPServer {
+	return resolveAuxiliaryLSPServersWithPlugins(workspaceRoot, filePath, langID, cfg, hasCfg, fromWorkspace, env, primaryKey, failedPrograms, nil)
+}
+
+func resolveAuxiliaryLSPServersWithPlugins(
+	workspaceRoot, filePath, langID string,
+	cfg settings.LSPServerConfig,
+	hasCfg, fromWorkspace bool,
+	env []string,
+	primaryKey *lspServerKey,
+	failedPrograms map[string]bool,
+	pluginServers []builtinLSPServer,
 ) []*resolvedLSPServer {
 	var out []*resolvedLSPServer
 	seen := make(map[lspServerKey]bool)
@@ -803,22 +977,40 @@ func resolveAuxiliaryLSPServers(
 		}
 	}
 
-	// Built-in auxiliary linter/formatter servers (oxlint, ruff) auto-attach when installed.
-	for _, aux := range builtinAuxiliaryServersForLanguage(langID) {
+	// Plugin & built-in auxiliary linter/formatter servers auto-attach when installed.
+	for _, aux := range mergedAuxiliaryServersForLanguage(langID, pluginServers) {
+		if len(aux.command) == 0 {
+			continue
+		}
 		root := lspProjectRootForLanguage(workspaceRoot, filePath, langID, aux.rootMarkers)
+		if aux.pluginID != "" && plugins.ValidateProgramName(aux.command[0]) != nil {
+			continue
+		}
 		prog, fromProject, ok := findExecutableWithOrigin(aux.command[0], root, workspaceRoot, aux.localPaths, env)
 		if !ok || failedPrograms[pathutil.Spelling(prog)] {
 			continue
 		}
+		auxEnv := env
+		if len(aux.env) > 0 {
+			safeEnv := aux.env
+			if aux.pluginID != "" {
+				safeEnv = plugins.SanitizePluginEnv(aux.env)
+			}
+			if len(safeEnv) > 0 {
+				auxEnv = mergeEnv(auxEnv, safeEnv)
+			}
+		}
 		cmd := append([]string{prog}, aux.command[1:]...)
-		var srvSettings map[string]any
-		if hasCfg {
+		srvSettings := aux.settings
+		if hasCfg && len(cfg.Settings) > 0 {
 			srvSettings = cfg.Settings
 		}
-		srv := buildResolvedServer(aux.name, root, cmd, env, nil, srvSettings, aux.section)
+		srv := buildResolvedServer(aux.name, root, cmd, auxEnv, aux.initOptions, srvSettings, aux.section)
 		srv.fromProject = fromProject
 		srv.fromWorkspaceConfig = fromWorkspace
 		srv.autoSelected = true
+		srv.pluginID = aux.pluginID
+		srv.pluginFingerprint = pluginLSPFingerprint(aux)
 		if !seen[srv.key] {
 			seen[srv.key] = true
 			out = append(out, srv)
@@ -836,6 +1028,20 @@ func isTypeScriptLanguageID(langID string) bool {
 	}
 }
 
+func envKeyForSlice(env []string) string {
+	if len(env) == 0 {
+		return ""
+	}
+	sorted := slices.Clone(env)
+	slices.Sort(sorted)
+	h := sha256.New()
+	for _, entry := range sorted {
+		_, _ = h.Write([]byte(entry))
+		_, _ = h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
 func buildResolvedServer(name, root string, cmd, env []string, initOpts, srvSettings map[string]any, section string) *resolvedLSPServer {
 	initJSON := ""
 	if len(initOpts) > 0 {
@@ -844,10 +1050,7 @@ func buildResolvedServer(name, root string, cmd, env []string, initOpts, srvSett
 		}
 	}
 	argsJSON, _ := json.Marshal(cmd[1:])
-	envKey := ""
-	if len(env) > 0 {
-		envKey = envPathValue(env)
-	}
+	envKey := envKeyForSlice(env)
 	return &resolvedLSPServer{
 		key: lspServerKey{
 			root:        pathutil.Spelling(root),
@@ -876,9 +1079,9 @@ func rootMarkersForLanguage(langID string) []string {
 }
 
 func sectionForProgram(program, langID string) string {
-	base := strings.TrimSuffix(filepath.Base(program), ".exe")
+	base := stripExecutableExt(program)
 	for _, c := range builtinLSPServers {
-		if c.name == base {
+		if strings.EqualFold(c.name, base) {
 			return c.section
 		}
 	}
@@ -1110,10 +1313,8 @@ func findExecutableWithOrigin(name, projectRoot, workspaceRoot string, localPath
 		}
 		return "", false, false
 	}
-	// Prefer global PATH executables first when available so opening an
-	// untrusted repo with a local node_modules/.bin does not unnecessarily
-	// require project-binary approval when a global server is installed; fall
-	// back to project-local binaries (marked fromProject=true) when not in PATH.
+	// Prefer global PATH executables first when available, falling back to
+	// project-local binaries (marked fromProject=true) when not in PATH.
 	if prog, ok := findExecutableInPath(name, env); ok {
 		return prog, isInsideProjectRoots(prog, projectRoot, workspaceRoot), true
 	}
@@ -1122,7 +1323,13 @@ func findExecutableWithOrigin(name, projectRoot, workspaceRoot string, localPath
 			continue
 		}
 		for _, rel := range localPaths {
-			cand := filepath.Join(base, filepath.FromSlash(rel))
+			if filepath.IsAbs(rel) || strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, `\`) {
+				continue
+			}
+			cand := filepath.Clean(filepath.Join(base, filepath.FromSlash(rel)))
+			if !pathInside(cand, base) {
+				continue
+			}
 			if prog, ok := findExecutableCandidate(cand); ok {
 				return prog, true, true
 			}

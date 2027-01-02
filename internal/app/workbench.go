@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
+	"mte/internal/locpack"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
 )
@@ -22,10 +23,13 @@ func (a *app) view() {
 		c.SetMenuPresentation(ui.SystemMenus)
 	}
 	a.output.bind(c)
+	a.plugins.bind(c)
 	a.lsp.bind(c)
 	a.formatter.bind(c)
 	a.ensureNotifications().bind(c)
 	language := c.Locale()
+	catalogGen := locpack.CatalogGeneration(loc.Catalog)
+	a.refreshPluginKeybindings()
 	a.applyTheme()
 	a.watchNavigation()
 	a.shortcuts()
@@ -67,31 +71,14 @@ func (a *app) view() {
 		}
 	})
 	ui.OnCleanup(func() {
-		// Rebuilding the view in another language keeps the same window
-		// and its in-flight document loads and Git operations.
-		if c.Locale() != language {
+		// Rebuilding the view for a language or localization catalog update
+		// keeps the same window and its live terminals, LSPs, tab resources,
+		// and background tasks. True window closes mark windowClosing/session.closing
+		// and are also backed up by windowManager.onClosed.
+		if !a.windowClosing.Load() && !a.session.closing && (c.Locale() != language || locpack.CatalogGeneration(loc.Catalog) != catalogGen) {
 			return
 		}
-		a.releaseAllTabResources()
-		a.terminals.closeAll()
-		a.lsp.reset(nil)
-		a.lsp.bind(nil)
-		a.formatter.reset()
-		a.formatter.bind(nil)
-		a.output.bind(nil)
-		a.notifications.dispose()
-		a.notifications.waitSave()
-		a.trust.wait()
-		a.lsp.waitPolicy()
-		a.formatter.wait()
-		a.dock.waitSave()
-		a.history.wait()
-		if a.cancelLoad != nil {
-			a.cancelLoad()
-		}
-		if a.cancelGit != nil {
-			a.cancelGit()
-		}
+		a.teardownWorkbenchResources()
 	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpPanelBG), s.TextColor(ink)).OnFileDrop(func(files []string) {
 		if len(files) > 0 {
@@ -125,7 +112,8 @@ func (a *app) view() {
 	a.keybindingsView()
 	a.confirmation()
 	a.workspaceTrustDialog()
-	a.formatApprovalDialog()
+	a.pluginUninstallDialog()
+	a.pluginInputDialog()
 	a.gitDialogs()
 	a.localHistoryDialog()
 	a.notificationsToastsOverlay()
@@ -334,8 +322,10 @@ func (a *app) activityBar() {
 				if a.baseStore().Dir != "" {
 					m.Submenu(loc.Profiles(), a.buildProfilesMenu)
 				}
-				m.Item(loc.AppSettings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)
-				m.Item(loc.OpenAppDataDir()).OnClick(a.openAppDataDir)
+				m.Item(loc.Settings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)
+				if a.baseStore().Dir != "" {
+					m.Item(loc.OpenAppDataDir()).OnClick(a.openAppDataDir)
+				}
 				m.Item(loc.KeyboardShortcuts()).Trailing(a.keys.text("workbench.keys")).OnClick(a.openKeybindings)
 				m.Item(loc.Snippets()).OnClick(a.configureSnippets)
 				m.Submenu(loc.Themes(), func(sub *ui.Menu) {
@@ -595,6 +585,7 @@ func (a *app) tabbar(g *editorGroup) {
 				if d == nil {
 					return
 				}
+				a.pluginTabBarButtons(d)
 				a.editorRegistry().paneFor(view.kind).RenderActions(a, g, d, narrower)
 			})
 			ui.Show(func() bool {
@@ -771,6 +762,7 @@ func (a *app) statusbar() {
 			}
 			a.editorRegistry().paneFor(view.kind).RenderStatus(a, view.doc)
 		})
+		a.pluginStatusBarButtons()
 		a.statusNotifications()
 	})
 }

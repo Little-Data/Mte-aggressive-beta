@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"mte/internal/loc"
+	"mte/internal/plugins"
 )
 
 type lspInstallStatus uint8
@@ -32,6 +33,7 @@ type lspInstallPlan struct {
 	command    []string
 	status     lspInstallStatus
 	root       string
+	pluginID   string
 }
 
 func (p *lspInstallPlan) available() bool {
@@ -63,16 +65,24 @@ func resolveLSPInstallPlan(projectRoot, langID, configuredProgram string, env []
 	return resolveLSPInstallPlanForOS(projectRoot, langID, configuredProgram, env, runtime.GOOS)
 }
 
+func resolveLSPInstallPlanWithPlugins(projectRoot, langID, configuredProgram string, env []string, pluginServers []builtinLSPServer) *lspInstallPlan {
+	return resolveLSPInstallPlanForOSWithPlugins(projectRoot, langID, configuredProgram, env, runtime.GOOS, pluginServers)
+}
+
 func resolveLSPInstallPlanForOS(projectRoot, langID, configuredProgram string, env []string, goos string) *lspInstallPlan {
+	return resolveLSPInstallPlanForOSWithPlugins(projectRoot, langID, configuredProgram, env, goos, nil)
+}
+
+func resolveLSPInstallPlanForOSWithPlugins(projectRoot, langID, configuredProgram string, env []string, goos string, pluginServers []builtinLSPServer) *lspInstallPlan {
 	var servers []builtinLSPServer
 	if configuredProgram != "" {
 		if !strings.ContainsRune(configuredProgram, filepath.Separator) && !strings.ContainsRune(configuredProgram, '/') {
-			if srv, ok := builtinServerNamed(configuredProgram); ok {
+			if srv, ok := mergedServerNamed(configuredProgram, pluginServers); ok {
 				servers = append(servers, srv)
 			}
 		}
 	} else {
-		servers = builtinAutoServersForLanguage(langID)
+		servers = mergedAutoServersForLanguage(langID, pluginServers)
 	}
 	if len(servers) == 0 {
 		return nil
@@ -89,9 +99,14 @@ func resolveLSPInstallPlanForOS(projectRoot, langID, configuredProgram string, e
 			if !way.fitsOS(goos) {
 				continue
 			}
+			if srv.pluginID != "" {
+				if len(way.command) == 0 || plugins.ValidateProgramName(way.via) != nil || plugins.ValidateProgramName(way.command[0]) != nil {
+					continue
+				}
+			}
 			cmd := slices.Clone(way.command)
 			status := lspInstallMissingTool
-			if srv.name == tsServerProgram {
+			if srv.pluginID == "" && srv.name == tsServerProgram {
 				if isTS7Project {
 					status = lspInstallNeedsTypeScript
 				} else if !hasTSServer {
@@ -108,6 +123,7 @@ func resolveLSPInstallPlanForOS(projectRoot, langID, configuredProgram string, e
 				command:    cmd,
 				status:     status,
 				root:       projectRoot,
+				pluginID:   srv.pluginID,
 			})
 		}
 	}
@@ -125,6 +141,14 @@ func resolveLSPInstallPlanForOS(projectRoot, langID, configuredProgram string, e
 		if !checked {
 			_, found = findExecutableInPath(cand.via, env)
 			toolExists[cand.via] = found
+		}
+		if found && cand.pluginID != "" && len(cand.command) > 0 && cand.command[0] != cand.via {
+			cmdFound, cmdChecked := toolExists[cand.command[0]]
+			if !cmdChecked {
+				_, cmdFound = findExecutableInPath(cand.command[0], env)
+				toolExists[cand.command[0]] = cmdFound
+			}
+			found = cmdFound
 		}
 		if found {
 			cand.status = lspInstallAvailable
@@ -154,6 +178,28 @@ func (a *app) installLSP(plan *lspInstallPlan) {
 				Timeout:     12 * time.Second,
 			})
 		}
+		return
+	}
+	if plan.pluginID != "" {
+		if len(plan.command) == 0 || plugins.ValidateProgramName(plan.command[0]) != nil || plugins.ValidateProgramName(plan.via) != nil {
+			return
+		}
+		// Security boundary: plugin-contributed installWays can invoke arbitrary
+		// commands in $HOME, so enforce Workspace Trust before execution.
+		trustRoot := a.trustRootFor(plan.root)
+		if !a.isWorkspaceTrusted(trustRoot) {
+			a.notifyWarn("", loc.PluginsRestrictedWorkspace(a.pluginDisplayName(plan.pluginID)))
+			if trustRoot != "" {
+				a.promptWorkspaceTrust(trustRoot)
+			}
+			return
+		}
+	}
+	a.executeLSPInstallPlan(plan)
+}
+
+func (a *app) executeLSPInstallPlan(plan *lspInstallPlan) {
+	if a == nil || plan == nil || len(plan.command) == 0 {
 		return
 	}
 	home, _ := os.UserHomeDir()

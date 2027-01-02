@@ -4,7 +4,7 @@
 
 **基线**：本分支的导入点是上游 `a10d2af`「chore: update minimum Go version」。**生成合并补丁时用 `a10d2af` 作为 diff 左端**。
 
-> **合并记录**（仅保留最新一条，历史合并以 git 历史为准）：2027-01-01 已同步上游 `f9812b9..e8feb8d`（1 个提交：VS Code 文件图标主题与管理菜单对齐），49 个文件合入——其中 4 个与本分支重叠（app.go、preferences.go、windows.go、workbench.go）按本文件约定手工套用，loc 两文件手工合入并重新生成 `catalog_gen.go`；同批补入上游 `1dafc5b` PR 检查中的**格式（gofmt）、竞态（go test -race）、漏洞扫描（govulncheck）**三步骤（GitHub pr-check 与 .cnb.yml 的 PR 检查；官网构建校验及其余 CI 改动不采纳）。
+> **合并记录**（仅保留最新一条，历史合并以 git 历史为准）：2027-01-02 已同步上游 `e8feb8d..759698d`（10 个提交：插件系统、语言包、设置下拉框统一、文案精简、隐私政策/官网、CI 调整，以及本分支 5 项贡献经上游改进后的回流 `e460fdd`），约 130 个文件合入——插件系统（internal/plugins、internal/locpack 与 app 的插件/语言包/设置界面）按上游整体合入；与本分支重叠的文件（admin_titlebar_test.go、editor_minimap_test.go、keybindings_test.go、preferences.go、windows.go、windows_test.go、workbench.go、loc 两文件、catalog_gen.go）按本文件约定手工解决，loc 以「上游新文案 + 本分支品牌/CLI 命令名替换」合并并重新生成 `catalog_gen.go`；上游回流对本分支功能的改进一律采纳上游实现（系统标题 `syncTitles` 随语言切换同步所有大小窗口、「打开应用数据目录」改用 `mygo.Shell.OpenPath` 并隐藏无存储时的菜单项、选区滚动条标记改用上游 016/017 补丁并从本分支 019 中移除、osutil 的 reveal 文件删除）；`PRIVACY.md` 保留本分支品牌与中文版适配（正文与上游一致，仅去掉官网章节）；**不采纳** `.github/workflows/pr-check.yml` 与 `website/` 的改动（按第三节约定）。
 
 ## 合并上游的约定（必读）
 
@@ -32,7 +32,7 @@
 
 ## 二、用户数据隔离
 
-- `settings.Default()`：上游硬编码 `Join(UserConfigDir, "MTE")` → 改为 `Join(dir, mygo.App.Name())`（internal/settings/settings.go）。设置、键位、历史、会话存于 `AppData\Roaming\MTE(pre beta)`。
+- `settings.Default()`：上游硬编码 `Join(UserConfigDir, "MTE")` → 改为 `Join(dir, mygo.App.Name())`（internal/settings/settings.go）。设置、键位、历史、会话以及插件、语言包均存于 `AppData\Roaming\MTE(pre beta)`。
 - CLI 临时目录：`UserCacheDir/MTE/cli-tmp` → `UserCacheDir/<App.Name()>/cli-tmp`（internal/app/cli_temp.go）。
 - MyGo 的 PathUserData/PathCache/日志/单实例锁本就按 `App.Name()` 隔离，改名后自动独立，无须改动。
 - 早期 prebeta 写入 `Roaming\MTE` 的数据与原版混杂，**有意不迁移**。
@@ -58,7 +58,7 @@
 
 ## 四、MyGo 本地补丁（third_party/，升级 MyGo 时的雷区）
 
-机制：`mygo-patches.json` → `go run ./cmd/prepare-mygo` 把 `third_party/mygo-*.patch` 应用到 MyGo 源码副本（`.mygo/deps/`，go.work 指向它）。基线自带 001-012；**上游后来新增了同号的 013-015**（`windows-drag-image`、`layer-side-clamp`、`markdown-fence-autopair`，已随合并合入，清单中排在本分支补丁**之前**）——本分支与上游存在**同号不同文件**的补丁（两个 013/014/015），文件名不同、以清单顺序为准；其中**上游 013 与本分支 017 同改 `internal/windows/surface_drag.go`**，调整顺序或修改任一补丁时必须整体 `go run ./cmd/prepare-mygo -rebuild` 验证。**本分支新增**：
+机制：`mygo-patches.json` → `go run ./cmd/prepare-mygo` 把 `third_party/mygo-*.patch` 应用到 MyGo 源码副本（`.mygo/deps/`，go.work 指向它）。基线自带 001-012；**上游后来新增了同号的 013-015**（`windows-drag-image`、`layer-side-clamp`、`markdown-fence-autopair`，已随合并合入，清单中排在本分支补丁**之前**）；**上游后又新增 016/017**（`scrollbar-mark-colors`、`selection-scrollmarks`——来自本分支贡献并经上游优化：选区标记的缓存/大文件跳过/空白过滤/非重叠匹配等，已随合并合入，清单中排在本分支 019 **之后**，因为本分支 019 已移除这两部分）。本分支与上游存在**同号不同文件**的补丁（两个 013/014/015/016/017），文件名不同、以清单顺序为准；其中**上游 013 与本分支 017 同改 `internal/windows/surface_drag.go`**，调整顺序或修改任一补丁时必须整体 `go run ./cmd/prepare-mygo -rebuild` 验证。**本分支新增**：
 
 | 补丁 | 作用 | 改动文件 |
 |---|---|---|
@@ -68,9 +68,9 @@
 | 016-no-install-ps1 | Windows 构建不再生成 install.ps1 | cmd/mygo/build.go |
 | 017-drag-normal-cursor | 拖拽 Data 传输期间光标保持普通样式（修复被置为"不可用"） | internal/windows/surface_drag.go、surface_cursor_test.go |
 | 018-git-deletion-wedge | git 删除标记的楔形上半不渲染：`status` 的 4 分支不可达（`hunkAtNew` 不返回其后的 hunk），删除块上方行不画上半三角，只剩下半成小角 | ui/editor/gitdiff.go、gutter_test.go |
-| 019-scrollbars-minimap | 滚动条与缩略图与更改块操作：①轨道随拇指一起随指针显隐（caret 等标记恒显、且画在其它标记之下）；②`MinimapInset` 让内容/横向滚动/find 栏/粘滞标题/链接下划线让出右缘，缩略图叠在编辑器右缘内、滚动条在其右侧；③滚动条标记主选区的其它相同内容（VS Code 式，按查询与缓冲版本缓存），且查找/选区标记改为不透明色——半透明 `CurrentMatch` 在浅色轨道上会与背景融合难辨；④split 差异在两侧都放置后补跑一次 `prepare`——此前各侧 prepare 早于对侧获得宽度，wrap 测不出导致对齐 spacer 漏算（`TestDiffFillerFollowsABrokenLine` 失败）；⑤`BarsHovered` 让指针停在覆盖编辑器的缩略图上时滚动条不再隐藏（App 由缩略图自身 hover 设置）；⑥缩略图左缘 `barWidth` 一条带（垂直滚动条搬走前所在）忽略按压——按住拖动既不滚动缩略图也不达旧滚动条行为，缩略图主体的拖动滚动保持不变；⑦更改块操作双侧放置——暂存保持查看器右缘原位，还原（`DiffHunkActions.Side`）落在旧侧右缘，`leftX` 约束保证两按钮不重叠，`DefaultHunkActions` 按 Side 分发 Revert/Keep；⑧`activeHunk` 对删除 filler 的悬停行向上归属到该删除（filler 行无 new 文本行时按钮才显示）；⑨`clearOfText` 找不到不盖文字的行时**不放置**按钮而非落在文字上 | ui/editor/editor.go、state.go、paint.go、input.go、diffview.go、diffmount.go、diffparts.go、sticky.go、minimap.go、parts.go、editor_test.go、scrollmarks_test.go、diffparts_test.go |
+| 019-scrollbars-minimap | 滚动条与缩略图与更改块操作：①轨道随拇指一起随指针显隐（caret 等标记恒显、且画在其它标记之下）；②`MinimapInset` 让内容/横向滚动/find 栏/粘滞标题/链接下划线让出右缘，缩略图叠在编辑器右缘内、滚动条在其右侧；③split 差异在两侧都放置后补跑一次 `prepare`——此前各侧 prepare 早于对侧获得宽度，wrap 测不出导致对齐 spacer 漏算（`TestDiffFillerFollowsABrokenLine` 失败）；④`BarsHovered` 让指针停在覆盖编辑器的缩略图上时滚动条不再隐藏（App 由缩略图自身 hover 设置）；⑤缩略图左缘 `barWidth` 一条带（垂直滚动条搬走前所在）忽略按压——按住拖动既不滚动缩略图也不达旧滚动条行为，缩略图主体的拖动滚动保持不变；⑥更改块操作双侧放置——暂存保持查看器右缘原位，还原（`DiffHunkActions.Side`）落在旧侧右缘，`leftX` 约束保证两按钮不重叠，`DefaultHunkActions` 按 Side 分发 Revert/Keep；⑦`activeHunk` 对删除 filler 的悬停行向上归属到该删除（filler 行无 new 文本行时按钮才显示）；⑧`clearOfText` 找不到不盖文字的行时**不放置**按钮而非落在文字上。**选区滚动条标记与不透明查找/选区标记已移至上游 016/017 补丁**（本补丁不再包含，勿重复加入） | ui/editor/editor.go、state.go、paint.go、input.go、diffview.go、diffmount.go、diffparts.go、sticky.go、minimap.go、parts.go、editor_test.go、scrollmarks_test.go、diffparts_test.go |
 
-**升级 MyGo 版本时**：更新 mygo-patches.json 的 `version`/`sum`；001-012 及上游 013-015 若上游同名文件更新则合并；本分支 013-017 需按新版源码重新套用（对照上表改动点），然后 `go run ./cmd/prepare-mygo -rebuild` 并跑一次构建冒烟。
+**升级 MyGo 版本时**：更新 mygo-patches.json 的 `version`/`sum`；001-012 及上游 013-017 若上游同名文件更新则合并；本分支 013-019 需按新版源码重新套用（对照上表改动点），然后 `go run ./cmd/prepare-mygo -rebuild` 并跑一次构建冒烟。
 
 ## 五、更新器与更新仓库
 
@@ -82,6 +82,7 @@
 
 - mygo.json `version` 可为 `MAJOR.MINOR.PATCH` 或 `dev.*` 形态；**构建版本以 CHANGELOG 最新 `## dev.*` 章节为权威来源**：tag = 章节名 + 构建提交前 7 位（如 `dev.202701010621.b514036`——日期时间取自章节名，不再取系统日期），Release 说明由 `section_of` 从 tag 去尾段回退命中该章节；发布后把完整 tag 写回 mygo.json——仓库 version 记录最近一次 dev 构建。相关校验正则为 `dev\.[0-9]{8,14}(\.[0-9a-f]{7})?`（章节名 8~14 位、可带 7 位提交后缀）。
 - CHANGELOG.md：新章节在前，`## <version> - YYYY-MM-DD`，正文只用三级标题 `### 新增`、`### 变更`、`### 修复`、`### 其它`；**非软件代码的更改（工作流、文档、流程、补丁管理等）归入 `### 其它`**；手工 dev 章节是 Release 说明的来源之一。**合并上游时：新建手写 dev 章节（如 `dev.202612312213`）置于文件最前，上游带来的条目收录其中并以「（上游）」前缀标记（例：`- （上游）以管理员权限运行时在标题栏显示提示`），本分支独有改动也全部写入该章节，不再单列上游版本章节**。
+- **品牌变更不写入更新日志（CHANGELOG）**：应用名/命令名/标识等品牌适配（如 `MTE`→`MTE(pre beta)`、`mte`→`mte-prebeta`、`MTE[管理员]`→`MTE(pre beta)[管理员]` 等文案或标识调整）属于本分支内部适配，不写进任何 CHANGELOG 章节（含合并上游时的新建 dev 章节）。
 - 校验命令：`go run ./.github/scripts/releasenotes -version <version>`。
 
 ## 七、有意保持与上游一致的部分（合并时勿"顺手修改"）

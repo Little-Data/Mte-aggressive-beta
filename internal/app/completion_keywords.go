@@ -16,6 +16,20 @@ func languageKeywords(lang *editor.Language) []string {
 	return completionKeywords[lang.Name]
 }
 
+func languageKeywordsWithExtra(lang *editor.Language, extra []string) []string {
+	base := languageKeywords(lang)
+	if len(extra) == 0 {
+		return base
+	}
+	if len(base) == 0 {
+		return extra
+	}
+	out := make([]string, 0, len(base)+len(extra))
+	out = append(out, base...)
+	out = append(out, extra...)
+	return out
+}
+
 const (
 	jsKeywords = `as async await break case catch class const continue debugger default delete do else export
 		extends false finally for from function get if import in instanceof let new null of return set static

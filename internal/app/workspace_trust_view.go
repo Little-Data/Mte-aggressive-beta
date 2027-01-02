@@ -92,7 +92,7 @@ func (a *app) workspaceTrustPage(_ *editorGroup, d *document) {
 
 func (a *app) workspaceTrustHero(st workspaceTrustViewState, match settings.WorkspaceTrustMatch) {
 	hasRoot := st.root != ""
-	title, subtitle := loc.WorkspaceTrustHeaderNoFolder(), loc.WorkspaceTrustHeaderNoFolderSubtitle()
+	title, subtitle := loc.WorkspaceTrustTabTitle(), loc.WorkspaceTrustHeaderNoFolderSubtitle()
 	iconColor := func() s.Color { return a.theme.sig.Get().link }
 	switch {
 	case !st.enabled:
@@ -140,12 +140,14 @@ func (a *app) workspaceTrustCards(st workspaceTrustViewState, match settings.Wor
 	trustedFeatures := []string{
 		loc.WorkspaceTrustFeatureLspAllowed(),
 		loc.WorkspaceTrustFeatureFormatterAllowed(),
+		loc.WorkspaceTrustFeaturePluginsAllowed(),
 		loc.WorkspaceTrustFeatureGitAllowed(),
 		loc.WorkspaceTrustFeatureMarkdownAllowed(),
 	}
 	restrictedFeatures := []string{
 		loc.WorkspaceTrustFeatureLspBlocked(),
 		loc.WorkspaceTrustFeatureFormatterBlocked(),
+		loc.WorkspaceTrustFeaturePluginsBlocked(),
 		loc.WorkspaceTrustFeatureGitBlocked(),
 		loc.WorkspaceTrustFeatureMarkdownBlocked(),
 	}
@@ -232,7 +234,7 @@ func (a *app) workspaceTrustFolderList(
 			// Header row
 			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(28), s.PaddingX(10), s.Gap(12)).Children(func() {
 				ui.Text(loc.WorkspaceTrustColHost()).Style(trustHostColWidth, s.FontSize(12), s.FontWeight(s.Semibold), a.fg(tpBright))
-				ui.Text(loc.WorkspaceTrustColPath()).Style(flex, s.FontSize(12), s.FontWeight(s.Semibold), a.fg(tpBright))
+				ui.Text(loc.GitSortOrderPath()).Style(flex, s.FontSize(12), s.FontWeight(s.Semibold), a.fg(tpBright))
 				ui.Box().Style(s.Width(80), s.NoShrink(true))
 			})
 
@@ -401,7 +403,7 @@ func (a *app) workspaceTrustRestrictedList(policy settings.WorkspaceTrustPolicy,
 		ui.Column().Style(s.Width(s.Fill), s.NoShrink(true)).Children(func() {
 			ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(28), s.PaddingX(10), s.Gap(12)).Children(func() {
 				ui.Text(loc.WorkspaceTrustColHost()).Style(trustHostColWidth, s.FontSize(12), s.FontWeight(s.Semibold), a.fg(tpBright))
-				ui.Text(loc.WorkspaceTrustColPath()).Style(flex, s.FontSize(12), s.FontWeight(s.Semibold), a.fg(tpBright))
+				ui.Text(loc.GitSortOrderPath()).Style(flex, s.FontSize(12), s.FontWeight(s.Semibold), a.fg(tpBright))
 				ui.Box().Style(s.Width(80), s.NoShrink(true))
 			})
 

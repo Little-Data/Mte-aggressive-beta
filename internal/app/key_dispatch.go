@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,15 +16,15 @@ import (
 func workbenchKeySpecs() []keySpec {
 	var list []keySpec
 	add := func(group, id, title, aliases string, keys ...hotkey) {
-		when := loc.KeyWorkbench()
+		when := loc.Workbench()
 		if strings.HasPrefix(id, "terminal.") {
-			when = loc.KeyTerminal()
+			when = loc.Terminal()
 		}
 		list = append(list, keySpec{id: id, group: group, title: title, aliases: aliases, when: when, defaults: keys})
 	}
 	add(loc.CmdPreferences(), "workbench.keys", loc.KeyboardShortcuts(), "keyboard shortcuts keybindings", hotkey{
 		first: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyK}, second: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyS}})
-	add(loc.CmdPreferences(), "workbench.settings", loc.AppSettings(), "open settings preferences", keyOf(ui.Cmd, ui.KeyComma))
+	add(loc.CmdPreferences(), "workbench.settings", loc.Settings(), "open settings preferences", keyOf(ui.Cmd, ui.KeyComma))
 	add(loc.File(), "workbench.save", loc.Save(), "save", keyOf(ui.Cmd, ui.KeyS))
 	add(loc.File(), "workbench.openFile", loc.OpenFileMenu(), "open file", keyOf(ui.Cmd, ui.KeyO))
 	add(loc.File(), "workbench.openFolder", loc.OpenFolderMenu(), "open folder workspace", keyOf(ui.Cmd|ui.Shift, ui.KeyO))
@@ -190,6 +191,10 @@ func (a *app) runWorkbench(id string) {
 			}
 		}
 	default:
+		if strings.HasPrefix(id, "plugin.") {
+			a.runPluginCommandByFullID(id)
+			return
+		}
 		if run := a.fileAndNavigationAction(id, a.current()); run != nil {
 			run()
 		}
@@ -198,11 +203,20 @@ func (a *app) runWorkbench(id string) {
 
 func (k *keymapState) indexBindings() {
 	k.global = make(map[hotkey]string)
+	k.pluginGlobal = make(map[hotkey][]string)
+	k.pluginGlobalPrefixes = make(map[ui.KeyShortcut][]string)
 	k.globalPrefixes = make(map[ui.KeyShortcut]bool)
 	k.editorPrefixes = make(map[ui.KeyShortcut]bool)
 	k.chords = make(map[hotkey]editor.Command)
+	// Built-in bindings (across workbench, editor, find, terminal, explorer, etc.)
+	// always take precedence over plugin defaults.
+	var builtinKeys []hotkey
 	for id, keys := range k.current {
+		if strings.HasPrefix(id, "plugin.") {
+			continue
+		}
 		for _, h := range keys {
+			builtinKeys = append(builtinKeys, h)
 			if strings.HasPrefix(id, "workbench.") {
 				k.global[h] = id
 				if !h.second.IsZero() {
@@ -221,7 +235,88 @@ func (k *keymapState) indexBindings() {
 			}
 		}
 	}
+	// Resolve each plugin command's desired bindings from user overrides (if any)
+	// or manifest defaults, then filter out shadowed strokes (conflicts with a
+	// built-in binding or an incompatible plugin chord prefix) so k.current,
+	// Command Palette hints, Keyboard Shortcuts UI, and keyConflict all stay
+	// strictly consistent with what actually dispatches.
+	pluginIDs := make([]string, 0, len(k.pluginSpecs))
+	for _, spec := range k.pluginSpecs {
+		desired := spec.defaults
+		if k.loadErr == nil {
+			if names, ok := k.overrides[spec.id]; ok && names != nil {
+				list := make([]hotkey, 0, len(names))
+				valid := true
+				for _, name := range names {
+					h, parsed := parseHotkey(name)
+					if !parsed || !validBinding(spec.id, h) {
+						valid = false
+						break
+					}
+					list = append(list, h)
+				}
+				if valid {
+					desired = list
+				}
+			}
+		}
+		k.current[spec.id] = desired
+		pluginIDs = append(pluginIDs, spec.id)
+	}
+	slices.Sort(pluginIDs)
+	conflictsBuiltin := func(h hotkey) bool {
+		for _, bh := range builtinKeys {
+			if bh.conflicts(h) {
+				return true
+			}
+		}
+		return false
+	}
+	conflictsPluginChord := func(h hotkey) bool {
+		for ph := range k.pluginGlobal {
+			if ph != h && ph.conflicts(h) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, id := range pluginIDs {
+		desired := k.current[id]
+		effective := make([]hotkey, 0, len(desired))
+		for _, h := range desired {
+			if conflictsBuiltin(h) || conflictsPluginChord(h) {
+				continue
+			}
+			if _, exists := k.global[h]; !exists {
+				k.global[h] = id
+			} else if !strings.HasPrefix(k.global[h], "plugin.") {
+				continue
+			}
+			effective = append(effective, h)
+			if !slices.Contains(k.pluginGlobal[h], id) {
+				k.pluginGlobal[h] = append(k.pluginGlobal[h], id)
+			}
+			if !h.second.IsZero() && !k.globalPrefixes[h.first] && !k.editorPrefixes[h.first] {
+				if !slices.Contains(k.pluginGlobalPrefixes[h.first], id) {
+					k.pluginGlobalPrefixes[h.first] = append(k.pluginGlobalPrefixes[h.first], id)
+				}
+			}
+		}
+		k.current[id] = effective
+	}
 	k.indexEditorKeys()
+}
+
+func (a *app) hasMatchingPluginChordPrefix(stroke ui.KeyShortcut) bool {
+	if a == nil || a.keys == nil {
+		return false
+	}
+	ids := a.keys.pluginGlobalPrefixes[stroke]
+	if len(ids) == 0 {
+		return false
+	}
+	_, _, ok := a.matchPluginCommandForKey(ids)
+	return ok
 }
 
 func (a *app) bindWindowShortcuts() {
@@ -351,6 +446,19 @@ func (a *app) scopedKey(e ui.KeyEvent, actions map[string]func()) bool {
 		}
 	}
 	if id, ok := k.global[h]; ok && a.canRunWorkbench(id) {
+		if strings.HasPrefix(id, "plugin.") {
+			candidates := k.pluginGlobal[h]
+			if len(candidates) == 0 {
+				candidates = []string{id}
+			}
+			if p, cmd, matched := a.matchPluginCommandForKey(candidates); matched {
+				if !e.Repeat {
+					a.runPluginCommand(p, cmd, "")
+				}
+				return true
+			}
+			return !prefix.IsZero()
+		}
 		if !e.Repeat {
 			a.runWorkbench(id)
 		}
@@ -359,7 +467,7 @@ func (a *app) scopedKey(e ui.KeyEvent, actions map[string]func()) bool {
 	if !prefix.IsZero() {
 		return true
 	}
-	if starts || k.globalPrefixes[stroke] && a.workbenchReady(false) {
+	if starts || (k.globalPrefixes[stroke] || a.hasMatchingPluginChordPrefix(stroke)) && a.workbenchReady(false) {
 		if !e.Repeat {
 			a.startChord(stroke)
 		}
@@ -407,7 +515,7 @@ func (a *app) editorChord(e ui.KeyEvent) bool {
 	if _, bound := k.global[hotkey{first: stroke}]; bound {
 		return a.scopedKey(e, nil)
 	}
-	if k.editorPrefixes[stroke] && a.canRunMenu(false) {
+	if (k.editorPrefixes[stroke] || a.hasMatchingPluginChordPrefix(stroke)) && a.canRunMenu(false) {
 		if !e.Repeat {
 			a.startChord(stroke)
 		}

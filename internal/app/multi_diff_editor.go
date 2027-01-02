@@ -378,7 +378,7 @@ func (a *app) multiDiffActions(g *editorGroup, d *document, narrower func(float3
 	})
 	iconButton(diffSpaceIcon, loc.SearchPreviewSpaces(), toggleSpaces).Checked(f.ignoreWhitespace).Style(s.Checked(s.Background(s.Palette.Selection))).Hidden(compact)
 	iconButton(diffFoldIcon, loc.SearchPreviewFold(), toggleFold).Checked(md.hideUnchanged).Style(s.Checked(s.Background(s.Palette.Selection))).Hidden(compact)
-	ui.ButtonBase().Style(tool).Label(loc.SearchPreviewMore()).Tooltip(loc.SearchPreviewMore()).Menu(func(m *ui.Menu) {
+	ui.ButtonBase().Style(tool).Label(loc.GitMore()).Tooltip(loc.GitMore()).Menu(func(m *ui.Menu) {
 		a.stylePopupMenu(m)
 		m.Submenu(loc.SearchPreviewLayout(), func(sub *ui.Menu) {
 			a.stylePopupMenu(sub)

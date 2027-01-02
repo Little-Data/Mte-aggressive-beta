@@ -28,11 +28,11 @@ func TestOpenWithAndConfigureDefaultEditor(t *testing.T) {
 	// 1. Open With from explorer context menu.
 	explorerMenu(t, tt, "CHANGELOG.md")
 	chooseExplorerItem(t, tt, loc.FilesOpenWith())
-	until(t, tt, func() bool { return tt.HasText(loc.EditorMarkdownPreviewName()) })
-	if !tt.HasText(loc.EditorTextName()) || !tt.HasText(loc.EditorConfigureDefaultFor("*.md")) {
+	until(t, tt, func() bool { return tt.HasText(loc.FilesMarkdownPreview()) })
+	if !tt.HasText(loc.TextEditor()) || !tt.HasText(loc.EditorConfigureDefaultFor("*.md")) {
 		t.Fatalf("unexpected Open With picker choices: %q", tt.Texts())
 	}
-	click(t, tt, loc.EditorMarkdownPreviewName())
+	click(t, tt, loc.FilesMarkdownPreview())
 	until(t, tt, func() bool { return a.current() != nil && a.current().peekKind() == editorMarkdownPreview })
 	if !tt.HasExactText("更新日志") || !tt.HasExactText(loc.FilesMarkdownPreview()) {
 		t.Fatalf("expected Markdown preview after Open With: %q", tt.Texts())
@@ -50,7 +50,7 @@ func TestOpenWithAndConfigureDefaultEditor(t *testing.T) {
 	until(t, tt, func() bool {
 		return a.picker.Peek() != nil && a.picker.Peek().title == loc.EditorSelectDefaultFor("*.md")
 	})
-	click(t, tt, loc.EditorMarkdownPreviewName())
+	click(t, tt, loc.FilesMarkdownPreview())
 	until(t, tt, func() bool { return a.picker.Peek() == nil })
 
 	if got := a.effectiveEditorAssociations()["*.md"]; got != string(editorMarkdownPreview) {
@@ -66,8 +66,8 @@ func TestOpenWithAndConfigureDefaultEditor(t *testing.T) {
 
 	// 4. Switch back to Text Editor via Reopen Editor With.
 	a.pickEditorForTab(a.current())
-	until(t, tt, func() bool { return tt.HasText(loc.EditorTextName()) })
-	click(t, tt, loc.EditorTextName())
+	until(t, tt, func() bool { return tt.HasText(loc.TextEditor()) })
+	click(t, tt, loc.TextEditor())
 	until(t, tt, func() bool { return a.current().peekKind() == editorText })
 	if !a.current().edit.Focused() {
 		t.Fatal("reopening as text editor should focus the text editor")
@@ -97,8 +97,8 @@ func TestBinaryNoticeAndOpenAnyway(t *testing.T) {
 
 	// 2. Clicking "Open Anyway" opens the editor picker; choosing Text Editor forces a read-only lossy open.
 	click(t, tt, loc.EditorOpenAnyway())
-	until(t, tt, func() bool { return a.picker.Peek() != nil && tt.HasText(loc.EditorTextName()) })
-	click(t, tt, loc.EditorTextName())
+	until(t, tt, func() bool { return a.picker.Peek() != nil && tt.HasText(loc.TextEditor()) })
+	click(t, tt, loc.TextEditor())
 	until(t, tt, func() bool { return a.current() != nil && a.current().peekKind() == editorText })
 	d := a.current()
 	if !d.forcedBinary || d.edit == nil || !d.edit.ReadOnly || d.canSave() {
@@ -116,14 +116,14 @@ func TestBinaryNoticeAndOpenAnyway(t *testing.T) {
 	// and clicking "Open Anyway" -> "Image Preview" restores the image preview.
 	explorerMenu(t, tt, "apple-touch-icon.png")
 	chooseExplorerItem(t, tt, loc.FilesOpenWith())
-	until(t, tt, func() bool { return tt.HasText(loc.EditorImagePreviewName()) && tt.HasText(loc.EditorTextName()) })
-	click(t, tt, loc.EditorTextName())
+	until(t, tt, func() bool { return tt.HasText(loc.FilesImagePreview()) && tt.HasText(loc.TextEditor()) })
+	click(t, tt, loc.TextEditor())
 	until(t, tt, func() bool {
 		return a.current() != nil && a.current().title() == "apple-touch-icon.png" && a.current().peekKind() == editorBinaryNotice
 	})
 	click(t, tt, loc.EditorOpenAnyway())
-	until(t, tt, func() bool { return tt.HasText(loc.EditorImagePreviewName()) })
-	click(t, tt, loc.EditorImagePreviewName())
+	until(t, tt, func() bool { return tt.HasText(loc.FilesImagePreview()) })
+	click(t, tt, loc.FilesImagePreview())
 	until(t, tt, func() bool { return a.current().peekKind() == editorImagePreview && a.current().image != nil })
 	if a.current().image.width != 64 || a.current().image.height != 64 {
 		t.Fatalf("expected restored 64x64 image, got %dx%d", a.current().image.width, a.current().image.height)
@@ -144,8 +144,8 @@ func TestSVGUnifiedImagePreviewAndSharedBuffer(t *testing.T) {
 
 	// Reopen via picker as Text Editor -> edit -> switch back to Image Preview without losing edits or undo.
 	c.Post(func() { a.pickEditorForTab(d) })
-	until(t, tt, func() bool { return tt.HasText(loc.EditorImagePreviewName()) && tt.HasText(loc.EditorTextName()) })
-	click(t, tt, loc.EditorTextName())
+	until(t, tt, func() bool { return tt.HasText(loc.FilesImagePreview()) && tt.HasText(loc.TextEditor()) })
+	click(t, tt, loc.TextEditor())
 	until(t, tt, func() bool { return d.peekKind() == editorText })
 	tt.Type("<!-- edit -->")
 	if !d.modified() {
@@ -174,9 +174,9 @@ func TestEditorAssociationsSettingsUI(t *testing.T) {
 	c.Post(func() { a.openSettingsAt(editorAssociations) })
 	until(t, tt, func() bool { return tt.HasText(loc.EditorAssociationAdd()) })
 	click(t, tt, loc.EditorAssociationAdd())
-	until(t, tt, func() bool { return tt.HasText(loc.ExcludeApply()) })
+	until(t, tt, func() bool { return tt.HasText(loc.QuickPickConfirm()) })
 	tt.Type("*.md")
-	click(t, tt, loc.ExcludeApply())
+	click(t, tt, loc.QuickPickConfirm())
 	until(t, tt, func() bool { return a.effectiveEditorAssociations()["*.md"] == string(editorText) })
 	if !tt.HasExactText("*.md") {
 		t.Fatalf("added association pattern not displayed: %q", tt.Texts())
@@ -212,13 +212,13 @@ func TestSettingsEditorAssociationExtensionShorthandAndLiveApply(t *testing.T) {
 	click(t, tt, loc.SettingsWorkbenchEditor())
 	until(t, tt, func() bool { return tt.HasText(loc.EditorAssociationAdd()) })
 	click(t, tt, loc.EditorAssociationAdd())
-	until(t, tt, func() bool { return tt.HasText(loc.ExcludeApply()) })
+	until(t, tt, func() bool { return tt.HasText(loc.QuickPickConfirm()) })
 
 	tt.Type(".md")
-	click(t, tt, loc.EditorAssociationEditor())
-	until(t, tt, func() bool { return tt.HasText(loc.EditorMarkdownPreviewName()) })
-	click(t, tt, loc.EditorMarkdownPreviewName())
-	click(t, tt, loc.ExcludeApply())
+	click(t, tt, loc.CmdEditor())
+	until(t, tt, func() bool { return tt.HasText(loc.FilesMarkdownPreview()) })
+	click(t, tt, loc.FilesMarkdownPreview())
+	click(t, tt, loc.QuickPickConfirm())
 	until(t, tt, func() bool { return a.effectiveEditorAssociations()[".md"] == string(editorMarkdownPreview) })
 
 	// Already-open clean README.md tab should immediately reflect the new default,
@@ -231,18 +231,18 @@ func TestSettingsEditorAssociationExtensionShorthandAndLiveApply(t *testing.T) {
 	}
 
 	// Inline dropdown on the saved row can change the editor directly.
-	click(t, tt, loc.EditorAssociationEditor()+" .md")
-	until(t, tt, func() bool { return tt.HasText(loc.EditorTextName()) })
-	click(t, tt, loc.EditorTextName())
+	click(t, tt, loc.CmdEditor()+" .md")
+	until(t, tt, func() bool { return tt.HasText(loc.TextEditor()) })
+	click(t, tt, loc.TextEditor())
 	until(t, tt, func() bool { return a.effectiveEditorAssociations()[".md"] == string(editorText) })
 	if readme.peekKind() != editorText {
 		t.Fatalf("inline dropdown change did not update clean README.md back to text: got %q", readme.peekKind())
 	}
 
 	// Switch back to Markdown Preview via inline dropdown, close Settings, and open CHANGELOG.md.
-	click(t, tt, loc.EditorAssociationEditor()+" .md")
-	until(t, tt, func() bool { return tt.HasText(loc.EditorMarkdownPreviewName()) })
-	click(t, tt, loc.EditorMarkdownPreviewName())
+	click(t, tt, loc.CmdEditor()+" .md")
+	until(t, tt, func() bool { return tt.HasText(loc.FilesMarkdownPreview()) })
+	click(t, tt, loc.FilesMarkdownPreview())
 	until(t, tt, func() bool { return a.effectiveEditorAssociations()[".md"] == string(editorMarkdownPreview) })
 	tt.Key(0, ui.KeyEscape)
 	until(t, tt, func() bool { return !a.prefs.open.Peek() })
@@ -396,8 +396,8 @@ func TestCustomInjectedBinaryEditor(t *testing.T) {
 
 	// 2. Reopen Editor With lists the custom editor and allows switching to Text Editor (binary notice) and back.
 	c.Post(func() { a.pickEditorForTab(a.current()) })
-	until(t, tt, func() bool { return tt.HasText("Hex Editor") && tt.HasText(loc.EditorTextName()) })
-	click(t, tt, loc.EditorTextName())
+	until(t, tt, func() bool { return tt.HasText("Hex Editor") && tt.HasText(loc.TextEditor()) })
+	click(t, tt, loc.TextEditor())
 	until(t, tt, func() bool { return a.current().peekKind() == editorBinaryNotice })
 	click(t, tt, loc.EditorOpenAnyway())
 	until(t, tt, func() bool { return tt.HasText("Hex Editor") })
