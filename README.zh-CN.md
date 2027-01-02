@@ -68,7 +68,7 @@ go run .              # 恢复上次的工作区
 
 ## 构建与测试
 
-MTE(pre beta) 支持 macOS 13 及以上、Windows 10/11 和 Linux（GTK 4.14 及以上）。三个平台均支持 x64 和 ARM64。[go.mod](go.mod) 已固定 MyGo 命令行工具版本，构建产物位于 `build/`。
+MTE(pre beta) 支持 macOS 13 及以上、Windows 10/11 和 Linux（GTK 4.6 及以上）。三个平台均支持 x64 和 ARM64。[go.mod](go.mod) 已固定 MyGo 命令行工具版本，构建产物位于 `build/`。
 
 ```sh
 go tool mygo build -skip-dmg -skip-installer  # 构建当前系统和架构的应用

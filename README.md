@@ -69,7 +69,7 @@ go run .              # Restore the last workspace
 
 ## Build and test
 
-MTE(pre beta) supports macOS 13+, Windows 10/11, and Linux with GTK 4.14+ on x64 and ARM64. [go.mod](go.mod) pins the MyGo CLI. Build output goes to `build/`.
+MTE(pre beta) supports macOS 13+, Windows 10/11, and Linux with GTK 4.6+ on x64 and ARM64. [go.mod](go.mod) pins the MyGo CLI. Build output goes to `build/`.
 
 ```sh
 go tool mygo build -skip-dmg -skip-installer  # Build for the current system
