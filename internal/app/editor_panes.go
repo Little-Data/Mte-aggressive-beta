@@ -521,8 +521,12 @@ func (binaryNoticePane) Mount(a *app, g *editorGroup, d *document) {
 		icon(confirmWarningIcon, 44).Style(s.TextColor(func() s.Color { return a.theme.sig.Get().amber }))
 		ui.Text(loc.EditorBinaryNotice()).Style(s.FontSize(14), s.LineHeight(1.5), s.TextAlign(s.Center),
 			s.MaxWidth(480), s.TextColor(ink))
-		ui.PrimaryButton(loc.EditorOpenAnyway()).Style(s.Height(30), s.PaddingX(16), s.Radius(4)).
-			OnClick(func() { a.openBinaryNoticeAnyway(d) })
+		ui.Row().Style(fixedRow, s.Gap(10)).Children(func() {
+			ui.PrimaryButton(loc.EditorOpenWithHex()).Style(s.Height(30), s.PaddingX(16), s.Radius(4)).
+				OnClick(func() { a.reopenTabWithEditor(d, editorHex, false) })
+			ui.Button(loc.EditorOpenAnyway()).Style(s.Height(30), s.PaddingX(16), s.Radius(4)).
+				OnClick(func() { a.openBinaryNoticeAnyway(d) })
+		})
 	})
 	if a.tabs.active.Peek() == g {
 		g.body.Focus()

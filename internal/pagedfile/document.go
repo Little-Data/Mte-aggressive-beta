@@ -236,6 +236,9 @@ func (d *Document) Close() error { return d.store.Close() }
 // Path returns the filesystem path for file-backed documents, or "".
 func (d *Document) Path() string { return d.store.Path() }
 
+// SetPath updates the backing Store path after a rename/move on disk.
+func (d *Document) SetPath(newPath string) error { return d.store.SetPath(newPath) }
+
 // Store returns the underlying paged Store.
 func (d *Document) Store() *Store { return d.store }
 

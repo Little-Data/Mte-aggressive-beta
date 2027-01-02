@@ -19689,3 +19689,1287 @@ func GitRevertHunk() string {
 func (msgs Messages) GitRevertHunk() string {
 	return Catalog.Format(msgs.locale, "gitRevertHunk", nil)
 }
+
+// EditorHexName says "十六进制编辑器"
+// in the language the app shows.
+func EditorHexName() string {
+	return Catalog.Say("editorHexName", nil)
+}
+
+// EditorHexName says "十六进制编辑器"
+// in the language of msgs.
+func (msgs Messages) EditorHexName() string {
+	return Catalog.Format(msgs.locale, "editorHexName", nil)
+}
+
+// EditorOpenWithHex says "用十六进制编辑器打开"
+// in the language the app shows.
+func EditorOpenWithHex() string {
+	return Catalog.Say("editorOpenWithHex", nil)
+}
+
+// EditorOpenWithHex says "用十六进制编辑器打开"
+// in the language of msgs.
+func (msgs Messages) EditorOpenWithHex() string {
+	return Catalog.Format(msgs.locale, "editorOpenWithHex", nil)
+}
+
+// HexOffset says "偏移"
+// in the language the app shows.
+func HexOffset() string {
+	return Catalog.Say("hexOffset", nil)
+}
+
+// HexOffset says "偏移"
+// in the language of msgs.
+func (msgs Messages) HexOffset() string {
+	return Catalog.Format(msgs.locale, "hexOffset", nil)
+}
+
+// HexDecodedText says "ASCII 文本"
+// in the language the app shows.
+func HexDecodedText() string {
+	return Catalog.Say("hexDecodedText", nil)
+}
+
+// HexDecodedText says "ASCII 文本"
+// in the language of msgs.
+func (msgs Messages) HexDecodedText() string {
+	return Catalog.Format(msgs.locale, "hexDecodedText", nil)
+}
+
+// HexStatusOffset says "偏移: 0x{hex} ({dec})"
+// in the language the app shows.
+func HexStatusOffset(hex string, dec string) string {
+	return Catalog.Say("hexStatusOffset", map[string]any{"hex": hex, "dec": dec})
+}
+
+// HexStatusOffset says "偏移: 0x{hex} ({dec})"
+// in the language of msgs.
+func (msgs Messages) HexStatusOffset(hex string, dec string) string {
+	return Catalog.Format(msgs.locale, "hexStatusOffset", map[string]any{"hex": hex, "dec": dec})
+}
+
+// HexStatusSelection says "已选 {count} 字节 (0x{start}–0x{end})"
+// in the language the app shows.
+func HexStatusSelection(count string, start string, end string) string {
+	return Catalog.Say("hexStatusSelection", map[string]any{"count": count, "start": start, "end": end})
+}
+
+// HexStatusSelection says "已选 {count} 字节 (0x{start}–0x{end})"
+// in the language of msgs.
+func (msgs Messages) HexStatusSelection(count string, start string, end string) string {
+	return Catalog.Format(msgs.locale, "hexStatusSelection", map[string]any{"count": count, "start": start, "end": end})
+}
+
+// HexStatusEmpty says "空文件"
+// in the language the app shows.
+func HexStatusEmpty() string {
+	return Catalog.Say("hexStatusEmpty", nil)
+}
+
+// HexStatusEmpty says "空文件"
+// in the language of msgs.
+func (msgs Messages) HexStatusEmpty() string {
+	return Catalog.Format(msgs.locale, "hexStatusEmpty", nil)
+}
+
+// HexModeOverwrite says "覆写"
+// in the language the app shows.
+func HexModeOverwrite() string {
+	return Catalog.Say("hexModeOverwrite", nil)
+}
+
+// HexModeOverwrite says "覆写"
+// in the language of msgs.
+func (msgs Messages) HexModeOverwrite() string {
+	return Catalog.Format(msgs.locale, "hexModeOverwrite", nil)
+}
+
+// HexModeInsert says "插入"
+// in the language the app shows.
+func HexModeInsert() string {
+	return Catalog.Say("hexModeInsert", nil)
+}
+
+// HexModeInsert says "插入"
+// in the language of msgs.
+func (msgs Messages) HexModeInsert() string {
+	return Catalog.Format(msgs.locale, "hexModeInsert", nil)
+}
+
+// HexModeToggleTooltip says "切换覆写/插入模式 (Insert)"
+// in the language the app shows.
+func HexModeToggleTooltip() string {
+	return Catalog.Say("hexModeToggleTooltip", nil)
+}
+
+// HexModeToggleTooltip says "切换覆写/插入模式 (Insert)"
+// in the language of msgs.
+func (msgs Messages) HexModeToggleTooltip() string {
+	return Catalog.Format(msgs.locale, "hexModeToggleTooltip", nil)
+}
+
+// HexBytesPerRow says "{count} 字节/行"
+// in the language the app shows.
+func HexBytesPerRow(count string) string {
+	return Catalog.Say("hexBytesPerRow", map[string]any{"count": count})
+}
+
+// HexBytesPerRow says "{count} 字节/行"
+// in the language of msgs.
+func (msgs Messages) HexBytesPerRow(count string) string {
+	return Catalog.Format(msgs.locale, "hexBytesPerRow", map[string]any{"count": count})
+}
+
+// HexBytesPerRowSelect says "每行字节数"
+// in the language the app shows.
+func HexBytesPerRowSelect() string {
+	return Catalog.Say("hexBytesPerRowSelect", nil)
+}
+
+// HexBytesPerRowSelect says "每行字节数"
+// in the language of msgs.
+func (msgs Messages) HexBytesPerRowSelect() string {
+	return Catalog.Format(msgs.locale, "hexBytesPerRowSelect", nil)
+}
+
+// HexColorizeToggle says "字节着色"
+// in the language the app shows.
+func HexColorizeToggle() string {
+	return Catalog.Say("hexColorizeToggle", nil)
+}
+
+// HexColorizeToggle says "字节着色"
+// in the language of msgs.
+func (msgs Messages) HexColorizeToggle() string {
+	return Catalog.Format(msgs.locale, "hexColorizeToggle", nil)
+}
+
+// HexInspectorTitle says "数据检查器"
+// in the language the app shows.
+func HexInspectorTitle() string {
+	return Catalog.Say("hexInspectorTitle", nil)
+}
+
+// HexInspectorTitle says "数据检查器"
+// in the language of msgs.
+func (msgs Messages) HexInspectorTitle() string {
+	return Catalog.Format(msgs.locale, "hexInspectorTitle", nil)
+}
+
+// HexInspectorToggle says "切换数据检查器"
+// in the language the app shows.
+func HexInspectorToggle() string {
+	return Catalog.Say("hexInspectorToggle", nil)
+}
+
+// HexInspectorToggle says "切换数据检查器"
+// in the language of msgs.
+func (msgs Messages) HexInspectorToggle() string {
+	return Catalog.Format(msgs.locale, "hexInspectorToggle", nil)
+}
+
+// HexEndianLittle says "小端 (LE)"
+// in the language the app shows.
+func HexEndianLittle() string {
+	return Catalog.Say("hexEndianLittle", nil)
+}
+
+// HexEndianLittle says "小端 (LE)"
+// in the language of msgs.
+func (msgs Messages) HexEndianLittle() string {
+	return Catalog.Format(msgs.locale, "hexEndianLittle", nil)
+}
+
+// HexEndianBig says "大端 (BE)"
+// in the language the app shows.
+func HexEndianBig() string {
+	return Catalog.Say("hexEndianBig", nil)
+}
+
+// HexEndianBig says "大端 (BE)"
+// in the language of msgs.
+func (msgs Messages) HexEndianBig() string {
+	return Catalog.Format(msgs.locale, "hexEndianBig", nil)
+}
+
+// HexEndianToggle says "切换字节序（小端/大端）"
+// in the language the app shows.
+func HexEndianToggle() string {
+	return Catalog.Say("hexEndianToggle", nil)
+}
+
+// HexEndianToggle says "切换字节序（小端/大端）"
+// in the language of msgs.
+func (msgs Messages) HexEndianToggle() string {
+	return Catalog.Format(msgs.locale, "hexEndianToggle", nil)
+}
+
+// HexGoToOffset says "跳转到偏移…"
+// in the language the app shows.
+func HexGoToOffset() string {
+	return Catalog.Say("hexGoToOffset", nil)
+}
+
+// HexGoToOffset says "跳转到偏移…"
+// in the language of msgs.
+func (msgs Messages) HexGoToOffset() string {
+	return Catalog.Format(msgs.locale, "hexGoToOffset", nil)
+}
+
+// HexGoToOffsetPlaceholder says "例如 0x1A4、420、+0x10 或 50%"
+// in the language the app shows.
+func HexGoToOffsetPlaceholder() string {
+	return Catalog.Say("hexGoToOffsetPlaceholder", nil)
+}
+
+// HexGoToOffsetPlaceholder says "例如 0x1A4、420、+0x10 或 50%"
+// in the language of msgs.
+func (msgs Messages) HexGoToOffsetPlaceholder() string {
+	return Catalog.Format(msgs.locale, "hexGoToOffsetPlaceholder", nil)
+}
+
+// HexGoToOffsetInvalid says "请输入有效的偏移量（十六进制、十进制、相对值或百分比）"
+// in the language the app shows.
+func HexGoToOffsetInvalid() string {
+	return Catalog.Say("hexGoToOffsetInvalid", nil)
+}
+
+// HexGoToOffsetInvalid says "请输入有效的偏移量（十六进制、十进制、相对值或百分比）"
+// in the language of msgs.
+func (msgs Messages) HexGoToOffsetInvalid() string {
+	return Catalog.Format(msgs.locale, "hexGoToOffsetInvalid", nil)
+}
+
+// HexGoToOffsetOutOfRange says "偏移量超出文件范围"
+// in the language the app shows.
+func HexGoToOffsetOutOfRange() string {
+	return Catalog.Say("hexGoToOffsetOutOfRange", nil)
+}
+
+// HexGoToOffsetOutOfRange says "偏移量超出文件范围"
+// in the language of msgs.
+func (msgs Messages) HexGoToOffsetOutOfRange() string {
+	return Catalog.Format(msgs.locale, "hexGoToOffsetOutOfRange", nil)
+}
+
+// HexFindPlaceholderHex says "查找十六进制字节（如 DE AD BE EF）"
+// in the language the app shows.
+func HexFindPlaceholderHex() string {
+	return Catalog.Say("hexFindPlaceholderHex", nil)
+}
+
+// HexFindPlaceholderHex says "查找十六进制字节（如 DE AD BE EF）"
+// in the language of msgs.
+func (msgs Messages) HexFindPlaceholderHex() string {
+	return Catalog.Format(msgs.locale, "hexFindPlaceholderHex", nil)
+}
+
+// HexFindPlaceholderText says "查找文本"
+// in the language the app shows.
+func HexFindPlaceholderText() string {
+	return Catalog.Say("hexFindPlaceholderText", nil)
+}
+
+// HexFindPlaceholderText says "查找文本"
+// in the language of msgs.
+func (msgs Messages) HexFindPlaceholderText() string {
+	return Catalog.Format(msgs.locale, "hexFindPlaceholderText", nil)
+}
+
+// HexFindModeHex says "Hex"
+// in the language the app shows.
+func HexFindModeHex() string {
+	return Catalog.Say("hexFindModeHex", nil)
+}
+
+// HexFindModeHex says "Hex"
+// in the language of msgs.
+func (msgs Messages) HexFindModeHex() string {
+	return Catalog.Format(msgs.locale, "hexFindModeHex", nil)
+}
+
+// HexFindModeText says "文本"
+// in the language the app shows.
+func HexFindModeText() string {
+	return Catalog.Say("hexFindModeText", nil)
+}
+
+// HexFindModeText says "文本"
+// in the language of msgs.
+func (msgs Messages) HexFindModeText() string {
+	return Catalog.Format(msgs.locale, "hexFindModeText", nil)
+}
+
+// HexFindModeToggle says "切换十六进制/文本搜索模式"
+// in the language the app shows.
+func HexFindModeToggle() string {
+	return Catalog.Say("hexFindModeToggle", nil)
+}
+
+// HexFindModeToggle says "切换十六进制/文本搜索模式"
+// in the language of msgs.
+func (msgs Messages) HexFindModeToggle() string {
+	return Catalog.Format(msgs.locale, "hexFindModeToggle", nil)
+}
+
+// HexFindSearching says "正在搜索…"
+// in the language the app shows.
+func HexFindSearching() string {
+	return Catalog.Say("hexFindSearching", nil)
+}
+
+// HexFindSearching says "正在搜索…"
+// in the language of msgs.
+func (msgs Messages) HexFindSearching() string {
+	return Catalog.Format(msgs.locale, "hexFindSearching", nil)
+}
+
+// HexFindInvalid says "无效表达式"
+// in the language the app shows.
+func HexFindInvalid() string {
+	return Catalog.Say("hexFindInvalid", nil)
+}
+
+// HexFindInvalid says "无效表达式"
+// in the language of msgs.
+func (msgs Messages) HexFindInvalid() string {
+	return Catalog.Format(msgs.locale, "hexFindInvalid", nil)
+}
+
+// HexFindMoreMatches says "{current}/{count}+"
+// in the language the app shows.
+func HexFindMoreMatches(current string, count string) string {
+	return Catalog.Say("hexFindMoreMatches", map[string]any{"current": current, "count": count})
+}
+
+// HexFindMoreMatches says "{current}/{count}+"
+// in the language of msgs.
+func (msgs Messages) HexFindMoreMatches(current string, count string) string {
+	return Catalog.Format(msgs.locale, "hexFindMoreMatches", map[string]any{"current": current, "count": count})
+}
+
+// HexCopyHex says "复制为十六进制"
+// in the language the app shows.
+func HexCopyHex() string {
+	return Catalog.Say("hexCopyHex", nil)
+}
+
+// HexCopyHex says "复制为十六进制"
+// in the language of msgs.
+func (msgs Messages) HexCopyHex() string {
+	return Catalog.Format(msgs.locale, "hexCopyHex", nil)
+}
+
+// HexCopyASCII says "复制为 ASCII"
+// in the language the app shows.
+func HexCopyASCII() string {
+	return Catalog.Say("hexCopyASCII", nil)
+}
+
+// HexCopyASCII says "复制为 ASCII"
+// in the language of msgs.
+func (msgs Messages) HexCopyASCII() string {
+	return Catalog.Format(msgs.locale, "hexCopyASCII", nil)
+}
+
+// HexCopyCArray says "复制为 C 数组"
+// in the language the app shows.
+func HexCopyCArray() string {
+	return Catalog.Say("hexCopyCArray", nil)
+}
+
+// HexCopyCArray says "复制为 C 数组"
+// in the language of msgs.
+func (msgs Messages) HexCopyCArray() string {
+	return Catalog.Format(msgs.locale, "hexCopyCArray", nil)
+}
+
+// HexCopyOffset says "复制偏移地址"
+// in the language the app shows.
+func HexCopyOffset() string {
+	return Catalog.Say("hexCopyOffset", nil)
+}
+
+// HexCopyOffset says "复制偏移地址"
+// in the language of msgs.
+func (msgs Messages) HexCopyOffset() string {
+	return Catalog.Format(msgs.locale, "hexCopyOffset", nil)
+}
+
+// HexFillZero says "用 00 填充选区"
+// in the language the app shows.
+func HexFillZero() string {
+	return Catalog.Say("hexFillZero", nil)
+}
+
+// HexFillZero says "用 00 填充选区"
+// in the language of msgs.
+func (msgs Messages) HexFillZero() string {
+	return Catalog.Format(msgs.locale, "hexFillZero", nil)
+}
+
+// HexDeleteBytes says "删除选中字节"
+// in the language the app shows.
+func HexDeleteBytes() string {
+	return Catalog.Say("hexDeleteBytes", nil)
+}
+
+// HexDeleteBytes says "删除选中字节"
+// in the language of msgs.
+func (msgs Messages) HexDeleteBytes() string {
+	return Catalog.Format(msgs.locale, "hexDeleteBytes", nil)
+}
+
+// HexInsertByte says "在当前位置插入 00 字节"
+// in the language the app shows.
+func HexInsertByte() string {
+	return Catalog.Say("hexInsertByte", nil)
+}
+
+// HexInsertByte says "在当前位置插入 00 字节"
+// in the language of msgs.
+func (msgs Messages) HexInsertByte() string {
+	return Catalog.Format(msgs.locale, "hexInsertByte", nil)
+}
+
+// HexCopyTooLarge says "所选范围超过剪贴板复制上限（{limit}）"
+// in the language the app shows.
+func HexCopyTooLarge(limit string) string {
+	return Catalog.Say("hexCopyTooLarge", map[string]any{"limit": limit})
+}
+
+// HexCopyTooLarge says "所选范围超过剪贴板复制上限（{limit}）"
+// in the language of msgs.
+func (msgs Messages) HexCopyTooLarge(limit string) string {
+	return Catalog.Format(msgs.locale, "hexCopyTooLarge", map[string]any{"limit": limit})
+}
+
+// HexDiskConflictOverwrite says "强制覆盖磁盘"
+// in the language the app shows.
+func HexDiskConflictOverwrite() string {
+	return Catalog.Say("hexDiskConflictOverwrite", nil)
+}
+
+// HexDiskConflictOverwrite says "强制覆盖磁盘"
+// in the language of msgs.
+func (msgs Messages) HexDiskConflictOverwrite() string {
+	return Catalog.Format(msgs.locale, "hexDiskConflictOverwrite", nil)
+}
+
+// HexDiskConflictReload says "重新加载磁盘"
+// in the language the app shows.
+func HexDiskConflictReload() string {
+	return Catalog.Say("hexDiskConflictReload", nil)
+}
+
+// HexDiskConflictReload says "重新加载磁盘"
+// in the language of msgs.
+func (msgs Messages) HexDiskConflictReload() string {
+	return Catalog.Format(msgs.locale, "hexDiskConflictReload", nil)
+}
+
+// HexDiskConflictDesc says "磁盘上的文件已被外部修改。可选择强制覆盖或放弃未保存修改并重新加载。"
+// in the language the app shows.
+func HexDiskConflictDesc() string {
+	return Catalog.Say("hexDiskConflictDesc", nil)
+}
+
+// HexDiskConflictDesc says "磁盘上的文件已被外部修改。可选择强制覆盖或放弃未保存修改并重新加载。"
+// in the language of msgs.
+func (msgs Messages) HexDiskConflictDesc() string {
+	return Catalog.Format(msgs.locale, "hexDiskConflictDesc", nil)
+}
+
+// EditorOpenWithText says "用文本编辑器打开"
+// in the language the app shows.
+func EditorOpenWithText() string {
+	return Catalog.Say("editorOpenWithText", nil)
+}
+
+// EditorOpenWithText says "用文本编辑器打开"
+// in the language of msgs.
+func (msgs Messages) EditorOpenWithText() string {
+	return Catalog.Format(msgs.locale, "editorOpenWithText", nil)
+}
+
+// HexOpenActiveInHex says "在十六进制编辑器中打开当前文件"
+// in the language the app shows.
+func HexOpenActiveInHex() string {
+	return Catalog.Say("hexOpenActiveInHex", nil)
+}
+
+// HexOpenActiveInHex says "在十六进制编辑器中打开当前文件"
+// in the language of msgs.
+func (msgs Messages) HexOpenActiveInHex() string {
+	return Catalog.Format(msgs.locale, "hexOpenActiveInHex", nil)
+}
+
+// HexOpenActiveInText says "在文本编辑器中打开当前文件"
+// in the language the app shows.
+func HexOpenActiveInText() string {
+	return Catalog.Say("hexOpenActiveInText", nil)
+}
+
+// HexOpenActiveInText says "在文本编辑器中打开当前文件"
+// in the language of msgs.
+func (msgs Messages) HexOpenActiveInText() string {
+	return Catalog.Format(msgs.locale, "hexOpenActiveInText", nil)
+}
+
+// HexFindPlaceholderHexWildcard says "查找十六进制（支持 ?? 通配符，如 DE ?? BE EF）"
+// in the language the app shows.
+func HexFindPlaceholderHexWildcard() string {
+	return Catalog.Say("hexFindPlaceholderHexWildcard", nil)
+}
+
+// HexFindPlaceholderHexWildcard says "查找十六进制（支持 ?? 通配符，如 DE ?? BE EF）"
+// in the language of msgs.
+func (msgs Messages) HexFindPlaceholderHexWildcard() string {
+	return Catalog.Format(msgs.locale, "hexFindPlaceholderHexWildcard", nil)
+}
+
+// HexReplacePlaceholderHex says "替换为十六进制字节（如 90 90）"
+// in the language the app shows.
+func HexReplacePlaceholderHex() string {
+	return Catalog.Say("hexReplacePlaceholderHex", nil)
+}
+
+// HexReplacePlaceholderHex says "替换为十六进制字节（如 90 90）"
+// in the language of msgs.
+func (msgs Messages) HexReplacePlaceholderHex() string {
+	return Catalog.Format(msgs.locale, "hexReplacePlaceholderHex", nil)
+}
+
+// HexReplacePlaceholderText says "替换为文本"
+// in the language the app shows.
+func HexReplacePlaceholderText() string {
+	return Catalog.Say("hexReplacePlaceholderText", nil)
+}
+
+// HexReplacePlaceholderText says "替换为文本"
+// in the language of msgs.
+func (msgs Messages) HexReplacePlaceholderText() string {
+	return Catalog.Format(msgs.locale, "hexReplacePlaceholderText", nil)
+}
+
+// HexReplaceInvalid says "替换值无效"
+// in the language the app shows.
+func HexReplaceInvalid() string {
+	return Catalog.Say("hexReplaceInvalid", nil)
+}
+
+// HexReplaceInvalid says "替换值无效"
+// in the language of msgs.
+func (msgs Messages) HexReplaceInvalid() string {
+	return Catalog.Format(msgs.locale, "hexReplaceInvalid", nil)
+}
+
+// HexReplacedCount says "已替换 {count} 处"
+// in the language the app shows.
+func HexReplacedCount(count string) string {
+	return Catalog.Say("hexReplacedCount", map[string]any{"count": count})
+}
+
+// HexReplacedCount says "已替换 {count} 处"
+// in the language of msgs.
+func (msgs Messages) HexReplacedCount(count string) string {
+	return Catalog.Format(msgs.locale, "hexReplacedCount", map[string]any{"count": count})
+}
+
+// HexCopyAs says "复制为…"
+// in the language the app shows.
+func HexCopyAs() string {
+	return Catalog.Say("hexCopyAs", nil)
+}
+
+// HexCopyAs says "复制为…"
+// in the language of msgs.
+func (msgs Messages) HexCopyAs() string {
+	return Catalog.Format(msgs.locale, "hexCopyAs", nil)
+}
+
+// HexCopyHexCompact says "十六进制（无空格）"
+// in the language the app shows.
+func HexCopyHexCompact() string {
+	return Catalog.Say("hexCopyHexCompact", nil)
+}
+
+// HexCopyHexCompact says "十六进制（无空格）"
+// in the language of msgs.
+func (msgs Messages) HexCopyHexCompact() string {
+	return Catalog.Format(msgs.locale, "hexCopyHexCompact", nil)
+}
+
+// HexCopyUTF8 says "UTF-8 文本"
+// in the language the app shows.
+func HexCopyUTF8() string {
+	return Catalog.Say("hexCopyUTF8", nil)
+}
+
+// HexCopyUTF8 says "UTF-8 文本"
+// in the language of msgs.
+func (msgs Messages) HexCopyUTF8() string {
+	return Catalog.Format(msgs.locale, "hexCopyUTF8", nil)
+}
+
+// HexCopyBase64 says "Base64"
+// in the language the app shows.
+func HexCopyBase64() string {
+	return Catalog.Say("hexCopyBase64", nil)
+}
+
+// HexCopyBase64 says "Base64"
+// in the language of msgs.
+func (msgs Messages) HexCopyBase64() string {
+	return Catalog.Format(msgs.locale, "hexCopyBase64", nil)
+}
+
+// HexCopyGoSlice says "Go 字节切片 ([]byte)"
+// in the language the app shows.
+func HexCopyGoSlice() string {
+	return Catalog.Say("hexCopyGoSlice", nil)
+}
+
+// HexCopyGoSlice says "Go 字节切片 ([]byte)"
+// in the language of msgs.
+func (msgs Messages) HexCopyGoSlice() string {
+	return Catalog.Format(msgs.locale, "hexCopyGoSlice", nil)
+}
+
+// HexCopyJSONArray says "JSON 数组 ([0, 1, ...])"
+// in the language the app shows.
+func HexCopyJSONArray() string {
+	return Catalog.Say("hexCopyJSONArray", nil)
+}
+
+// HexCopyJSONArray says "JSON 数组 ([0, 1, ...])"
+// in the language of msgs.
+func (msgs Messages) HexCopyJSONArray() string {
+	return Catalog.Format(msgs.locale, "hexCopyJSONArray", nil)
+}
+
+// HexCopyPythonBytes says "Python 字节串 (b\"\\x...\")"
+// in the language the app shows.
+func HexCopyPythonBytes() string {
+	return Catalog.Say("hexCopyPythonBytes", nil)
+}
+
+// HexCopyPythonBytes says "Python 字节串 (b\"\\x...\")"
+// in the language of msgs.
+func (msgs Messages) HexCopyPythonBytes() string {
+	return Catalog.Format(msgs.locale, "hexCopyPythonBytes", nil)
+}
+
+// HexCopyOffsetDec says "复制十进制偏移"
+// in the language the app shows.
+func HexCopyOffsetDec() string {
+	return Catalog.Say("hexCopyOffsetDec", nil)
+}
+
+// HexCopyOffsetDec says "复制十进制偏移"
+// in the language of msgs.
+func (msgs Messages) HexCopyOffsetDec() string {
+	return Catalog.Format(msgs.locale, "hexCopyOffsetDec", nil)
+}
+
+// HexPasteOverwrite says "粘贴（覆写）"
+// in the language the app shows.
+func HexPasteOverwrite() string {
+	return Catalog.Say("hexPasteOverwrite", nil)
+}
+
+// HexPasteOverwrite says "粘贴（覆写）"
+// in the language of msgs.
+func (msgs Messages) HexPasteOverwrite() string {
+	return Catalog.Format(msgs.locale, "hexPasteOverwrite", nil)
+}
+
+// HexPasteInsert says "粘贴（插入）"
+// in the language the app shows.
+func HexPasteInsert() string {
+	return Catalog.Say("hexPasteInsert", nil)
+}
+
+// HexPasteInsert says "粘贴（插入）"
+// in the language of msgs.
+func (msgs Messages) HexPasteInsert() string {
+	return Catalog.Format(msgs.locale, "hexPasteInsert", nil)
+}
+
+// HexFillSelection says "填充选区…"
+// in the language the app shows.
+func HexFillSelection() string {
+	return Catalog.Say("hexFillSelection", nil)
+}
+
+// HexFillSelection says "填充选区…"
+// in the language of msgs.
+func (msgs Messages) HexFillSelection() string {
+	return Catalog.Format(msgs.locale, "hexFillSelection", nil)
+}
+
+// HexFillPlaceholder says "输入单字节十六进制值（如 00、90、FF）"
+// in the language the app shows.
+func HexFillPlaceholder() string {
+	return Catalog.Say("hexFillPlaceholder", nil)
+}
+
+// HexFillPlaceholder says "输入单字节十六进制值（如 00、90、FF）"
+// in the language of msgs.
+func (msgs Messages) HexFillPlaceholder() string {
+	return Catalog.Format(msgs.locale, "hexFillPlaceholder", nil)
+}
+
+// HexFillInvalid says "请输入有效的单字节十六进制值（00–FF）"
+// in the language the app shows.
+func HexFillInvalid() string {
+	return Catalog.Say("hexFillInvalid", nil)
+}
+
+// HexFillInvalid says "请输入有效的单字节十六进制值（00–FF）"
+// in the language of msgs.
+func (msgs Messages) HexFillInvalid() string {
+	return Catalog.Format(msgs.locale, "hexFillInvalid", nil)
+}
+
+// HexBytesPerGroup says "{count} 字节/组"
+// in the language the app shows.
+func HexBytesPerGroup(count string) string {
+	return Catalog.Say("hexBytesPerGroup", map[string]any{"count": count})
+}
+
+// HexBytesPerGroup says "{count} 字节/组"
+// in the language of msgs.
+func (msgs Messages) HexBytesPerGroup(count string) string {
+	return Catalog.Format(msgs.locale, "hexBytesPerGroup", map[string]any{"count": count})
+}
+
+// HexBytesPerGroupSelect says "每组字节数"
+// in the language the app shows.
+func HexBytesPerGroupSelect() string {
+	return Catalog.Say("hexBytesPerGroupSelect", nil)
+}
+
+// HexBytesPerGroupSelect says "每组字节数"
+// in the language of msgs.
+func (msgs Messages) HexBytesPerGroupSelect() string {
+	return Catalog.Format(msgs.locale, "hexBytesPerGroupSelect", nil)
+}
+
+// HexDecodedTextToggle says "显示/隐藏 ASCII 解码文本"
+// in the language the app shows.
+func HexDecodedTextToggle() string {
+	return Catalog.Say("hexDecodedTextToggle", nil)
+}
+
+// HexDecodedTextToggle says "显示/隐藏 ASCII 解码文本"
+// in the language of msgs.
+func (msgs Messages) HexDecodedTextToggle() string {
+	return Catalog.Format(msgs.locale, "hexDecodedTextToggle", nil)
+}
+
+// HexOffsetRadixToggle says "切换偏移地址进制（十六进制/十进制）"
+// in the language the app shows.
+func HexOffsetRadixToggle() string {
+	return Catalog.Say("hexOffsetRadixToggle", nil)
+}
+
+// HexOffsetRadixToggle says "切换偏移地址进制（十六进制/十进制）"
+// in the language of msgs.
+func (msgs Messages) HexOffsetRadixToggle() string {
+	return Catalog.Format(msgs.locale, "hexOffsetRadixToggle", nil)
+}
+
+// HexColorScheme says "配色方案"
+// in the language the app shows.
+func HexColorScheme() string {
+	return Catalog.Say("hexColorScheme", nil)
+}
+
+// HexColorScheme says "配色方案"
+// in the language of msgs.
+func (msgs Messages) HexColorScheme() string {
+	return Catalog.Format(msgs.locale, "hexColorScheme", nil)
+}
+
+// HexColorSchemeCategories says "语义分类"
+// in the language the app shows.
+func HexColorSchemeCategories() string {
+	return Catalog.Say("hexColorSchemeCategories", nil)
+}
+
+// HexColorSchemeCategories says "语义分类"
+// in the language of msgs.
+func (msgs Messages) HexColorSchemeCategories() string {
+	return Catalog.Format(msgs.locale, "hexColorSchemeCategories", nil)
+}
+
+// HexColorSchemeRainbow says "彩虹（高半字节）"
+// in the language the app shows.
+func HexColorSchemeRainbow() string {
+	return Catalog.Say("hexColorSchemeRainbow", nil)
+}
+
+// HexColorSchemeRainbow says "彩虹（高半字节）"
+// in the language of msgs.
+func (msgs Messages) HexColorSchemeRainbow() string {
+	return Catalog.Format(msgs.locale, "hexColorSchemeRainbow", nil)
+}
+
+// HexColorSchemeGradient says "色阶渐变"
+// in the language the app shows.
+func HexColorSchemeGradient() string {
+	return Catalog.Say("hexColorSchemeGradient", nil)
+}
+
+// HexColorSchemeGradient says "色阶渐变"
+// in the language of msgs.
+func (msgs Messages) HexColorSchemeGradient() string {
+	return Catalog.Format(msgs.locale, "hexColorSchemeGradient", nil)
+}
+
+// HexColorSchemeNone says "单色（无着色）"
+// in the language the app shows.
+func HexColorSchemeNone() string {
+	return Catalog.Say("hexColorSchemeNone", nil)
+}
+
+// HexColorSchemeNone says "单色（无着色）"
+// in the language of msgs.
+func (msgs Messages) HexColorSchemeNone() string {
+	return Catalog.Format(msgs.locale, "hexColorSchemeNone", nil)
+}
+
+// HexInspectorEditHint says "单击复制，双击编辑字节值"
+// in the language the app shows.
+func HexInspectorEditHint() string {
+	return Catalog.Say("hexInspectorEditHint", nil)
+}
+
+// HexInspectorEditHint says "单击复制，双击编辑字节值"
+// in the language of msgs.
+func (msgs Messages) HexInspectorEditHint() string {
+	return Catalog.Format(msgs.locale, "hexInspectorEditHint", nil)
+}
+
+// HexInspectorEditInvalid says "数值无效或超出范围"
+// in the language the app shows.
+func HexInspectorEditInvalid() string {
+	return Catalog.Say("hexInspectorEditInvalid", nil)
+}
+
+// HexInspectorEditInvalid says "数值无效或超出范围"
+// in the language of msgs.
+func (msgs Messages) HexInspectorEditInvalid() string {
+	return Catalog.Format(msgs.locale, "hexInspectorEditInvalid", nil)
+}
+
+// HexSettingColumnWidth says "每行字节数"
+// in the language the app shows.
+func HexSettingColumnWidth() string {
+	return Catalog.Say("hexSettingColumnWidth", nil)
+}
+
+// HexSettingColumnWidth says "每行字节数"
+// in the language of msgs.
+func (msgs Messages) HexSettingColumnWidth() string {
+	return Catalog.Format(msgs.locale, "hexSettingColumnWidth", nil)
+}
+
+// HexSettingColumnWidthDesc says "控制十六进制编辑器中每行显示的字节数。"
+// in the language the app shows.
+func HexSettingColumnWidthDesc() string {
+	return Catalog.Say("hexSettingColumnWidthDesc", nil)
+}
+
+// HexSettingColumnWidthDesc says "控制十六进制编辑器中每行显示的字节数。"
+// in the language of msgs.
+func (msgs Messages) HexSettingColumnWidthDesc() string {
+	return Catalog.Format(msgs.locale, "hexSettingColumnWidthDesc", nil)
+}
+
+// HexSettingBytesPerGroup says "每组字节数"
+// in the language the app shows.
+func HexSettingBytesPerGroup() string {
+	return Catalog.Say("hexSettingBytesPerGroup", nil)
+}
+
+// HexSettingBytesPerGroup says "每组字节数"
+// in the language of msgs.
+func (msgs Messages) HexSettingBytesPerGroup() string {
+	return Catalog.Format(msgs.locale, "hexSettingBytesPerGroup", nil)
+}
+
+// HexSettingBytesPerGroupDesc says "控制十六进制列中每多少字节分为一组显示。"
+// in the language the app shows.
+func HexSettingBytesPerGroupDesc() string {
+	return Catalog.Say("hexSettingBytesPerGroupDesc", nil)
+}
+
+// HexSettingBytesPerGroupDesc says "控制十六进制列中每多少字节分为一组显示。"
+// in the language of msgs.
+func (msgs Messages) HexSettingBytesPerGroupDesc() string {
+	return Catalog.Format(msgs.locale, "hexSettingBytesPerGroupDesc", nil)
+}
+
+// HexSettingShowDecodedText says "显示解码文本"
+// in the language the app shows.
+func HexSettingShowDecodedText() string {
+	return Catalog.Say("hexSettingShowDecodedText", nil)
+}
+
+// HexSettingShowDecodedText says "显示解码文本"
+// in the language of msgs.
+func (msgs Messages) HexSettingShowDecodedText() string {
+	return Catalog.Format(msgs.locale, "hexSettingShowDecodedText", nil)
+}
+
+// HexSettingShowDecodedTextDesc says "控制是否在十六进制网格右侧显示 ASCII 解码文本列。"
+// in the language the app shows.
+func HexSettingShowDecodedTextDesc() string {
+	return Catalog.Say("hexSettingShowDecodedTextDesc", nil)
+}
+
+// HexSettingShowDecodedTextDesc says "控制是否在十六进制网格右侧显示 ASCII 解码文本列。"
+// in the language of msgs.
+func (msgs Messages) HexSettingShowDecodedTextDesc() string {
+	return Catalog.Format(msgs.locale, "hexSettingShowDecodedTextDesc", nil)
+}
+
+// HexSettingDefaultEndianness says "默认字节序"
+// in the language the app shows.
+func HexSettingDefaultEndianness() string {
+	return Catalog.Say("hexSettingDefaultEndianness", nil)
+}
+
+// HexSettingDefaultEndianness says "默认字节序"
+// in the language of msgs.
+func (msgs Messages) HexSettingDefaultEndianness() string {
+	return Catalog.Format(msgs.locale, "hexSettingDefaultEndianness", nil)
+}
+
+// HexSettingDefaultEndiannessDesc says "控制数据检查器默认使用的字节序（小端或大端）。"
+// in the language the app shows.
+func HexSettingDefaultEndiannessDesc() string {
+	return Catalog.Say("hexSettingDefaultEndiannessDesc", nil)
+}
+
+// HexSettingDefaultEndiannessDesc says "控制数据检查器默认使用的字节序（小端或大端）。"
+// in the language of msgs.
+func (msgs Messages) HexSettingDefaultEndiannessDesc() string {
+	return Catalog.Format(msgs.locale, "hexSettingDefaultEndiannessDesc", nil)
+}
+
+// HexSettingDefaultEditMode says "默认编辑模式"
+// in the language the app shows.
+func HexSettingDefaultEditMode() string {
+	return Catalog.Say("hexSettingDefaultEditMode", nil)
+}
+
+// HexSettingDefaultEditMode says "默认编辑模式"
+// in the language of msgs.
+func (msgs Messages) HexSettingDefaultEditMode() string {
+	return Catalog.Format(msgs.locale, "hexSettingDefaultEditMode", nil)
+}
+
+// HexSettingDefaultEditModeDesc says "控制打开十六进制编辑器时默认使用覆写模式还是插入模式。"
+// in the language the app shows.
+func HexSettingDefaultEditModeDesc() string {
+	return Catalog.Say("hexSettingDefaultEditModeDesc", nil)
+}
+
+// HexSettingDefaultEditModeDesc says "控制打开十六进制编辑器时默认使用覆写模式还是插入模式。"
+// in the language of msgs.
+func (msgs Messages) HexSettingDefaultEditModeDesc() string {
+	return Catalog.Format(msgs.locale, "hexSettingDefaultEditModeDesc", nil)
+}
+
+// HexSettingShowInspector says "自动显示数据检查器"
+// in the language the app shows.
+func HexSettingShowInspector() string {
+	return Catalog.Say("hexSettingShowInspector", nil)
+}
+
+// HexSettingShowInspector says "自动显示数据检查器"
+// in the language of msgs.
+func (msgs Messages) HexSettingShowInspector() string {
+	return Catalog.Format(msgs.locale, "hexSettingShowInspector", nil)
+}
+
+// HexSettingShowInspectorDesc says "控制打开十六进制编辑器时是否默认显示数据检查器侧栏。"
+// in the language the app shows.
+func HexSettingShowInspectorDesc() string {
+	return Catalog.Say("hexSettingShowInspectorDesc", nil)
+}
+
+// HexSettingShowInspectorDesc says "控制打开十六进制编辑器时是否默认显示数据检查器侧栏。"
+// in the language of msgs.
+func (msgs Messages) HexSettingShowInspectorDesc() string {
+	return Catalog.Format(msgs.locale, "hexSettingShowInspectorDesc", nil)
+}
+
+// HexSettingColorScheme says "字节配色方案"
+// in the language the app shows.
+func HexSettingColorScheme() string {
+	return Catalog.Say("hexSettingColorScheme", nil)
+}
+
+// HexSettingColorScheme says "字节配色方案"
+// in the language of msgs.
+func (msgs Messages) HexSettingColorScheme() string {
+	return Catalog.Format(msgs.locale, "hexSettingColorScheme", nil)
+}
+
+// HexSettingColorSchemeDesc says "…"
+// in the language the app shows.
+func HexSettingColorSchemeDesc() string {
+	return Catalog.Say("hexSettingColorSchemeDesc", nil)
+}
+
+// HexSettingColorSchemeDesc says "…"
+// in the language of msgs.
+func (msgs Messages) HexSettingColorSchemeDesc() string {
+	return Catalog.Format(msgs.locale, "hexSettingColorSchemeDesc", nil)
+}
+
+// HexColorSchemeDimZeros says "淡化零字节"
+// in the language the app shows.
+func HexColorSchemeDimZeros() string {
+	return Catalog.Say("hexColorSchemeDimZeros", nil)
+}
+
+// HexColorSchemeDimZeros says "淡化零字节"
+// in the language of msgs.
+func (msgs Messages) HexColorSchemeDimZeros() string {
+	return Catalog.Format(msgs.locale, "hexColorSchemeDimZeros", nil)
+}
+
+// HexCopyLiteral says "转义字节串 (\\x...)"
+// in the language the app shows.
+func HexCopyLiteral() string {
+	return Catalog.Say("hexCopyLiteral", nil)
+}
+
+// HexCopyLiteral says "转义字节串 (\\x...)"
+// in the language of msgs.
+func (msgs Messages) HexCopyLiteral() string {
+	return Catalog.Format(msgs.locale, "hexCopyLiteral", nil)
+}
+
+// HexCopyJavaArray says "Java 字节数组 (byte[])"
+// in the language the app shows.
+func HexCopyJavaArray() string {
+	return Catalog.Say("hexCopyJavaArray", nil)
+}
+
+// HexCopyJavaArray says "Java 字节数组 (byte[])"
+// in the language of msgs.
+func (msgs Messages) HexCopyJavaArray() string {
+	return Catalog.Format(msgs.locale, "hexCopyJavaArray", nil)
+}
+
+// HexCopyHexDump says "Hex Dump (hexdump -C)"
+// in the language the app shows.
+func HexCopyHexDump() string {
+	return Catalog.Say("hexCopyHexDump", nil)
+}
+
+// HexCopyHexDump says "Hex Dump (hexdump -C)"
+// in the language of msgs.
+func (msgs Messages) HexCopyHexDump() string {
+	return Catalog.Format(msgs.locale, "hexCopyHexDump", nil)
+}
+
+// HexSelectBetweenOffsets says "按偏移区间选择…"
+// in the language the app shows.
+func HexSelectBetweenOffsets() string {
+	return Catalog.Say("hexSelectBetweenOffsets", nil)
+}
+
+// HexSelectBetweenOffsets says "按偏移区间选择…"
+// in the language of msgs.
+func (msgs Messages) HexSelectBetweenOffsets() string {
+	return Catalog.Format(msgs.locale, "hexSelectBetweenOffsets", nil)
+}
+
+// HexSelectBetweenPlaceholder says "例如 0x10..0x3F 或 0x10 +32"
+// in the language the app shows.
+func HexSelectBetweenPlaceholder() string {
+	return Catalog.Say("hexSelectBetweenPlaceholder", nil)
+}
+
+// HexSelectBetweenPlaceholder says "例如 0x10..0x3F 或 0x10 +32"
+// in the language of msgs.
+func (msgs Messages) HexSelectBetweenPlaceholder() string {
+	return Catalog.Format(msgs.locale, "hexSelectBetweenPlaceholder", nil)
+}
+
+// HexGoToNextNonZero says "跳转到下一个非零字节"
+// in the language the app shows.
+func HexGoToNextNonZero() string {
+	return Catalog.Say("hexGoToNextNonZero", nil)
+}
+
+// HexGoToNextNonZero says "跳转到下一个非零字节"
+// in the language of msgs.
+func (msgs Messages) HexGoToNextNonZero() string {
+	return Catalog.Format(msgs.locale, "hexGoToNextNonZero", nil)
+}
+
+// HexGoToPrevNonZero says "跳转到上一个非零字节"
+// in the language the app shows.
+func HexGoToPrevNonZero() string {
+	return Catalog.Say("hexGoToPrevNonZero", nil)
+}
+
+// HexGoToPrevNonZero says "跳转到上一个非零字节"
+// in the language of msgs.
+func (msgs Messages) HexGoToPrevNonZero() string {
+	return Catalog.Format(msgs.locale, "hexGoToPrevNonZero", nil)
+}
+
+// HexNoNonZeroByte says "该方向未找到非零字节"
+// in the language the app shows.
+func HexNoNonZeroByte() string {
+	return Catalog.Say("hexNoNonZeroByte", nil)
+}
+
+// HexNoNonZeroByte says "该方向未找到非零字节"
+// in the language of msgs.
+func (msgs Messages) HexNoNonZeroByte() string {
+	return Catalog.Format(msgs.locale, "hexNoNonZeroByte", nil)
+}
+
+// HexRevertChanges says "放弃未保存修改并重新加载"
+// in the language the app shows.
+func HexRevertChanges() string {
+	return Catalog.Say("hexRevertChanges", nil)
+}
+
+// HexRevertChanges says "放弃未保存修改并重新加载"
+// in the language of msgs.
+func (msgs Messages) HexRevertChanges() string {
+	return Catalog.Format(msgs.locale, "hexRevertChanges", nil)
+}
+
+// HexHoverOffset says "悬停: 0x{hex} ({dec})"
+// in the language the app shows.
+func HexHoverOffset(hex string, dec string) string {
+	return Catalog.Say("hexHoverOffset", map[string]any{"hex": hex, "dec": dec})
+}
+
+// HexHoverOffset says "悬停: 0x{hex} ({dec})"
+// in the language of msgs.
+func (msgs Messages) HexHoverOffset(hex string, dec string) string {
+	return Catalog.Format(msgs.locale, "hexHoverOffset", map[string]any{"hex": hex, "dec": dec})
+}
+
+// HexDecodedEncoding says "解码文本编码"
+// in the language the app shows.
+func HexDecodedEncoding() string {
+	return Catalog.Say("hexDecodedEncoding", nil)
+}
+
+// HexDecodedEncoding says "解码文本编码"
+// in the language of msgs.
+func (msgs Messages) HexDecodedEncoding() string {
+	return Catalog.Format(msgs.locale, "hexDecodedEncoding", nil)
+}
+
+// HexRenderControlChars says "显示控制字符符号"
+// in the language the app shows.
+func HexRenderControlChars() string {
+	return Catalog.Say("hexRenderControlChars", nil)
+}
+
+// HexRenderControlChars says "显示控制字符符号"
+// in the language of msgs.
+func (msgs Messages) HexRenderControlChars() string {
+	return Catalog.Format(msgs.locale, "hexRenderControlChars", nil)
+}
+
+// HexSettingCopyType says "默认复制格式"
+// in the language the app shows.
+func HexSettingCopyType() string {
+	return Catalog.Say("hexSettingCopyType", nil)
+}
+
+// HexSettingCopyType says "默认复制格式"
+// in the language of msgs.
+func (msgs Messages) HexSettingCopyType() string {
+	return Catalog.Format(msgs.locale, "hexSettingCopyType", nil)
+}
+
+// HexSettingCopyTypeDesc says "控制在十六进制编辑器中按复制快捷键时的默认输出格式。"
+// in the language the app shows.
+func HexSettingCopyTypeDesc() string {
+	return Catalog.Say("hexSettingCopyTypeDesc", nil)
+}
+
+// HexSettingCopyTypeDesc says "控制在十六进制编辑器中按复制快捷键时的默认输出格式。"
+// in the language of msgs.
+func (msgs Messages) HexSettingCopyTypeDesc() string {
+	return Catalog.Format(msgs.locale, "hexSettingCopyTypeDesc", nil)
+}
+
+// HexSettingDecodedEncoding says "解码文本编码"
+// in the language the app shows.
+func HexSettingDecodedEncoding() string {
+	return Catalog.Say("hexSettingDecodedEncoding", nil)
+}
+
+// HexSettingDecodedEncoding says "解码文本编码"
+// in the language of msgs.
+func (msgs Messages) HexSettingDecodedEncoding() string {
+	return Catalog.Format(msgs.locale, "hexSettingDecodedEncoding", nil)
+}
+
+// HexSettingDecodedEncodingDesc says "控制右侧解码文本列用于解析字节的字符编码。"
+// in the language the app shows.
+func HexSettingDecodedEncodingDesc() string {
+	return Catalog.Say("hexSettingDecodedEncodingDesc", nil)
+}
+
+// HexSettingDecodedEncodingDesc says "控制右侧解码文本列用于解析字节的字符编码。"
+// in the language of msgs.
+func (msgs Messages) HexSettingDecodedEncodingDesc() string {
+	return Catalog.Format(msgs.locale, "hexSettingDecodedEncodingDesc", nil)
+}
+
+// HexSettingRenderControlChars says "渲染控制字符符号"
+// in the language the app shows.
+func HexSettingRenderControlChars() string {
+	return Catalog.Say("hexSettingRenderControlChars", nil)
+}
+
+// HexSettingRenderControlChars says "渲染控制字符符号"
+// in the language of msgs.
+func (msgs Messages) HexSettingRenderControlChars() string {
+	return Catalog.Format(msgs.locale, "hexSettingRenderControlChars", nil)
+}
+
+// HexSettingRenderControlCharsDesc says "在解码文本列中使用 Unicode 控制字符符号（如 ␀、␊）显示 ASCII 控制字符。"
+// in the language the app shows.
+func HexSettingRenderControlCharsDesc() string {
+	return Catalog.Say("hexSettingRenderControlCharsDesc", nil)
+}
+
+// HexSettingRenderControlCharsDesc says "在解码文本列中使用 Unicode 控制字符符号（如 ␀、␊）显示 ASCII 控制字符。"
+// in the language of msgs.
+func (msgs Messages) HexSettingRenderControlCharsDesc() string {
+	return Catalog.Format(msgs.locale, "hexSettingRenderControlCharsDesc", nil)
+}
+
+// HexQuickSettings says "十六进制视图设置"
+// in the language the app shows.
+func HexQuickSettings() string {
+	return Catalog.Say("hexQuickSettings", nil)
+}
+
+// HexQuickSettings says "十六进制视图设置"
+// in the language of msgs.
+func (msgs Messages) HexQuickSettings() string {
+	return Catalog.Format(msgs.locale, "hexQuickSettings", nil)
+}

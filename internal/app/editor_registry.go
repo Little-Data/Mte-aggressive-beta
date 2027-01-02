@@ -20,6 +20,7 @@ const (
 	// File editors registered in the Open With / Editor Associations registry.
 	editorText            editorID = "default"
 	editorCSV             editorID = "mte.csvEditor"
+	editorHex             editorID = "mte.hexEditor"
 	editorMarkdownPreview editorID = "mte.markdownPreview"
 	editorImagePreview    editorID = "mte.imagePreview"
 	editorVideoPreview    editorID = "mte.videoPreview"
@@ -100,6 +101,7 @@ func newEditorRegistry() *editorRegistry {
 	// Layer 1: register all built-in editor host panes.
 	r.registerPane(textEditorPane{})
 	r.registerPane(csvEditorPane{})
+	r.registerPane(hexEditorPane{})
 	r.registerPane(markdownPreviewPane{})
 	r.registerPane(imagePreviewPane{})
 	r.registerPane(videoPreviewPane{})
@@ -132,6 +134,16 @@ func newEditorRegistry() *editorRegistry {
 		ShouldFallback: func(doc *document) bool {
 			return doc != nil && doc.buffer != nil && doc.buffer.Len() > maxCSVEditorBytes
 		},
+	})
+	r.registerFileEditor(fileEditorSpec{
+		ID:         editorHex,
+		Label:      loc.EditorHexName,
+		Detail:     loc.EditorBuiltin,
+		Priority:   editorPriorityOption,
+		Matches:    func(string) bool { return true },
+		CanOpen:    func(string) bool { return true },
+		TextBacked: func(string) bool { return false },
+		Load:       loadHexDocument,
 	})
 	r.registerFileEditor(fileEditorSpec{
 		ID:         editorMarkdownPreview,
@@ -472,7 +484,7 @@ func (a *app) applyEditorAssociationToCleanTabs(pattern string) {
 		if !a.canReopenEditorWith(d) || d.forcedBinary {
 			continue
 		}
-		if d.edit != nil && (d.modified() || d.saving.Peek()) {
+		if d.modified() || d.isSaving() {
 			continue
 		}
 		if len(a.tabs.viewsOf(d)) > 1 {

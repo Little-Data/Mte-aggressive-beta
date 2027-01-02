@@ -439,6 +439,44 @@ func TestDocumentReloadSaveTransformedProxyMethodsAndBoundsGenRace(t *testing.T)
 	assertDocumentMatchesOracle(t, doc, transformed)
 }
 
+func TestDocumentSetPathPreservesEditsAndSavesToNewPath(t *testing.T) {
+	dir := t.TempDir()
+	oldPath := filepath.Join(dir, "old.bin")
+	newPath := filepath.Join(dir, "renamed.bin")
+	if err := os.WriteFile(oldPath, []byte{0x01, 0x02, 0x03, 0x04}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	doc, err := OpenDocument(oldPath, DocumentOptions{Encoding: EncodingUTF8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer doc.Close()
+
+	if err := doc.Overwrite(1, []byte{0xDE, 0xAD}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(oldPath, newPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.SetPath(newPath); err != nil {
+		t.Fatalf("SetPath failed: %v", err)
+	}
+	if doc.Path() != newPath || !doc.Modified() {
+		t.Fatalf("after SetPath: path=%q modified=%v", doc.Path(), doc.Modified())
+	}
+	if _, err := doc.Save(context.Background(), SaveOptions{}); err != nil {
+		t.Fatalf("Save after SetPath failed: %v", err)
+	}
+	disk, err := os.ReadFile(newPath)
+	if err != nil || !bytes.Equal(disk, []byte{0x01, 0xDE, 0xAD, 0x04}) {
+		t.Fatalf("saved bytes at new path = %X err=%v", disk, err)
+	}
+	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
+		t.Fatalf("expected old path to stay absent, stat err=%v", err)
+	}
+}
+
 func BenchmarkDocumentIncrementalEdit16MB(b *testing.B) {
 	line := []byte("2026-12-30T17:15:00Z INFO worker=7 request_id=abc123456789 status=200 latency_ms=12\n")
 	buf := bytes.Repeat(line, (16<<20)/len(line)) // ~195k lines, ~190 checkpoints

@@ -13,7 +13,7 @@ import (
 // one per model no matter how many split views show it.
 func (a *app) captureSession(discard bool) *workspaceSession {
 	for _, d := range a.tabs.Peek() {
-		if d.edit != nil && d.saving.Peek() {
+		if d.isSaving() {
 			return nil
 		}
 	}

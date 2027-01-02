@@ -182,6 +182,10 @@ func docMemoryBytes(d *document) int64 {
 			total += int64(d.diff.New.Len())
 		}
 	}
+	if d.hexModel != nil && d.hexModel.doc != nil {
+		stats := d.hexModel.doc.Store().Stats()
+		total += int64(stats.PagesCached) * int64(stats.PageSize)
+	}
 	if d.image != nil {
 		raw := int64(d.image.size)
 		if d.image.width > 0 && d.image.height > 0 {

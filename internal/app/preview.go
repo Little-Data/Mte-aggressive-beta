@@ -165,7 +165,6 @@ func (a *app) markdownPreviewPage(d *document) {
 
 // A document can load local workspace images (without symlink traversal) as
 // well as remote HTTP/HTTPS and inline data-URI images.
-func markdownImages(ctx context.Context, root, dir string) func(string) (ui.ImageSource, error) {
-	cache := newMarkdownImageCache(ctx, root, dir)
-	return func(dest string) (ui.ImageSource, error) { return cache.load(ctx, dest) }
+func markdownImages(ctx context.Context, root, dir string) func(context.Context, string) (ui.ImageSource, error) {
+	return newMarkdownImageCache(ctx, root, dir).load
 }

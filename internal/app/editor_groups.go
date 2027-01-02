@@ -249,6 +249,7 @@ func (t editorTabs) Get() []*document {
 	}
 	var docs []*document
 	seen := make(map[*textModel]bool)
+	seenHex := make(map[*hexModel]bool)
 	for _, g := range t.allGroups() {
 		for _, d := range g.tabs.Get() {
 			if d.textModel != nil {
@@ -256,6 +257,12 @@ func (t editorTabs) Get() []*document {
 					continue
 				}
 				seen[d.textModel] = true
+			}
+			if d.hexModel != nil {
+				if seenHex[d.hexModel] {
+					continue
+				}
+				seenHex[d.hexModel] = true
 			}
 			docs = append(docs, d)
 		}
@@ -300,6 +307,9 @@ func (d *document) sameResource(other *document) bool {
 		return true
 	}
 	if d.textModel != nil && d.textModel == other.textModel {
+		return true
+	}
+	if d.hexModel != nil && d.hexModel == other.hexModel {
 		return true
 	}
 	if d.diff != nil && other.diff != nil && d.diff.New == other.diff.New {

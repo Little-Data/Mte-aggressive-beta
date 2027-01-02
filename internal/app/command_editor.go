@@ -11,6 +11,34 @@ import (
 )
 
 func (a *app) editorCommands(cmds *commandList, d *document) {
+	if d != nil && d.hexModel != nil && d.hex != nil && d.peekKind() == editorHex {
+		st := d.hex
+		cmds.add(loc.EditorHexName(), loc.CmdFind(), "find hex bytes wildcard search 查找十六进制 搜索", a.keys.text("editor.find"), st.openFind)
+		cmds.add(loc.EditorHexName(), loc.CmdReplace(), "replace hex bytes 替换十六进制", a.keys.text("editor.findReplace"), st.openReplace)
+		cmds.add(loc.EditorHexName(), loc.HexGoToOffset(), "go to offset jump address 跳转到偏移 地址", ui.ShortcutText(ui.Cmd, ui.KeyG), st.openGoToOffset)
+		cmds.add(loc.EditorHexName(), loc.HexSelectBetweenOffsets(), "select between offsets range 区间选择 偏移区间", "", st.openSelectBetween)
+		cmds.add(loc.EditorHexName(), loc.HexGoToNextNonZero(), "go to next non-zero byte 下一个非零字节", "", func() { st.goToNonZeroByte(true) })
+		cmds.add(loc.EditorHexName(), loc.HexGoToPrevNonZero(), "go to previous non-zero byte 上一个非零字节", "", func() { st.goToNonZeroByte(false) })
+		cmds.add(loc.EditorHexName(), loc.HexCopyAs(), "copy as hex base64 literal hexdump c array go slice java json python 复制为", ui.ShortcutText(ui.Cmd|ui.Alt, ui.KeyC), func() { a.pickHexCopyAs(d) })
+		cmds.add(loc.EditorHexName(), loc.HexFillSelection(), "fill selection bytes 填充选区 字节", "", st.openFillSelection)
+		cmds.add(loc.EditorHexName(), loc.HexColorScheme(), "hex colors dim zeros rainbow gradient categories 字节着色 配色方案", "", st.cycleColorScheme)
+		cmds.add(loc.EditorHexName(), loc.HexDecodedTextToggle(), "hex decoded text ascii column 解码文本", "", st.toggleDecodedText)
+		cmds.add(loc.EditorHexName(), loc.HexRenderControlChars(), "hex render control characters symbols 控制字符", "", st.toggleRenderControlChars)
+		cmds.add(loc.EditorHexName(), loc.HexOffsetRadixToggle(), "hex offset decimal radix 偏移进制", "", st.toggleOffsetRadix)
+		cmds.add(loc.EditorHexName(), loc.HexInspectorToggle(), "hex data inspector 数据检查器", "", st.toggleInspector)
+		cmds.add(loc.EditorHexName(), loc.HexModeToggleTooltip(), "hex insert overwrite mode 覆写 插入", "", st.toggleInsertMode)
+		if d.hexModel.modified() && !d.hexModel.saving.Peek() {
+			cmds.add(loc.EditorHexName(), loc.HexRevertChanges(), "revert unsaved hex changes 放弃未保存修改", "", func() { a.reloadHexDocument(d) })
+		}
+		if d.hexModel.canUndo() {
+			cmds.add(loc.CmdEdit(), loc.CmdUndo(), "undo 撤销", a.keys.text("editor.undo"), func() { st.undo() })
+		}
+		if d.hexModel.canRedo() {
+			cmds.add(loc.CmdEdit(), loc.CmdRedo(), "redo 重做", a.keys.text("editor.redo"), func() { st.redo() })
+		}
+		cmds.add(loc.CmdSelection(), loc.CmdSelectAll(), "select all 全选", a.keys.text("editor.selectAll"), st.selectAll)
+		return
+	}
 	st := d.edit
 	if st == nil && d.diff == nil {
 		return

@@ -306,7 +306,7 @@ func TestTimelineScrollClipsRowsBelowHeader(t *testing.T) {
 
 func TestTimelineCommitHoverCard(t *testing.T) {
 	root, git := gitWorkspace(t)
-	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	git("remote", "add", "origin", "https://github.com/Open-Mte/mte.git")
 	write(t, root, "readme.md", "line1\nline2\nline3\n")
 	git("add", ".")
 	git("commit", "-m", "fix(explorer): 修复 treeOnly 刷新取消进行中忽略状态检查的竞态", "-m", "detailed commit body")
@@ -507,7 +507,7 @@ func TestTimelineHoverCardOpensToSideInWorkbench(t *testing.T) {
 
 func TestTimelineHoverCardSeamlessSwitchAndPrefetch(t *testing.T) {
 	root, git := gitWorkspace(t)
-	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	git("remote", "add", "origin", "https://github.com/Open-Mte/mte.git")
 	write(t, root, "a.txt", "alpha\n")
 	git("add", "a.txt")
 	git("commit", "-m", "commit alpha")
@@ -605,7 +605,7 @@ func TestTimelineBottomPanelFollowsPointerX(t *testing.T) {
 
 func TestTimelineEditorSplitLayout(t *testing.T) {
 	root, git := gitWorkspace(t)
-	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	git("remote", "add", "origin", "https://github.com/Open-Mte/mte.git")
 	write(t, root, "src/a.go", "package a\n")
 	git("add", ".")
 	git("commit", "-m", "commit alpha", "-m", "alpha detailed body")
@@ -857,7 +857,7 @@ func TestTimelineCommitContextMenuActions(t *testing.T) {
 	bare := t.TempDir()
 	git("init", "--bare", bare)
 	git("remote", "add", "origin", bare)
-	git("remote", "add", "gh", "https://github.com/Open-Mte/Mte.git")
+	git("remote", "add", "gh", "https://github.com/Open-Mte/mte.git")
 	git("push", "-u", "origin", "main")
 	baseHash := git("rev-parse", "HEAD")
 
@@ -1349,10 +1349,10 @@ func TestCommitMessageCoAuthorsAndMarkdownFormatting(t *testing.T) {
 
 	remote := gitview.RemoteCommitLink{
 		Provider: "GitHub",
-		URL:      "https://github.com/Open-Mte/Mte/commit/c8de8e6000000000000000000000000000000000",
+		URL:      "https://github.com/Open-Mte/mte/commit/c8de8e6000000000000000000000000000000000",
 	}
 	subj := linkifyCommitLine("feat(app): 抽象消息通知服务 (#21) `keep #99`", remote)
-	if !strings.Contains(subj, "[#21](https://github.com/Open-Mte/Mte/issues/21)") || !strings.Contains(subj, "`keep #99`") {
+	if !strings.Contains(subj, "[#21](https://github.com/Open-Mte/mte/issues/21)") || !strings.Contains(subj, "`keep #99`") {
 		t.Fatalf("formatted subject = %q", subj)
 	}
 
@@ -1369,7 +1369,7 @@ func TestCommitMessageCoAuthorsAndMarkdownFormatting(t *testing.T) {
 
 	// Render a squash commit with Co-authored-by in hover card and verify Co-author header appears.
 	root, git := gitWorkspace(t)
-	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	git("remote", "add", "origin", "https://github.com/Open-Mte/mte.git")
 	write(t, root, "note.txt", "hi\n")
 	git("add", ".")
 	git("commit", "-m", "feat(app): squash pr (#21)", "-m", body)

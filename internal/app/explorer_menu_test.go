@@ -42,7 +42,7 @@ func TestExplorerContextMenu(t *testing.T) {
 		if target == "src" {
 			want = append([]string{"新建文件…", "新建文件夹…", "在集成终端中打开", "在文件夹中查找…", "-"}, want...)
 		} else {
-			want = []string{"在侧边打开", loc.FilesOpenWith(), "-", revealLabel(), "在集成终端中打开", "-", "选择以进行比较", "打开时间线", "-", "剪切", "复制", "-", "复制路径", "复制相对路径", "-", "重命名…", "删除"}
+			want = []string{"在侧边打开", loc.FilesOpenWith(), loc.EditorOpenWithHex(), "-", revealLabel(), "在集成终端中打开", "-", "选择以进行比较", "打开时间线", "-", "剪切", "复制", "-", "复制路径", "复制相对路径", "-", "重命名…", "删除"}
 		}
 		if !slices.Equal(menu, want) {
 			t.Fatalf("unexpected groups on %q: %q", target, menu)

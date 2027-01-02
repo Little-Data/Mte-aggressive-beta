@@ -1,7 +1,7 @@
 > [!WARNING]
 > This repository is an unofficial modified version with radical changes, which may cause crashes or other issues during use! 
 >
-> For the official stable version, please visit the original repository at [Open-Mte/Mte](https://github.com/Open-Mte/Mte)
+> For the official stable version, please visit the original repository at [Open-Mte/mte](https://github.com/Open-Mte/mte)
 
 <p align="center">
   <img src="packaging/icon.png" alt="MTE(pre beta)" width="128" height="128">
@@ -90,7 +90,7 @@ please see [PRIVACY.md](PRIVACY.md)
 
 ## Acknowledgments
 
-- [Open-Mte/Mte](https://github.com/Open-Mte/Mte)
+- [Open-Mte/mte](https://github.com/Open-Mte/mte)
 - [MyGo](https://github.com/egoist/mygo)
 - [Visual Studio Code](https://github.com/microsoft/vscode)
 - [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme)

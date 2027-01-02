@@ -73,6 +73,9 @@ func (a *app) sessionView() {
 					d.ending.Get()
 					d.saving.Get()
 				}
+				if d.hexModel != nil {
+					d.hexModel.saving.Get()
+				}
 			}
 		}
 		cancel := c.After(1250*time.Millisecond, func() {

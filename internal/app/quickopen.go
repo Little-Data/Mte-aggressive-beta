@@ -283,7 +283,9 @@ func (a *app) startJump() {
 	q := &a.quick
 	if q.jump.Peek() == nil {
 		if d := ui.Untrack(a.current); d != nil && !ui.Untrack(d.showingPreview) {
-			if d.edit != nil {
+			if d.hexModel != nil && d.hex != nil && d.peekKind() == editorHex {
+				d.hex.openGoToOffset()
+			} else if d.edit != nil {
 				d.edit.Run(editor.GoToLine)
 			} else if d.diff != nil {
 				d.diff.Run(editor.GoToLine)

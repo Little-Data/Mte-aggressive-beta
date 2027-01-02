@@ -173,22 +173,22 @@ func TestSVGPreviewAndMarkdownImages(t *testing.T) {
 	}
 
 	load := markdownImages(t.Context(), root, filepath.Join(root, "docs"))
-	first, err := load("../my%20icon.svg")
+	first, err := load(t.Context(), "../my%20icon.svg")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again, err := load("../my%20icon.svg#mark"); err != nil || first != again {
+	if again, err := load(t.Context(), "../my%20icon.svg#mark"); err != nil || first != again {
 		t.Fatal("repeated image reference was not reused")
 	}
 	outside := filepath.Join(t.TempDir(), "other.svg")
 	write(t, filepath.Dir(outside), filepath.Base(outside), svg)
 	if err := os.Symlink(filepath.Dir(outside), filepath.Join(root, "docs", "link")); err == nil {
-		if src, err := load("link/other.svg"); src != nil || err == nil {
+		if src, err := load(t.Context(), "link/other.svg"); src != nil || err == nil {
 			t.Fatal("loaded an image through a symlink")
 		}
 	}
 	for _, target := range []string{outside, "file://" + outside, "../../other.svg", "ftp://example.org/pic.png", "javascript:alert(1)"} {
-		if src, err := load(target); src != nil || err == nil {
+		if src, err := load(t.Context(), target); src != nil || err == nil {
 			t.Fatal("unexpected image load", target)
 		}
 	}

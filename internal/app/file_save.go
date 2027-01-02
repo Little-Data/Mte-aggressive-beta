@@ -50,7 +50,13 @@ func (a *app) newUntitledWithText(text string) *document {
 }
 
 func (d *document) canSaveAs() bool {
-	return d != nil && d.edit != nil && !d.edit.ReadOnly && !d.saving.Get()
+	if d == nil {
+		return false
+	}
+	if d.hexModel != nil {
+		return d.hexModel.doc != nil && !d.hexModel.saving.Get()
+	}
+	return d.edit != nil && !d.edit.ReadOnly && !d.saving.Get()
 }
 
 func (a *app) canSaveAll() bool {
@@ -62,7 +68,7 @@ func (a *app) canSaveAll() bool {
 func (a *app) saveAll() {
 	var dirty []*document
 	for _, d := range a.tabs.Peek() {
-		if d.edit != nil && !d.edit.ReadOnly && !d.saving.Peek() && d.modified() {
+		if (d.edit != nil && !d.edit.ReadOnly || d.hexModel != nil) && !d.isSaving() && d.modified() {
 			dirty = append(dirty, d)
 		}
 	}
@@ -73,7 +79,7 @@ func (a *app) saveAll() {
 // write must never reach the callback that closes the tabs or workspace.
 func (a *app) saveDocuments(docs []*document, done func()) {
 	for i, original := range docs {
-		if !original.modified() || original.saving.Peek() {
+		if !original.modified() || original.isSaving() {
 			continue
 		}
 		// The initial view may have moved or closed while saving an earlier
@@ -90,6 +96,10 @@ func (a *app) saveDocuments(docs []*document, done func()) {
 
 func (a *app) saveAsCurrent() {
 	if d := a.current(); d.canSaveAs() {
+		if d.hexModel != nil {
+			a.saveAsHexDocument(d, nil)
+			return
+		}
 		a.saveAs(d, d.encoding.Peek(), nil)
 	}
 }
@@ -443,7 +453,7 @@ func (a *app) saveDialogFilters(d *document, defaultPath string) []mygo.FileFilt
 // Separate split views of a shared buffer have different editor instances.
 func (a *app) currentViewOf(d *document) *document {
 	for view := range a.tabs.views {
-		if d == view || d.edit != nil && view.edit == d.edit {
+		if d == view || (d.edit != nil && view.edit == d.edit) || (d.hex != nil && view.hex == d.hex) {
 			return view
 		}
 	}

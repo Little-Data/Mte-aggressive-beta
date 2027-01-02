@@ -175,7 +175,7 @@ func (a *app) closeViews(docs []*document) {
 	}
 	last := make([]*document, 0, len(docs))
 	for _, d := range docs {
-		if d.edit != nil && len(a.tabs.viewsOf(d)) == 1 {
+		if (d.edit != nil || d.hexModel != nil) && len(a.tabs.viewsOf(d)) == 1 {
 			last = append(last, d)
 		}
 	}
@@ -195,7 +195,7 @@ func (a *app) closeViews(docs []*document) {
 					a.returnEditorView(d.panelView)
 					continue
 				}
-				if d.textModel == nil || len(a.tabs.viewsOf(d)) == 1 {
+				if (d.textModel == nil && d.hexModel == nil) || len(a.tabs.viewsOf(d)) == 1 {
 					releasedBytes += docMemoryBytes(d)
 				}
 				a.rememberClosed(g, i, d)

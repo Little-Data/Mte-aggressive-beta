@@ -41,6 +41,9 @@ var knownBoolSettings = map[string]bool{
 	"window.showSidebar":                      true,
 	"window.restoreWindows":                   true,
 	"workbench.liquidGlass":                   true,
+	"hexeditor.showDecodedText":               true,
+	"hexeditor.renderControlCharacters":       true,
+	"hexeditor.showInspector":                 true,
 	"editor.wordWrap":                         true,
 	"diffEditor.hideUnchangedRegions.enabled": true,
 	"editor.minimap.enabled":                  true,
@@ -94,6 +97,8 @@ var knownIntSettings = map[string]bool{
 	"workbench.liquidGlass.cornerRadius":    true,
 	"workbench.liquidGlass.paneGap":         true,
 	"workbench.liquidGlass.overlayClarity":  true,
+	"hexeditor.columnWidth":                 true,
+	"hexeditor.bytesPerGroup":               true,
 	SearchMaxResults:                        true,
 }
 

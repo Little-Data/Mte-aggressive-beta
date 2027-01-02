@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -181,15 +183,82 @@ func TestMarkdownImageCacheDeduplicatesRemoteFetch(t *testing.T) {
 	root := t.TempDir()
 	cache := newMarkdownImageCache(t.Context(), root, root)
 	cache.client = srv.Client()
-	first, err := cache.load(context.Background(), srv.URL+"/badge")
+	first, err := cache.load(t.Context(), srv.URL+"/badge")
 	if err != nil || first == nil {
 		t.Fatalf("remote SVG load failed: src=%v err=%v", first, err)
 	}
-	second, err := cache.load(context.Background(), srv.URL+"/badge")
+	second, err := cache.load(t.Context(), srv.URL+"/badge")
 	if err != nil || second != first {
 		t.Fatalf("expected cached image reuse: first=%v second=%v err=%v", first, second, err)
 	}
 	if hits.Load() != 1 {
 		t.Fatalf("expected 1 HTTP fetch, got %d", hits.Load())
+	}
+}
+
+func TestMarkdownImageCacheSharedInflightCancelPreservesOtherWaiter(t *testing.T) {
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#000"/></svg>`
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hits.Add(1) == 1 {
+			close(started)
+		}
+		select {
+		case <-release:
+			w.Header().Set("Content-Type", "image/svg+xml")
+			_, _ = w.Write([]byte(svg))
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	root := t.TempDir()
+	cache := newMarkdownImageCache(t.Context(), root, root)
+	cache.client = srv.Client()
+
+	ctxA, cancelA := context.WithCancel(t.Context())
+	errChA := make(chan error, 1)
+	go func() {
+		_, err := cache.load(ctxA, srv.URL+"/shared")
+		errChA <- err
+	}()
+	<-started
+
+	type result struct {
+		src ui.ImageSource
+		err error
+	}
+	resChB := make(chan result, 1)
+	go func() {
+		src, err := cache.load(t.Context(), srv.URL+"/shared")
+		resChB <- result{src: src, err: err}
+	}()
+
+	// Wait until caller B joins the shared in-flight entry.
+	for {
+		cache.mu.Lock()
+		call := cache.inflight[srv.URL+"/shared"]
+		joined := call != nil && call.waiters == 2
+		cache.mu.Unlock()
+		if joined {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	cancelA()
+	if err := <-errChA; !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled waiter err = %v, want context.Canceled", err)
+	}
+
+	close(release)
+	resB := <-resChB
+	if resB.err != nil || resB.src == nil {
+		t.Fatalf("remaining waiter failed: src=%v err=%v", resB.src, resB.err)
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("expected 1 shared HTTP fetch, got %d", hits.Load())
 	}
 }

@@ -471,6 +471,23 @@ func buildLimnEntry(spec *limnBuiltinSpec, canonical string, base *editor.Langua
 
 	lang.Tokenizer = newLazyLimnTokenizer(spec, canonical)
 
+	// ekesti.dev/limn's Markdown grammar emits limn.Comment for blockquote
+	// lines ("> ..."), which maps to editor.TokenComment. Exclude TokenComment
+	// from backtick AutoClose.NotIn on limn-backed Markdown so inline code and
+	// fenced code blocks still auto-pair inside blockquotes.
+	if spec.name == "md" || spec.name == "mdx" {
+		pairs := make([]editor.BracketPair, len(lang.AutoClose))
+		copy(pairs, lang.AutoClose)
+		for i := range pairs {
+			if pairs[i].Open == "`" && len(pairs[i].NotIn) > 0 {
+				pairs[i].NotIn = slices.DeleteFunc(slices.Clone(pairs[i].NotIn), func(k editor.TokenKind) bool {
+					return k == editor.TokenComment
+				})
+			}
+		}
+		lang.AutoClose = pairs
+	}
+
 	aliases := make([]string, 0, 1+len(spec.aliases))
 	aliases = append(aliases, spec.name)
 	for _, a := range spec.aliases {

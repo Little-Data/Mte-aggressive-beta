@@ -297,6 +297,64 @@ func (s *Store) Reopen() error {
 	return nil
 }
 
+// SetPath updates the backing file path of a file-backed Store after the file
+// has been renamed or moved on disk, switching to a fresh handle at newPath
+// without discarding any PieceTable edits layered above the Store.
+func (s *Store) SetPath(newPath string) error {
+	if newPath == "" {
+		return errors.New("pagedfile: empty path")
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return ErrClosed
+	}
+	wasFile := s.file != nil
+	s.path = newPath
+	s.mu.Unlock()
+
+	if !wasFile {
+		return nil
+	}
+	f, err := osutil.OpenReadShared(newPath)
+	if err != nil {
+		return err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return err
+	}
+	if info.IsDir() {
+		_ = f.Close()
+		return &os.PathError{Op: "open", Path: newPath, Err: errors.New("is a directory")}
+	}
+	fp, err := computeFingerprint(f, info.Size(), info.ModTime().UnixNano())
+	if err != nil {
+		_ = f.Close()
+		return err
+	}
+
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		_ = f.Close()
+		return ErrClosed
+	}
+	oldFile := s.file
+	s.path = newPath
+	s.file = f
+	s.reader = f
+	s.fileInfo = info
+	s.fingerprint = fp
+	s.mu.Unlock()
+
+	if oldFile != nil {
+		_ = oldFile.Close()
+	}
+	return nil
+}
+
 func (s *Store) clearCacheLocked() {
 	s.generation++
 	for e := s.evictList.Front(); e != nil; e = e.Next() {

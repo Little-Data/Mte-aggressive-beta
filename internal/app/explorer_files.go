@@ -160,18 +160,34 @@ func (t *treeActions) askDeleteMany(entries []workspace.Entry) {
 // Move to Trash confirmation is turned off.
 func (t *treeActions) unsavedInMany(entries []workspace.Entry) int {
 	seen := make(map[*textModel]bool)
+	seenHex := make(map[*hexModel]bool)
 	for _, d := range t.app.tabs.Get() {
-		if d.edit == nil || !d.dirty() || seen[d.textModel] {
+		if !d.dirty() {
 			continue
 		}
-		for _, e := range entries {
-			if pathInside(d.path, filepath.Join(t.root, e.Path)) {
-				seen[d.textModel] = true
-				break
+		if d.edit != nil {
+			if seen[d.textModel] {
+				continue
+			}
+			for _, e := range entries {
+				if pathInside(d.path, filepath.Join(t.root, e.Path)) {
+					seen[d.textModel] = true
+					break
+				}
+			}
+		} else if d.hexModel != nil {
+			if seenHex[d.hexModel] {
+				continue
+			}
+			for _, e := range entries {
+				if pathInside(d.path, filepath.Join(t.root, e.Path)) {
+					seenHex[d.hexModel] = true
+					break
+				}
 			}
 		}
 	}
-	return len(seen)
+	return len(seen) + len(seenHex)
 }
 
 func (t *treeActions) moveManyToTrash(entries []workspace.Entry) {
@@ -261,10 +277,12 @@ func (t *treeActions) changeBatch(entries []workspace.Entry, move bool, run func
 		return
 	}
 	var dirty map[*textModel]fileRevision
+	var dirtyHex map[*hexModel]uint64
 	if move {
 		dirty = make(map[*textModel]fileRevision)
+		dirtyHex = make(map[*hexModel]uint64)
 		for _, d := range a.tabs.Peek() {
-			if d.edit == nil {
+			if d.edit == nil && d.hexModel == nil {
 				continue
 			}
 			affected := slices.ContainsFunc(items, func(e workspace.Entry) bool {
@@ -273,12 +291,15 @@ func (t *treeActions) changeBatch(entries []workspace.Entry, move bool, run func
 			if !affected {
 				continue
 			}
-			if d.saving.Peek() {
+			if d.isSaving() {
 				a.notifyWarn("", loc.SavingBusy())
 				return
 			}
-			if d.modified() {
+			if d.edit != nil && d.modified() {
 				dirty[d.textModel] = revision(d)
+			}
+			if d.hexModel != nil && d.hexModel.doc != nil && d.modified() {
+				dirtyHex[d.hexModel] = d.hexModel.doc.Version()
 			}
 		}
 		if len(items) == 1 {
@@ -327,7 +348,7 @@ func (t *treeActions) changeBatch(entries []workspace.Entry, move bool, run func
 						}
 					}
 					if r.dst != r.entry.Path {
-						t.relocate(r.entry.Path, r.dst, dirty)
+						t.relocate(r.entry.Path, r.dst, dirty, dirtyHex)
 					}
 				}
 				if r.dst != "" {
@@ -381,7 +402,7 @@ func (t *treeActions) runChange(run func() (string, error), done func(string, er
 // relocate follows a moved subtree. Replacing the document identity
 // refreshes path-dependent tab labels and breadcrumbs while retaining the
 // editor, including unsaved edits, selections and undo history.
-func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevision) {
+func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevision, dirtyHex map[*hexModel]uint64) {
 	a := t.app
 	a.stopLoad()
 	for _, path := range a.expanded.PeekKeys() {
@@ -423,10 +444,23 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 			}
 			if to == "" || d.diff != nil || d.isGitPreview() {
 				// The confirmation only covered edits made before the trash request.
-				if before, ok := dirty[d.textModel]; d.modified() && (!ok || before != revision(d)) {
-					a.notifyWarn("", loc.FilesDeletedWhileEditing(d.title()))
-					tabs = append(tabs, d)
-					continue
+				if d.edit != nil {
+					if before, ok := dirty[d.textModel]; d.modified() && (!ok || before != revision(d)) {
+						a.notifyWarn("", loc.FilesDeletedWhileEditing(d.title()))
+						tabs = append(tabs, d)
+						continue
+					}
+				} else if d.hexModel != nil {
+					before, ok := dirtyHex[d.hexModel]
+					var curVer uint64
+					if d.hexModel.doc != nil {
+						curVer = d.hexModel.doc.Version()
+					}
+					if d.modified() && (!ok || before != curVer) {
+						a.notifyWarn("", loc.FilesDeletedWhileEditing(d.title()))
+						tabs = append(tabs, d)
+						continue
+					}
 				}
 				if i < current {
 					index--
@@ -464,6 +498,17 @@ func (d *document) moved(path string, langs *languages.Registry, editors *editor
 		v := newVideoPreview(path, moved.video.size)
 		moved.video = v
 		moved.custom = v
+	}
+	if moved.hexModel != nil {
+		if !pathutil.Same(moved.hexModel.path, path) {
+			moved.hexModel.path = path
+			if moved.hexModel.doc != nil {
+				_ = moved.hexModel.doc.SetPath(path)
+			}
+		}
+		if moved.hex != nil {
+			moved.hex.doc = &moved
+		}
 	}
 	if moved.edit == nil {
 		return &moved

@@ -285,3 +285,86 @@ func TestPieceTableSaveAndResetAbortsOnConcurrentEdit(t *testing.T) {
 		t.Fatal("expected Modified()==true after aborted save")
 	}
 }
+
+func TestPieceTableUndoGroupsMergeAndTrim(t *testing.T) {
+	orig := []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55}
+	st, err := OpenReaderAt(bytes.NewReader(orig), int64(len(orig)), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	pt, err := NewPieceTable(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. BeginUndoGroup / EndUndoGroup makes Delete + Insert atomic.
+	pt.BeginUndoGroup()
+	if err := pt.Delete(1, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := pt.Insert(1, []byte{0xAA, 0xBB, 0xCC}); err != nil {
+		t.Fatal(err)
+	}
+	pt.EndUndoGroup()
+
+	if got := readAllPieceTable(t, pt); !bytes.Equal(got, []byte{0x00, 0xAA, 0xBB, 0xCC, 0x33, 0x44, 0x55}) {
+		t.Fatalf("after grouped replace = %X", got)
+	}
+	if !pt.Undo() {
+		t.Fatal("expected grouped Undo to succeed")
+	}
+	if got := readAllPieceTable(t, pt); !bytes.Equal(got, orig) {
+		t.Fatalf("after 1 grouped Undo = %X, want %X", got, orig)
+	}
+	if pt.Modified() {
+		t.Fatal("expected Modified()==false after undoing grouped edit")
+	}
+	if !pt.Redo() {
+		t.Fatal("expected grouped Redo to succeed")
+	}
+	if got := readAllPieceTable(t, pt); !bytes.Equal(got, []byte{0x00, 0xAA, 0xBB, 0xCC, 0x33, 0x44, 0x55}) {
+		t.Fatalf("after 1 grouped Redo = %X", got)
+	}
+
+	// 2. MergeLastUndoSteps merges two sequential edits (e.g. high nibble + low nibble).
+	if err := pt.Overwrite(0, []byte{0xF0}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pt.Overwrite(0, []byte{0xFE}); err != nil {
+		t.Fatal(err)
+	}
+	pt.MergeLastUndoSteps()
+	if !pt.Undo() {
+		t.Fatal("expected merged Undo to succeed")
+	}
+	if got := readAllPieceTable(t, pt); got[0] != 0x00 {
+		t.Fatalf("after 1 merged Undo byte 0 = 0x%02X, want 0x00", got[0])
+	}
+	if !pt.Redo() {
+		t.Fatal("expected merged Redo to succeed")
+	}
+	if got := readAllPieceTable(t, pt); got[0] != 0xFE {
+		t.Fatalf("after 1 merged Redo byte 0 = 0x%02X, want 0xFE", got[0])
+	}
+
+	// 3. Group-aware undo stack trimming caps logical steps at maxUndoStep without splitting a group.
+	for i := 0; i < 1050; i++ {
+		pt.BeginUndoGroup()
+		_ = pt.Overwrite(0, []byte{byte(i)})
+		_ = pt.Overwrite(1, []byte{byte(i + 1)})
+		pt.EndUndoGroup()
+	}
+	undoSteps := 0
+	for pt.Undo() {
+		undoSteps++
+	}
+	if undoSteps != pt.maxUndoStep {
+		t.Fatalf("undid %d logical steps after trimming, want %d", undoSteps, pt.maxUndoStep)
+	}
+	// Because each group wrote (i, i+1), stopping at the oldest retained group must keep byte1 == byte0+1.
+	got := readAllPieceTable(t, pt)
+	if got[1] != byte(got[0]+1) {
+		t.Fatalf("group was split during trim: byte0=0x%02X byte1=0x%02X", got[0], got[1])
+	}
+}

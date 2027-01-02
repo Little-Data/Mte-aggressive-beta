@@ -56,6 +56,8 @@ type document struct {
 	image            *imagePreview        // Raster images have no text buffer.
 	imageZoom        *imagePreviewZoom    // Per-view zoom and scroll state for image preview.
 	csv              *csvEditorState      // Per-view virtualized table state for CSV editor.
+	hexModel         *hexModel            // Shared paged byte document for Hex editor views.
+	hex              *hexEditorState      // Per-view virtualized Hex editor state.
 	video            *videoPreview        // Native video preview player and playback state.
 	audio            *audioPreview        // Native audio preview player and playback state.
 	custom           any                  // Opaque payload owned by custom non-text editors.
@@ -107,6 +109,9 @@ func (d *document) kind() editorID {
 	if d.binaryNotice != nil {
 		return editorBinaryNotice
 	}
+	if d.hexModel != nil {
+		return editorHex
+	}
 	if d.image != nil {
 		return editorImagePreview
 	}
@@ -155,6 +160,13 @@ func (d *document) releaseResources() {
 	}
 	if d.audio != nil {
 		d.audio.close()
+	}
+	if d.hex != nil {
+		d.hex.dispose()
+	}
+	if d.hexModel != nil {
+		d.hexModel.release()
+		d.hexModel = nil
 	}
 }
 
@@ -342,7 +354,25 @@ func (d *document) refreshBuffer() {
 	d.version.Set(d.edit.Buffer.Version())
 }
 
+func (d *document) isSaving() bool {
+	if d == nil {
+		return false
+	}
+	if d.edit != nil && d.saving != nil {
+		return d.saving.Peek()
+	}
+	if d.hexModel != nil && d.hexModel.saving != nil {
+		return d.hexModel.saving.Peek()
+	}
+	return false
+}
+
 func (d *document) dirty() bool {
+	if d.hexModel != nil {
+		d.hexModel.version.Get()
+		d.hexModel.saving.Get()
+		return d.hexModel.modified()
+	}
 	if d.edit == nil {
 		return false
 	}
@@ -355,18 +385,24 @@ func (d *document) dirty() bool {
 // If a save finished after more typing, the buffer's last MarkSaved no
 // longer describes the disk, even if the user undoes back to that version.
 func (d *document) modified() bool {
+	if d == nil {
+		return false
+	}
+	if d.hexModel != nil {
+		return d.hexModel.modified()
+	}
 	return d.edit != nil && (d.diverged || d.edit.Buffer.Modified())
 }
 
 func hasChanges(docs []*document) bool {
 	return slices.ContainsFunc(docs, func(d *document) bool {
-		return d.edit != nil && (d.saving.Peek() || d.modified())
+		return (d.edit != nil || d.hexModel != nil) && (d.isSaving() || d.modified())
 	})
 }
 
 func hasSaving(docs []*document) bool {
 	return slices.ContainsFunc(docs, func(d *document) bool {
-		return d.edit != nil && d.saving.Peek()
+		return d.isSaving()
 	})
 }
 
@@ -494,11 +530,11 @@ func (a *app) activateWithFocus(g *editorGroup, index, line, col int, focus bool
 		if w := a.tabs.windowOf(g); w != nil {
 			a.focusAuxWindow(w)
 		}
-		if same && d.edit != nil {
+		if same && (d.edit != nil || d.hexModel != nil) {
 			switch d.peekKind() {
 			case editorText:
 				g.editor.Focus()
-			case editorCSV:
+			case editorCSV, editorHex:
 				g.focus()
 			}
 		}
@@ -631,7 +667,7 @@ func (a *app) showFile(path string, opt fileOpen) {
 			return
 		}
 		// Existing tab uses an incompatible representation (e.g. raster image vs text/binary notice).
-		if d.edit != nil && d.modified() && len(a.tabs.viewsOf(d)) == 1 {
+		if (d.edit != nil || d.hexModel != nil) && d.modified() && len(a.tabs.viewsOf(d)) == 1 {
 			a.guard(d, func() {
 				a.readDocument(path, opt, "", d)
 			})
@@ -1004,6 +1040,10 @@ func (a *app) saveCurrent() {
 		d.preview.Set(false)
 		return
 	}
+	if d.hexModel != nil {
+		a.saveHexDocument(d, false, nil)
+		return
+	}
 	if !d.isUntitled() && (a.isFixOnSaveEnabled() || a.isFormatOnSaveEnabled()) {
 		a.runSavePipeline(d, func() {
 			if a.currentViewOf(d) != nil && d.canSave() {
@@ -1016,6 +1056,10 @@ func (a *app) saveCurrent() {
 }
 
 func (a *app) save(d *document, done func()) {
+	if d != nil && d.hexModel != nil {
+		a.saveHexDocument(d, false, done)
+		return
+	}
 	a.saveEncoded(d, d.encoding.Peek(), done)
 }
 
@@ -1068,10 +1112,10 @@ func (a *app) guardMany(targets []*document, proceed func()) {
 	}
 	var dirty []*document
 	for _, d := range docs {
-		if d.edit == nil || targets != nil && a.currentViewOf(d) == nil {
+		if (d.edit == nil && d.hexModel == nil) || targets != nil && a.currentViewOf(d) == nil {
 			continue
 		}
-		if d.saving.Peek() {
+		if d.isSaving() {
 			a.notifyWarn("", loc.SavingBusy())
 			return
 		}

@@ -107,6 +107,16 @@ const (
 	workspaceTrustEnabled       = "security.workspace.trust.enabled"
 	previewMode                 = "workbench.editor.enablePreview"
 	editorAssociations          = settings.EditorAssociations
+	hexColumnWidth              = "hexeditor.columnWidth"
+	hexBytesPerGroup            = "hexeditor.bytesPerGroup"
+	hexShowDecodedText          = "hexeditor.showDecodedText"
+	hexDecodedEncoding          = "hexeditor.decodedTextEncoding"
+	hexRenderControlChars       = "hexeditor.renderControlCharacters"
+	hexCopyType                 = "hexeditor.copyType"
+	hexDefaultEndianness        = "hexeditor.defaultEndianness"
+	hexDefaultEditMode          = "hexeditor.defaultEditMode"
+	hexShowInspector            = "hexeditor.showInspector"
+	hexColorSchemePref          = "hexeditor.colorScheme"
 	sidebarVisible              = "window.showSidebar"
 	restoreWindows              = "window.restoreWindows"
 )
@@ -147,6 +157,7 @@ const (
 	sectionFeaturesMerge      = "features.merge"
 	sectionFeaturesLSP        = "features.lsp"
 	sectionFeaturesFormatting = "features.formatting"
+	sectionFeaturesHexEditor  = "features.hexEditor"
 
 	sectionApplication         = "application"
 	sectionApplicationPlugins  = "application.plugins"
@@ -196,6 +207,7 @@ var settingSections = []settingSection{
 			{id: sectionFeaturesMerge, name: loc.Messages.SettingsFeaturesMerge},
 			{id: sectionFeaturesLSP, name: loc.Messages.SettingsEditorLsp},
 			{id: sectionFeaturesFormatting, name: loc.Messages.SettingsFeaturesFormatting},
+			{id: sectionFeaturesHexEditor, name: loc.Messages.EditorHexName},
 		},
 	},
 	{
@@ -294,6 +306,16 @@ var preferences = []preference{
 	{formatPrefFixOnSave, sectionFeaturesFormatting, false, loc.Messages.FormatFixOnSave, loc.FormatFixOnSaveDescription, "false", nil},
 	{formatPrefOnSaveExclude, sectionFeaturesFormatting, false, loc.Messages.FormatOnSaveExclude, loc.FormatOnSaveExcludeDescription, "", nil},
 	{formatPrefCommands, sectionFeaturesFormatting, false, loc.Messages.FormatTools, loc.FormatToolsDescription, "", nil},
+	{hexColumnWidth, sectionFeaturesHexEditor, false, loc.Messages.HexSettingColumnWidth, loc.HexSettingColumnWidthDesc, "16", []string{"8", "16", "24", "32"}},
+	{hexBytesPerGroup, sectionFeaturesHexEditor, false, loc.Messages.HexSettingBytesPerGroup, loc.HexSettingBytesPerGroupDesc, "8", []string{"1", "2", "4", "8", "16"}},
+	{hexShowDecodedText, sectionFeaturesHexEditor, false, loc.Messages.HexSettingShowDecodedText, loc.HexSettingShowDecodedTextDesc, "true", nil},
+	{hexDecodedEncoding, sectionFeaturesHexEditor, false, loc.Messages.HexSettingDecodedEncoding, loc.HexSettingDecodedEncodingDesc, "ascii", []string{"ascii", "utf-8", "utf-16le", "utf-16be", "windows-1252", "gb18030", "big5", "shift_jis"}},
+	{hexRenderControlChars, sectionFeaturesHexEditor, false, loc.Messages.HexSettingRenderControlChars, loc.HexSettingRenderControlCharsDesc, "false", nil},
+	{hexCopyType, sectionFeaturesHexEditor, false, loc.Messages.HexSettingCopyType, loc.HexSettingCopyTypeDesc, "Hex Octets", []string{"Hex Octets", "Hex", "Literal", "UTF-8", "C", "Go", "Java", "JSON", "Base64", "Hex Dump"}},
+	{hexDefaultEndianness, sectionFeaturesHexEditor, false, loc.Messages.HexSettingDefaultEndianness, loc.HexSettingDefaultEndiannessDesc, "little", []string{"little", "big"}},
+	{hexDefaultEditMode, sectionFeaturesHexEditor, false, loc.Messages.HexSettingDefaultEditMode, loc.HexSettingDefaultEditModeDesc, "overwrite", []string{"overwrite", "insert"}},
+	{hexShowInspector, sectionFeaturesHexEditor, false, loc.Messages.HexSettingShowInspector, loc.HexSettingShowInspectorDesc, "true", nil},
+	{hexColorSchemePref, sectionFeaturesHexEditor, false, loc.Messages.HexSettingColorScheme, loc.HexSettingColorSchemeDesc, "categories", []string{"categories", "dimZeros", "rainbow", "gradient", "none"}},
 	{workspaceTrustEnabled, sectionApplicationSecurity, false, loc.Messages.WorkspaceTrustEnabled, loc.WorkspaceTrustEnabledDescription, "true", nil},
 	{updateAutoCheck, sectionApplicationUpdate, false, loc.Messages.UpdateAutoCheck, loc.UpdateAutoCheckDescription, "true", nil},
 	{updateAutoDownload, sectionApplicationUpdate, false, loc.Messages.UpdateAutoDownload, loc.UpdateAutoDownloadDescription, "false", nil},
@@ -470,6 +492,40 @@ func preferenceName(v string) string {
 		return loc.SearchCollapseExpand()
 	case searchCollapseAlways:
 		return loc.SearchCollapseAlways()
+	case "little":
+		return loc.HexEndianLittle()
+	case "big":
+		return loc.HexEndianBig()
+	case "overwrite":
+		return loc.HexModeOverwrite()
+	case "insert":
+		return loc.HexModeInsert()
+	case "categories":
+		return loc.HexColorSchemeCategories()
+	case "dimZeros":
+		return loc.HexColorSchemeDimZeros()
+	case "rainbow":
+		return loc.HexColorSchemeRainbow()
+	case "gradient":
+		return loc.HexColorSchemeGradient()
+	case "none":
+		return loc.HexColorSchemeNone()
+	case "ascii":
+		return "ASCII"
+	case "utf-8":
+		return "UTF-8"
+	case "utf-16le":
+		return "UTF-16 LE"
+	case "utf-16be":
+		return "UTF-16 BE"
+	case "windows-1252":
+		return "Windows-1252"
+	case "gb18030":
+		return "GB18030"
+	case "big5":
+		return "Big5"
+	case "shift_jis":
+		return "Shift_JIS"
 	}
 	return v
 }
@@ -545,6 +601,9 @@ func (p *preferenceState) sanitizeValues(v settings.Values) {
 				}
 			} else if def.key == terminalDefaultProfile {
 				valid = x == "auto" || isKnownTerminalProfileID(x)
+			} else if def.key == hexColumnWidth {
+				n, err := strconv.Atoi(x)
+				valid = err == nil && n >= hexMinBytesPerRow && n <= hexMaxBytesPerRow
 			} else if lo, hi, number := historyBounds(def.key); number {
 				n, err := strconv.Atoi(x)
 				valid = err == nil && n >= lo && n <= hi

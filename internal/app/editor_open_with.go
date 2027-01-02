@@ -220,9 +220,29 @@ func (a *app) reopenTabWithEditor(d *document, targetID editorID, forceText bool
 				}
 			}
 		}
+		// If another tab already holds a live hexModel for this file and the
+		// target is editorHex, share that paged document without reopening.
+		if targetID == editorHex {
+			for other := range a.tabs.views {
+				if other != d && other.hexModel != nil && pathutil.Same(other.path, d.path) {
+					next := a.copyView(other)
+					next.preview = ui.NewSignal(d.preview != nil && d.preview.Peek())
+					next.pinned = ui.NewSignal(d.isPinned())
+					tabs := slices.Clone(g.tabs.Peek())
+					if at := slices.Index(tabs, d); at >= 0 {
+						d.releaseResources()
+						tabs[at] = next
+						g.tabs.Set(tabs)
+						a.activate(g, at, 0, 0)
+						g.focus()
+						return
+					}
+				}
+			}
+		}
 		a.readDocument(d.path, fileOpen{editorID: targetID, forceText: forceText}, "", d)
 	}
-	if d.edit != nil && d.modified() && len(a.tabs.viewsOf(d)) == 1 {
+	if (d.edit != nil || d.hexModel != nil) && d.modified() && len(a.tabs.viewsOf(d)) == 1 {
 		a.guard(d, proceed)
 		return
 	}

@@ -378,21 +378,21 @@ func TestResolveRemoteCommitLink(t *testing.T) {
 	}{
 		{
 			name:    "github https strips .git and credentials",
-			remotes: []Remote{{Name: "origin", URL: "https://token@github.com/Open-Mte/Mte.git"}},
+			remotes: []Remote{{Name: "origin", URL: "https://token@github.com/Open-Mte/mte.git"}},
 			hash:    sha,
-			want:    RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha},
+			want:    RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/mte/commit/" + sha},
 		},
 		{
 			name:    "github scp ssh",
-			remotes: []Remote{{Name: "origin", URL: "git@github.com:Open-Mte/Mte.git"}},
+			remotes: []Remote{{Name: "origin", URL: "git@github.com:Open-Mte/mte.git"}},
 			hash:    sha,
-			want:    RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha},
+			want:    RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/mte/commit/" + sha},
 		},
 		{
 			name:    "github ssh url with port",
-			remotes: []Remote{{Name: "origin", URL: "ssh://git@github.com:22/Open-Mte/Mte"}},
+			remotes: []Remote{{Name: "origin", URL: "ssh://git@github.com:22/Open-Mte/mte"}},
 			hash:    sha,
-			want:    RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha},
+			want:    RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/mte/commit/" + sha},
 		},
 		{
 			name:    "gitlab nested group",
@@ -415,12 +415,12 @@ func TestResolveRemoteCommitLink(t *testing.T) {
 		{
 			name: "prefers remote matching commit ref over origin",
 			remotes: []Remote{
-				{Name: "origin", URL: "https://github.com/fork/Mte.git"},
-				{Name: "upstream", URL: "https://github.com/Open-Mte/Mte.git"},
+				{Name: "origin", URL: "https://github.com/fork/mte.git"},
+				{Name: "upstream", URL: "https://github.com/Open-Mte/mte.git"},
 			},
 			refs: []string{"main", "upstream/main"},
 			hash: sha,
-			want: RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha},
+			want: RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/mte/commit/" + sha},
 		},
 		{
 			name:    "ignores local paths and invalid hashes",
@@ -430,7 +430,7 @@ func TestResolveRemoteCommitLink(t *testing.T) {
 		},
 		{
 			name:    "rejects non-sha hash",
-			remotes: []Remote{{Name: "origin", URL: "https://github.com/Open-Mte/Mte.git"}},
+			remotes: []Remote{{Name: "origin", URL: "https://github.com/Open-Mte/mte.git"}},
 			hash:    "HEAD",
 			want:    RemoteCommitLink{},
 		},
@@ -442,13 +442,13 @@ func TestResolveRemoteCommitLink(t *testing.T) {
 			}
 		})
 	}
-	if got := ResolveRemoteIssueURL(RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha}, "21"); got != "https://github.com/Open-Mte/Mte/issues/21" {
+	if got := ResolveRemoteIssueURL(RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/mte/commit/" + sha}, "21"); got != "https://github.com/Open-Mte/mte/issues/21" {
 		t.Fatalf("github issue URL = %q", got)
 	}
 	if got := ResolveRemoteIssueURL(RemoteCommitLink{Provider: "GitLab", URL: "https://gitlab.com/org/team/repo/-/commit/" + sha}, "9"); got != "https://gitlab.com/org/team/repo/-/issues/9" {
 		t.Fatalf("gitlab issue URL = %q", got)
 	}
-	if got := ResolveRemoteIssueURL(RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha}, "abc"); got != "" {
+	if got := ResolveRemoteIssueURL(RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/mte/commit/" + sha}, "abc"); got != "" {
 		t.Fatalf("accepted non-numeric issue = %q", got)
 	}
 }

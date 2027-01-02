@@ -108,6 +108,15 @@ func (a *app) availableCommands() commandList {
 		}
 		if a.canReopenEditorWith(d) {
 			cmds.add(loc.View(), loc.ReopenEditorWith(), "reopen editor with open with 选择编辑器 打开方式", "", func() { a.pickEditorForTab(d) })
+			if d.peekKind() == editorHex {
+				cmds.add(loc.EditorHexName(), loc.HexOpenActiveInText(), "open active file in text editor switch text 用文本编辑器打开", "", func() {
+					a.reopenTabWithEditor(d, editorText, false)
+				})
+			} else {
+				cmds.add(loc.EditorHexName(), loc.HexOpenActiveInHex(), "open active file in hex editor switch hex 用十六进制编辑器打开", "", func() {
+					a.reopenTabWithEditor(d, editorHex, false)
+				})
+			}
 		}
 		cmds.add(loc.File(), loc.CloseTab(), "close editor 关闭当前文件", a.keys.text("workbench.close"), a.closeCurrent)
 	}

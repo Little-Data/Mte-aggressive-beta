@@ -1,7 +1,7 @@
 > [!WARNING]
 > 此仓库为非官方修改版本，含有激进的改动，可能会在使用过程中出现崩溃等问题！
 >
-> 如想要官方稳定版，请访问 [Open-Mte/Mte](https://github.com/Open-Mte/Mte) 原版仓库
+> 如想要官方稳定版，请访问 [Open-Mte/mte](https://github.com/Open-Mte/mte) 原版仓库
 
 <p align="center">
   <img src="packaging/icon.png" alt="MTE(pre beta)" width="128" height="128">
@@ -88,7 +88,7 @@ git clean -fdx                                # 清理 .gitignore 中登记的�
 
 ## 致谢
 
-- [Open-Mte/Mte](https://github.com/Open-Mte/Mte)
+- [Open-Mte/mte](https://github.com/Open-Mte/mte)
 - [MyGo](https://github.com/egoist/mygo)
 - [Visual Studio Code](https://github.com/microsoft/vscode)
 - [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme)

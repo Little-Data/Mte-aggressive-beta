@@ -51,6 +51,7 @@ type pieceDelta struct {
 	newLen     int64
 	oldStateID uint64
 	newStateID uint64
+	groupID    uint64
 	span       EditSpan
 }
 
@@ -71,6 +72,9 @@ type PieceTable struct {
 	curStateID   uint64
 	savedStateID uint64
 	nextStateID  uint64
+	activeGroup  uint64
+	nextGroupID  uint64
+	groupDepth   int
 	maxUndoStep  int
 }
 
@@ -181,6 +185,8 @@ func (pt *PieceTable) resetLocked(size int64) {
 	pt.length = size
 	pt.undoStack = nil
 	pt.redoStack = nil
+	pt.activeGroup = 0
+	pt.groupDepth = 0
 	pt.nextStateID++
 	pt.curStateID = pt.nextStateID
 	pt.savedStateID = pt.curStateID
@@ -252,6 +258,49 @@ func (pt *PieceTable) CanRedo() bool {
 	pt.mu.RLock()
 	defer pt.mu.RUnlock()
 	return len(pt.redoStack) > 0
+}
+
+// AddedSpansInRange returns logical byte intervals [start, end) overlapping
+// [rangeStart, rangeEnd) that originate from SourceAdded (unsaved edits).
+// Lookup runs in O(log P + K) without touching disk or the LRU cache.
+func (pt *PieceTable) AddedSpansInRange(rangeStart, rangeEnd int64) [][2]int64 {
+	if rangeEnd <= rangeStart {
+		return nil
+	}
+	pt.mu.RLock()
+	defer pt.mu.RUnlock()
+	if len(pt.pieces) == 0 || rangeStart >= pt.length {
+		return nil
+	}
+	if rangeStart < 0 {
+		rangeStart = 0
+	}
+	if rangeEnd > pt.length {
+		rangeEnd = pt.length
+	}
+	idx := sort.Search(len(pt.pieceEnds), func(i int) bool {
+		return pt.pieceEnds[i] > rangeStart
+	})
+	var out [][2]int64
+	for i := idx; i < len(pt.pieces); i++ {
+		pEnd := pt.pieceEnds[i]
+		pStart := pEnd - pt.pieces[i].Length
+		if pStart >= rangeEnd {
+			break
+		}
+		if pt.pieces[i].Source == SourceAdded {
+			s0 := max(pStart, rangeStart)
+			e0 := min(pEnd, rangeEnd)
+			if e0 > s0 {
+				if len(out) > 0 && out[len(out)-1][1] == s0 {
+					out[len(out)-1][1] = e0
+				} else {
+					out = append(out, [2]int64{s0, e0})
+				}
+			}
+		}
+	}
+	return out
 }
 
 // Pieces returns a snapshot copy of the active piece list.
@@ -417,29 +466,79 @@ func (pt *PieceTable) Undo() bool {
 	return ok
 }
 
-// UndoSpan reverts the most recent edit and returns the reverse EditSpan so
-// callers (such as Document / SparseIndex) can update indices incrementally.
+// BeginUndoGroup starts an atomic undo transaction so all subsequent edits
+// until the matching EndUndoGroup are undone and redone as a single step.
+func (pt *PieceTable) BeginUndoGroup() {
+	pt.mu.Lock()
+	if pt.groupDepth == 0 {
+		pt.nextGroupID++
+		pt.activeGroup = pt.nextGroupID
+	}
+	pt.groupDepth++
+	pt.mu.Unlock()
+}
+
+// EndUndoGroup finishes an undo transaction started by BeginUndoGroup.
+func (pt *PieceTable) EndUndoGroup() {
+	pt.mu.Lock()
+	if pt.groupDepth > 0 {
+		pt.groupDepth--
+		if pt.groupDepth == 0 {
+			pt.activeGroup = 0
+		}
+	}
+	pt.mu.Unlock()
+}
+
+// MergeLastUndoSteps groups the last two undo entries into a single atomic undo
+// step (used to coalesce two-nibble hex byte entry into one undoable byte edit).
+func (pt *PieceTable) MergeLastUndoSteps() {
+	pt.mu.Lock()
+	n := len(pt.undoStack)
+	if n >= 2 {
+		gid := pt.undoStack[n-2].groupID
+		if gid == 0 {
+			pt.nextGroupID++
+			gid = pt.nextGroupID
+			pt.undoStack[n-2].groupID = gid
+		}
+		pt.undoStack[n-1].groupID = gid
+	}
+	pt.mu.Unlock()
+}
+
+// UndoSpan reverts the most recent edit (or undo group) and returns its reverse EditSpan.
 func (pt *PieceTable) UndoSpan() (EditSpan, bool) {
 	pt.mu.Lock()
 	defer pt.mu.Unlock()
 	if len(pt.undoStack) == 0 {
 		return EditSpan{}, false
 	}
-	d := pt.undoStack[len(pt.undoStack)-1]
-	pt.undoStack = pt.undoStack[:len(pt.undoStack)-1]
-	pt.redoStack = append(pt.redoStack, d)
+	targetGroup := pt.undoStack[len(pt.undoStack)-1].groupID
+	var lastRev EditSpan
+	for len(pt.undoStack) > 0 {
+		d := pt.undoStack[len(pt.undoStack)-1]
+		if targetGroup != 0 && d.groupID != targetGroup {
+			break
+		}
+		pt.undoStack = pt.undoStack[:len(pt.undoStack)-1]
+		pt.redoStack = append(pt.redoStack, d)
 
-	pt.pieces = slices.Replace(pt.pieces, d.startIdx, d.startIdx+len(d.newPieces), d.oldPieces...)
-	pt.length = d.oldLen
-	pt.curStateID = d.oldStateID
+		pt.pieces = slices.Replace(pt.pieces, d.startIdx, d.startIdx+len(d.newPieces), d.oldPieces...)
+		pt.length = d.oldLen
+		pt.curStateID = d.oldStateID
+		lastRev = EditSpan{
+			Offset:   d.span.Offset,
+			Deleted:  d.span.Inserted,
+			Inserted: d.span.Deleted,
+		}
+		if targetGroup == 0 {
+			break
+		}
+	}
 	pt.rebuildPieceEndsLocked()
 	pt.version++
-	rev := EditSpan{
-		Offset:   d.span.Offset,
-		Deleted:  d.span.Inserted,
-		Inserted: d.span.Deleted,
-	}
-	return rev, true
+	return lastRev, true
 }
 
 // Redo reapplies the most recently undone edit.
@@ -448,24 +547,34 @@ func (pt *PieceTable) Redo() bool {
 	return ok
 }
 
-// RedoSpan reapplies the most recently undone edit and returns its EditSpan so
-// callers (such as Document / SparseIndex) can update indices incrementally.
+// RedoSpan reapplies the most recently undone edit (or undo group) and returns its EditSpan.
 func (pt *PieceTable) RedoSpan() (EditSpan, bool) {
 	pt.mu.Lock()
 	defer pt.mu.Unlock()
 	if len(pt.redoStack) == 0 {
 		return EditSpan{}, false
 	}
-	d := pt.redoStack[len(pt.redoStack)-1]
-	pt.redoStack = pt.redoStack[:len(pt.redoStack)-1]
-	pt.undoStack = append(pt.undoStack, d)
+	targetGroup := pt.redoStack[len(pt.redoStack)-1].groupID
+	var lastSpan EditSpan
+	for len(pt.redoStack) > 0 {
+		d := pt.redoStack[len(pt.redoStack)-1]
+		if targetGroup != 0 && d.groupID != targetGroup {
+			break
+		}
+		pt.redoStack = pt.redoStack[:len(pt.redoStack)-1]
+		pt.undoStack = append(pt.undoStack, d)
 
-	pt.pieces = slices.Replace(pt.pieces, d.startIdx, d.startIdx+len(d.oldPieces), d.newPieces...)
-	pt.length = d.newLen
-	pt.curStateID = d.newStateID
+		pt.pieces = slices.Replace(pt.pieces, d.startIdx, d.startIdx+len(d.oldPieces), d.newPieces...)
+		pt.length = d.newLen
+		pt.curStateID = d.newStateID
+		lastSpan = d.span
+		if targetGroup == 0 {
+			break
+		}
+	}
 	pt.rebuildPieceEndsLocked()
 	pt.version++
-	return d.span, true
+	return lastSpan, true
 }
 
 // WriteTo streams the full logical document into w using a single 256 KiB
@@ -609,10 +718,6 @@ func (pt *PieceTable) applyEditLocked(off, delLen int64, ins Piece) {
 	pt.nextStateID++
 	newState := pt.nextStateID
 
-	if len(pt.undoStack) >= pt.maxUndoStep {
-		copy(pt.undoStack, pt.undoStack[1:])
-		pt.undoStack = pt.undoStack[:len(pt.undoStack)-1]
-	}
 	pt.undoStack = append(pt.undoStack, pieceDelta{
 		startIdx:   lo,
 		oldPieces:  oldPieces,
@@ -621,12 +726,14 @@ func (pt *PieceTable) applyEditLocked(off, delLen int64, ins Piece) {
 		newLen:     newLen,
 		oldStateID: oldState,
 		newStateID: newState,
+		groupID:    pt.activeGroup,
 		span: EditSpan{
 			Offset:   off,
 			Deleted:  delLen,
 			Inserted: ins.Length,
 		},
 	})
+	pt.trimUndoStackLocked()
 	pt.redoStack = pt.redoStack[:0]
 
 	pt.pieces = slices.Replace(pt.pieces, lo, hi, newPieces...)
@@ -634,4 +741,36 @@ func (pt *PieceTable) applyEditLocked(off, delLen int64, ins Piece) {
 	pt.curStateID = newState
 	pt.rebuildPieceEndsLocked()
 	pt.version++
+}
+
+func (pt *PieceTable) trimUndoStackLocked() {
+	if pt.maxUndoStep <= 0 || len(pt.undoStack) <= pt.maxUndoStep {
+		return
+	}
+	// Count logical undo steps (consecutive entries sharing a non-zero groupID count as 1).
+	steps := 0
+	for i := 0; i < len(pt.undoStack); i++ {
+		gid := pt.undoStack[i].groupID
+		if gid == 0 || i == 0 || pt.undoStack[i-1].groupID != gid {
+			steps++
+		}
+	}
+	if steps <= pt.maxUndoStep {
+		return
+	}
+	drop := 0
+	for steps > pt.maxUndoStep && drop < len(pt.undoStack) {
+		gid := pt.undoStack[drop].groupID
+		drop++
+		if gid != 0 {
+			for drop < len(pt.undoStack) && pt.undoStack[drop].groupID == gid {
+				drop++
+			}
+		}
+		steps--
+	}
+	if drop > 0 {
+		copy(pt.undoStack, pt.undoStack[drop:])
+		pt.undoStack = pt.undoStack[:len(pt.undoStack)-drop]
+	}
 }

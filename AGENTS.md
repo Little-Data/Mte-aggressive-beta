@@ -23,6 +23,7 @@
 - 根目录 `CHANGELOG.md` 同时作为 GitHub Release 说明和 MyGo 自动更新日志，版本按从新到旧排列，不擅自修改已发布版本的历史节。
 - 每个版本使用二级标题 `## <version> - YYYY-MM-DD`（与 `mygo.json` 的 `version` 一致），正文不能为空；版本内按需使用三级标题 `### 新增`、`### 变更`、`### 修复`（不要使用 `##`，避免截断 MyGo 解析）。
 - 条目保持简洁，一条只描述一项修改，避免冗长复合句；同类新增设置可合并为一条表述。
+- `（上游）`/`（依赖）` 前缀按改动实际来源判断，不看上游提交类型或标题：上游仓库代码或本地补丁的修改（即使夹在 `chore(deps)` 等依赖升级提交中）标 `（上游）`；只有真正来自 MyGo 等依赖升级本身的能力、接口或行为变化才标 `（依赖）`。
 - 发版补写时按上次发版标签到当前提交的改动整理用户可感知条目，过滤纯重构、测试和开发调试记录；修改后运行 `go run ./.github/scripts/releasenotes -version <version>` 校验提取结果。
 
 ## 上游合并
@@ -35,6 +36,7 @@
 
 - MTE 是 Go 与 MyGo 原生桌面应用。以 `go.mod`、`mygo.json` 和现有代码为准。涉及 MyGo 时，先读 [项目技能](.agents/skills/mygo-skills/SKILL.md)，再用 `go tool mygo skills` 查找对应指南。
 - **MyGo 始终使用最新发布版本（含预发布）**：升级或合并上游时检查 `github.com/egoist/mygo` 最新版本（`go list -m -versions`，注意 `@latest` 会跳过预发布），同步升级 `go.mod`、`mygo-patches.json` 的 `version`/`sum` 并按 `UPSTREAM.md` 第四节重基本地补丁，不要停留在旧版本。
+- MyGo 本地补丁以上游为准：补丁内除本分支确实需要保留的内容外，其余改动随上游同步（上游删除或已吸收的部分直接移除），不保留过时或冗余内容。
 - 根目录的 Go 代码仅保留启动入口 `main.go`，通过 `app.Run()` 启动应用。界面、交互及相关测试放在 `internal/app/`，编译时嵌入的图标资源放在 `internal/app/assets/`。
 - UI 图标优先按需直接引入微软官方 Codicons（`@vscode/codicons`，放在 `internal/app/assets/codicons/` 并在 `internal/app/icons.go` 中引用），不要自行绘制近似图标；仅当 Codicons 确实没有对应图标时，才在 `internal/app/assets/icons/` 中添加自定义 SVG。
 - 工作区、文本读写、Git、设置和符号解析逻辑分别放在 `internal/` 下的 `workspace`、`textfile`、`gitview`、`settings` 和 `symbols` 包中。

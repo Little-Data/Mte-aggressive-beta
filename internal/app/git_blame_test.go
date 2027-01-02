@@ -303,7 +303,7 @@ func TestGitBlameMultiRepositoryWorkspace(t *testing.T) {
 
 func TestGitBlameStatusBarHoverCard(t *testing.T) {
 	root, git := gitWorkspace(t)
-	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	git("remote", "add", "origin", "https://github.com/Open-Mte/mte.git")
 	write(t, root, "notes.txt", "line1\nline2\n")
 	git("add", "notes.txt")
 	git("commit", "-m", "feat: initial notes")

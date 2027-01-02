@@ -392,7 +392,7 @@ func TestSecurityMarkdownRemoteImageSSRFSizeAndPixelBounds(t *testing.T) {
 
 	root := t.TempDir()
 	defaultCache := newMarkdownImageCache(t.Context(), root, root)
-	if _, err := defaultCache.load(context.Background(), srv.URL+"/ok.png"); err == nil {
+	if _, err := defaultCache.load(t.Context(), srv.URL+"/ok.png"); err == nil {
 		t.Fatal("default markdownHTTPClient must block loopback address")
 	}
 	if hits.Load() != 0 {
@@ -405,7 +405,7 @@ func TestSecurityMarkdownRemoteImageSSRFSizeAndPixelBounds(t *testing.T) {
 	untrustedCache.client = srv.Client()
 	untrustedCache.allowRemote = false
 	untrustedCache.onRemoteBlocked = func() { blockedCalls.Add(1) }
-	if _, err := untrustedCache.load(context.Background(), srv.URL+"/ok.png"); err == nil {
+	if _, err := untrustedCache.load(t.Context(), srv.URL+"/ok.png"); err == nil {
 		t.Fatal("untrusted cache must block remote image fetch")
 	}
 	if hits.Load() != 0 || blockedCalls.Load() != 1 {
@@ -415,7 +415,7 @@ func TestSecurityMarkdownRemoteImageSSRFSizeAndPixelBounds(t *testing.T) {
 	// 4. Oversized HTTP response (> maxRemoteImageBytes) is rejected without OOM.
 	allowedCache := newMarkdownImageCache(t.Context(), root, root)
 	allowedCache.client = srv.Client()
-	if _, err := allowedCache.load(context.Background(), srv.URL+"/huge.png"); err == nil {
+	if _, err := allowedCache.load(t.Context(), srv.URL+"/huge.png"); err == nil {
 		t.Fatal("oversized remote image response must be rejected")
 	}
 

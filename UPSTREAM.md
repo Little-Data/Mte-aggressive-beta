@@ -4,7 +4,7 @@
 
 **基线**：本分支的导入点是上游 `a10d2af`「chore: update minimum Go version」。**生成合并补丁时用 `a10d2af` 作为 diff 左端**。
 
-> **合并记录**（仅保留最新一条，历史合并以 git 历史为准）：2027-01-02 已同步上游 `e8feb8d..759698d`（10 个提交：插件系统、语言包、设置下拉框统一、文案精简、隐私政策/官网、CI 调整，以及本分支 5 项贡献经上游改进后的回流 `e460fdd`），约 130 个文件合入——插件系统（internal/plugins、internal/locpack 与 app 的插件/语言包/设置界面）按上游整体合入；与本分支重叠的文件（admin_titlebar_test.go、editor_minimap_test.go、keybindings_test.go、preferences.go、windows.go、windows_test.go、workbench.go、loc 两文件、catalog_gen.go）按本文件约定手工解决，loc 以「上游新文案 + 本分支品牌/CLI 命令名替换」合并并重新生成 `catalog_gen.go`；上游回流对本分支功能的改进一律采纳上游实现（系统标题 `syncTitles` 随语言切换同步所有大小窗口、「打开应用数据目录」改用 `mygo.Shell.OpenPath` 并隐藏无存储时的菜单项、选区滚动条标记改用上游 `scrollbar-mark-colors`/`selection-scrollmarks` 补丁并从本分支 `scrollbars-minimap` 中移除、osutil 的 reveal 文件删除）；`PRIVACY.md` 保留本分支品牌与中文版适配（正文与上游一致，仅去掉官网章节）；**不采纳** `.github/workflows/pr-check.yml` 与 `website/` 的改动（按第三节约定）。
+> **合并记录**（仅保留最新一条，历史合并以 git 历史为准）：2027-01-02 已同步上游 `759698d..ce437c9`（4 个提交：MyGo v1.0.0-beta.20 升级、原生十六进制编辑器、仓库名统一为小写 `Open-Mte/mte`），上游 69 个改动文件中合入 47 个（排除 `.github/`、`website/` 与 `PRIVACY*`）——十六进制编辑器（internal/hexdoc、app 的 hex 编辑器与设置界面及本地化）按上游整体合入并接入本分支液体玻璃材质（浮动栏、快速设置、数据检查器）；与液体玻璃重叠的 app 文件按本文件约定保留本分支改动；`markdown_preview.go`、`markdown_preview_test.go`、`preview.go`、`security_boundaries_test.go` 采纳上游 beta.20 的共享取消实现；`loc` 两文件以「上游新文案 + 本分支品牌/CLI 命令名替换」合并并重新生成 `catalog_gen.go`；`mygo.json` 保留本分支更新仓库与公钥配置；`third_party/mygo-lineends-uniform.patch` 同步上游 `SetLineEnding` 修复，`mygo-patches.json` 维持本分支补丁清单；**不采纳** `.github/` 与 `website/` 的改动（按第三节约定）；`PRIVACY.md`、`PRIVACY.zh-CN.md` 不同步，直接保留本分支版本（按合并约定第 3 条）。
 
 ## 合并上游的约定（必读）
 
@@ -13,6 +13,7 @@
    - 上游改动与本分支重叠 → 按本文件记录的本分支值重新套用；
    - 无法判断 → **立即向用户提问，不要自行猜测**。
 2. 合并后按文末「合并后检查清单」验证，并回写本文件（修订过时条目、补充新差异）。
+3. `PRIVACY.md`、`PRIVACY.zh-CN.md` 不随上游同步，合并时直接保留本分支版本。
 
 ## 一、名称与身份（上游改动极易冲突）
 
@@ -75,9 +76,9 @@
 | editor-highlights | 编辑器选中与行高亮：①同字高亮不再要求整词边界，所有出现位置（包括英文子串、英文紧邻中文、中文连续文本等）都一致高亮；②当前行高亮在行内有选区/同字高亮时仍照常绘制，不再因选中文本而隐藏；③折行文本每行绘制自己的缩进引导线线段，避免后续折行行的当前行/文本背景遮住引导线（关闭玻璃时行高亮不透明尤为明显）；`TestWrappedOccurrences` 期望同步更新 | ui/editor/paint.go、ui/editor/paint_test.go |
 | bar-entry | 指针进入/离开编辑器时即使悬停区域没变也触发重绘，修复从右侧重新进入垂直滚动条区域且不在滑块位置时滑块不显示 | ui/editor/input.go |
 
-**升级到 v1.0.0-beta.20 的记录**：`diff-split-resize` 上游已吸收大部分（`placingDone`、拖动起始宽度与 `setWidth` 等），补丁仅保留 wrap 预算（`time.Duration`，按住拖动时 3ms）与释放/打断拖动时的 wrap 重排；`windows-drag-image` 重基于新版 `internal/windows/surface_drag.go`（保留上游对 clipart 的 `!d.clipboard` 等调整与我们的 extra 格式介质处理）；`deb-dev-version` 适配新版 `debVersion`（上游改为保留 `+build`、替换 `-`，只补 `0~` 数字开头）；`markdown-fence-autopair` 被上游吸收且实现更完善（`autoPairMarkdownBacktick(pair)`），补丁删除；`markdown.Options.LoadImage` 签名改为 `func(ctx context.Context, url string)`，`internal/app` 的 `markdownImageCache.load` 与调用处/测试同步适配。
+**升级到 v1.0.0-beta.20 的记录**：`diff-split-resize` 主体（`placingDone`、拖动起始宽度与 `setWidth` 等）已被上游吸收；本分支补丁删除，不再保留 wrap 预算与释放/打断拖动时的 wrap 重排；`windows-drag-image` 重基于新版 `internal/windows/surface_drag.go`（保留上游对 clipart 的 `!d.clipboard` 等调整与我们的 extra 格式介质处理）；`deb-dev-version` 适配新版 `debVersion`（上游改为保留 `+build`、替换 `-`，只补 `0~` 数字开头）；`markdown-fence-autopair` 被上游吸收且实现更完善（`autoPairMarkdownBacktick(pair)`），补丁删除；`markdown.Options.LoadImage` 签名改为 `func(ctx context.Context, url string)`，`internal/app` 的 `markdownImageCache.load` 与调用处/测试同步适配。`lineends-uniform` 补丁同步上游对统一行尾文件 `SetLineEnding` 改用 `ends.len()` 的修复。
 
-**升级 MyGo 版本时**：**始终升级到最新发布版本**（含预发布，用 `go list -m -versions` 确认，`@latest` 会跳过预发布）；同步更新 `go.mod`、`go.sum` 与 mygo-patches.json 的 `version`/`sum`；基线及上游补丁若上游同名文件更新则合并或移除已被上游吸收的补丁；本分支新增补丁需按新版源码重新套用（对照上表改动点，建议用旧版本+旧补丁 与 新版 做 `git merge-file` 三路合并后重生成补丁），然后 `go run ./cmd/prepare-mygo -rebuild` 并跑一次构建冒烟。
+**升级 MyGo 版本时**：**始终升级到最新发布版本**（含预发布，用 `go list -m -versions` 确认，`@latest` 会跳过预发布）；同步更新 `go.mod`、`go.sum` 与 mygo-patches.json 的 `version`/`sum`；基线及上游补丁若上游同名文件更新则合并或移除已被上游吸收的补丁；**补丁内容以上游为准：除本分支确实需要保留的内容外，其余改动随上游同步（上游删除或已吸收的部分直接移除），不保留过时或冗余内容**；本分支新增补丁需按新版源码重新套用（对照上表改动点，建议用旧版本+旧补丁 与 新版 做 `git merge-file` 三路合并后重生成补丁），然后 `go run ./cmd/prepare-mygo -rebuild` 并跑一次构建冒烟。
 
 ## 五、更新器与更新仓库
 
@@ -88,7 +89,7 @@
 ## 六、版本与 CHANGELOG 约定
 
 - mygo.json `version` 可为 `MAJOR.MINOR.PATCH` 或 `dev.*` 形态；**构建版本以 CHANGELOG 最新 `## dev.*` 章节为权威来源**：tag = 章节名 + 构建提交前 7 位（如 `dev.202701010621.b514036`——日期时间取自章节名，不再取系统日期），Release 说明由 `section_of` 从 tag 去尾段回退命中该章节；发布后把完整 tag 写回 mygo.json——仓库 version 记录最近一次 dev 构建。相关校验正则为 `dev\.[0-9]{8,14}(\.[0-9a-f]{7})?`（章节名 8~14 位、可带 7 位提交后缀）。
-- CHANGELOG.md：新章节在前，`## <version> - YYYY-MM-DD`，正文只用三级标题 `### 新增`、`### 变更`、`### 修复`、`### 其它`；**非软件代码的更改（工作流、文档、流程、补丁管理等）归入 `### 其它`**；手工 dev 章节是 Release 说明的来源之一。**合并上游时：新建手写 dev 章节（如 `dev.202612312213`）置于文件最前，上游带来的条目收录其中并以「（上游）」前缀标记（例：`- （上游）以管理员权限运行时在标题栏显示提示`），本分支独有改动也全部写入该章节，不再单列上游版本章节**。**依赖升级（如 MyGo 等）带来的条目以「（依赖）」前缀标记**，与上游 MTE 代码的「（上游）」前缀区分。条目保持简洁，一条只描述一项修改，避免冗长复合句；同类新增设置可合并为一条表述。
+- CHANGELOG.md：新章节在前，`## <version> - YYYY-MM-DD`，正文只用三级标题 `### 新增`、`### 变更`、`### 修复`、`### 其它`；**非软件代码的更改（工作流、文档、流程、补丁管理等）归入 `### 其它`**；手工 dev 章节是 Release 说明的来源之一。**合并上游时：新建手写 dev 章节（如 `dev.202612312213`）置于文件最前，上游带来的条目收录其中并以「（上游）」前缀标记（例：`- （上游）以管理员权限运行时在标题栏显示提示`），本分支独有改动也全部写入该章节，不再单列上游版本章节**。**依赖升级（如 MyGo 等）带来的条目以「（依赖）」前缀标记**，与上游 MTE 代码的「（上游）」前缀区分。条目保持简洁，一条只描述一项修改，避免冗长复合句；同类新增设置可合并为一条表述。`（上游）`/`（依赖）` 前缀按改动实际来源判断，不看上游提交类型或标题：上游仓库代码或本地补丁的修改（即使夹在 `chore(deps)` 等依赖升级提交中）标 `（上游）`；只有真正来自 MyGo 等依赖升级本身的能力、接口或行为变化才标 `（依赖）`。
 - **品牌变更不写入更新日志（CHANGELOG）**：应用名/命令名/标识等品牌适配（如 `MTE`→`MTE(pre beta)`、`mte`→`mte-prebeta`、`MTE[管理员]`→`MTE(pre beta)[管理员]` 等文案或标识调整）属于本分支内部适配，不写进任何 CHANGELOG 章节（含合并上游时的新建 dev 章节）。
 - 校验命令：`go run ./.github/scripts/releasenotes -version <version>`。
 

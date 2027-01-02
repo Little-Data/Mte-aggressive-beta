@@ -180,6 +180,9 @@ func (t *treeActions) menu(e workspace.Entry) func(*ui.Menu) {
 			}
 			t.app.scopedMenuItem(m, loc.FilesOpenToSide(), "explorer.openToSide").OnClick(func() { t.openToSide(e) })
 			m.Item(loc.FilesOpenWith()).OnClick(func() { t.app.pickEditorForPath(full) })
+			m.Item(loc.EditorOpenWithHex()).OnClick(func() {
+				t.app.showFile(full, fileOpen{editorID: editorHex})
+			})
 			m.Separator()
 			t.app.scopedMenuItem(m, revealLabel(), "explorer.reveal").OnClick(func() { t.reveal(e) })
 			m.Item(loc.OpenInTerminal()).OnClick(func() { t.app.openTerminal(filepath.Dir(full), false) })

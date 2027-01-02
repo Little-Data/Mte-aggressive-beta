@@ -17,6 +17,15 @@ index 4d49666..8daebe3 100644
  }
  
  // editKind groups edits into undo steps: typing in a row is one step,
+@@ -217,7 +218,7 @@ func (b *Buffer) SetLineEnding(ending string) {
+ 	b.mu.Lock()
+ 	defer b.mu.Unlock()
+ 	code := endCode(ending)
+-	n := b.ends.codes.Len()
++	n := b.ends.len()
+ 	var changed bool
+ 	switch code {
+ 	case endCRLF:
 @@ -310,7 +311,7 @@ func (b *Buffer) SetLanguage(l *Language) {
  func (b *Buffer) Modified() bool {
  	b.mu.Lock()

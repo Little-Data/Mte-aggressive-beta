@@ -325,9 +325,11 @@ type markdownImageCache struct {
 }
 
 type imageFetch struct {
-	done chan struct{}
-	src  ui.ImageSource
-	err  error
+	done    chan struct{}
+	cancel  context.CancelFunc
+	waiters int
+	src     ui.ImageSource
+	err     error
 }
 
 func newMarkdownImageCache(ctx context.Context, root, dir string) *markdownImageCache {
@@ -388,7 +390,7 @@ func (c *markdownImageCache) seedMarkdownOptions(opts *markdown.Options) {
 
 func (c *markdownImageCache) load(ctx context.Context, dest string) (ui.ImageSource, error) {
 	if ctx == nil {
-		ctx = c.ctx
+		ctx = context.Background()
 	}
 	key, kind, localPath, ok := c.cacheKey(dest)
 	if !ok {
@@ -409,50 +411,70 @@ func (c *markdownImageCache) load(ctx context.Context, dest string) (ui.ImageSou
 		c.mu.Unlock()
 		return src, nil
 	}
-	if call := c.inflight[key]; call != nil {
+	call := c.inflight[key]
+	if call == nil {
+		fetchCtx, cancel := context.WithCancel(c.ctx)
+		call = &imageFetch{
+			done:    make(chan struct{}),
+			cancel:  cancel,
+			waiters: 1,
+		}
+		c.inflight[key] = call
 		c.mu.Unlock()
-		select {
-		case <-call.done:
-			return call.src, call.err
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-c.ctx.Done():
-			return nil, c.ctx.Err()
-		}
-	}
-	call := &imageFetch{done: make(chan struct{})}
-	c.inflight[key] = call
-	c.mu.Unlock()
 
-	var (
-		src ui.ImageSource
-		err error
-	)
-	switch kind {
-	case "local":
-		var img *imagePreview
-		img, err = readWorkspaceImage(c.root, localPath)
-		if err == nil {
-			src = img.src
-		}
-	case "remote":
-		src, err = c.fetchRemote(ctx, dest)
-	case "data":
-		src, err = decodeDataURIImage(dest)
+		go func() {
+			defer cancel()
+			var (
+				src ui.ImageSource
+				err error
+			)
+			switch kind {
+			case "local":
+				var img *imagePreview
+				img, err = readWorkspaceImage(c.root, localPath)
+				if err == nil {
+					src = img.src
+				}
+			case "remote":
+				src, err = c.fetchRemote(fetchCtx, dest)
+			case "data":
+				src, err = decodeDataURIImage(dest)
+			}
+
+			c.mu.Lock()
+			if err == nil && src != nil {
+				c.loaded[key] = src
+			}
+			delete(c.inflight, key)
+			call.src, call.err = src, err
+			close(call.done)
+			c.mu.Unlock()
+			if err == nil && src != nil {
+				c.shared.put(key, kind, c.root, c.dir, dest, src)
+			}
+		}()
+	} else {
+		call.waiters++
+		c.mu.Unlock()
 	}
 
-	c.mu.Lock()
-	if err == nil && src != nil {
-		c.loaded[key] = src
+	defer func() {
+		c.mu.Lock()
+		call.waiters--
+		if call.waiters == 0 {
+			call.cancel()
+		}
+		c.mu.Unlock()
+	}()
+
+	select {
+	case <-call.done:
+		return call.src, call.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-c.ctx.Done():
+		return nil, c.ctx.Err()
 	}
-	delete(c.inflight, key)
-	call.src, call.err = src, err
-	close(call.done)
-	c.mu.Unlock()
-	if err == nil && src != nil {
-		c.shared.put(key, kind, c.root, c.dir, dest, src)
-	}
-	return src, err
 }
 
 func (c *markdownImageCache) fetchRemote(ctx context.Context, dest string) (ui.ImageSource, error) {

@@ -442,26 +442,27 @@ func (a *app) buildRecentMenu(m *ui.Menu, parentLeft float32) {
 func (a *app) buildEditMenu(m *ui.Menu) {
 	d := a.current()
 	hasCSV := d != nil && d.edit != nil && d.peekKind() == editorCSV
+	hasHex := d != nil && d.hexModel != nil && d.peekKind() == editorHex
 	hasEdit := d != nil && d.edit != nil && !d.showingPreview()
 	hasDiff := d != nil && d.diff != nil
-	hasDoc := hasEdit || hasDiff || hasCSV
-	editable := (hasEdit || hasCSV) && !d.edit.ReadOnly || hasDiff && d.diff.Editable
+	hasDoc := hasEdit || hasDiff || hasCSV || hasHex
+	editable := (hasEdit || hasCSV) && !d.edit.ReadOnly || hasDiff && d.diff.Editable || (hasHex && !d.hexModel.saving.Peek())
 	var activeBuf *editor.Buffer
 	if (hasEdit || hasCSV) && !d.edit.ReadOnly {
 		activeBuf = d.edit.Buffer
 	} else if hasDiff && d.diff.Editable && d.diff.New != nil {
 		activeBuf = d.diff.New
 	}
-	canUndo := activeBuf != nil && activeBuf.CanUndo()
-	canRedo := activeBuf != nil && activeBuf.CanRedo()
+	canUndo := activeBuf != nil && activeBuf.CanUndo() || (hasHex && !d.hexModel.saving.Peek() && d.hexModel.canUndo())
+	canRedo := activeBuf != nil && activeBuf.CanRedo() || (hasHex && !d.hexModel.saving.Peek() && d.hexModel.canRedo())
 	undoLabel := loc.CmdUndo()
-	if canUndo {
+	if activeBuf != nil && activeBuf.CanUndo() {
 		if step := activeBuf.UndoName(); step != "" {
 			undoLabel = loc.CmdUndoNamed(step)
 		}
 	}
 	redoLabel := loc.CmdRedo()
-	if canRedo {
+	if activeBuf != nil && activeBuf.CanRedo() {
 		if step := activeBuf.RedoName(); step != "" {
 			redoLabel = loc.CmdRedoNamed(step)
 		}
@@ -474,8 +475,8 @@ func (a *app) buildEditMenu(m *ui.Menu) {
 	a.titleEditorMenuItem(m, loc.Copy(), editor.Copy, hasDoc)
 	a.titleEditorMenuItem(m, loc.Paste(), editor.Paste, editable)
 	m.Separator()
-	a.titleEditorMenuItem(m, loc.CmdFind(), editor.Find, hasEdit || hasDiff)
-	a.titleEditorMenuItem(m, loc.CmdReplace(), editor.FindReplace, hasEdit && !d.edit.ReadOnly || hasDiff && d.diff.Editable)
+	a.titleEditorMenuItem(m, loc.CmdFind(), editor.Find, hasEdit || hasDiff || hasHex)
+	a.titleEditorMenuItem(m, loc.CmdReplace(), editor.FindReplace, hasEdit && !d.edit.ReadOnly || hasDiff && d.diff.Editable || (hasHex && !d.hexModel.saving.Peek()))
 	m.Separator()
 	a.titleMenuItem(m, loc.FindInFiles(), "workbench.find", false)
 	a.titleMenuItem(m, loc.KeyReplaceFiles(), "workbench.replace", false)
@@ -489,12 +490,13 @@ func (a *app) buildEditMenu(m *ui.Menu) {
 func (a *app) buildSelectionMenu(m *ui.Menu) {
 	d := a.current()
 	hasCSV := d != nil && d.edit != nil && d.peekKind() == editorCSV
+	hasHex := d != nil && d.hexModel != nil && d.peekKind() == editorHex
 	hasEdit := d != nil && d.edit != nil && !d.showingPreview()
 	hasDiff := d != nil && d.diff != nil
 	hasDoc := hasEdit || hasDiff
 	editable := hasEdit && !d.edit.ReadOnly || hasDiff && d.diff.Editable
 
-	a.titleEditorMenuItem(m, loc.CmdSelectAll(), editor.SelectAll, hasDoc || hasCSV)
+	a.titleEditorMenuItem(m, loc.CmdSelectAll(), editor.SelectAll, hasDoc || hasCSV || hasHex)
 	a.titleEditorMenuItem(m, loc.CmdExpandSelection(), editor.SelectLarger, hasDoc)
 	a.titleEditorMenuItem(m, loc.CmdShrinkSelection(), editor.SelectSmaller, hasDoc)
 	m.Separator()
@@ -518,6 +520,28 @@ func (a *app) runEditorMenuCommand(cmd editor.Command) {
 	}
 	d := a.current()
 	if d == nil {
+		return
+	}
+	if d.hexModel != nil && d.peekKind() == editorHex && d.hex != nil {
+		c := ui.Current()
+		switch cmd {
+		case editor.Undo:
+			d.hex.undo()
+		case editor.Redo:
+			d.hex.redo()
+		case editor.Cut:
+			d.hex.cut(c)
+		case editor.Copy:
+			d.hex.copy(c)
+		case editor.Paste:
+			d.hex.paste(c)
+		case editor.SelectAll:
+			d.hex.selectAll()
+		case editor.Find:
+			d.hex.openFind()
+		case editor.FindReplace:
+			d.hex.openReplace()
+		}
 		return
 	}
 	if d.edit != nil && d.peekKind() == editorCSV && d.csv != nil {
@@ -608,7 +632,8 @@ func (a *app) buildGoMenu(m *ui.Menu) {
 		return a.titleMenuItem(m, label, id, actions.disabled(id))
 	}
 	d := a.current()
-	hasTextDoc := d != nil && !d.showingPreview()
+	hasHex := d != nil && d.hexModel != nil && d.hex != nil && d.peekKind() == editorHex
+	hasTextDoc := d != nil && !d.showingPreview() && (d.edit != nil || d.diff != nil)
 	hasEdit := hasTextDoc && d.edit != nil
 	item(loc.GoBack(), "workbench.goBack")
 	item(loc.GoForward(), "workbench.goForward")
@@ -639,13 +664,24 @@ func (a *app) buildGoMenu(m *ui.Menu) {
 	if hint := a.keys.text("workbench.lsp.references"); hint != "" {
 		refsItem.Trailing(hint)
 	}
-	jump := m.Item(loc.QuickJump()).Disabled(!hasTextDoc).OnClick(func() {
-		if a.canRunMenu(false) {
-			a.startJump()
+	if hasHex {
+		jump := m.Item(loc.HexGoToOffset()).OnClick(func() {
+			if a.canRunMenu(false) {
+				d.hex.openGoToOffset()
+			}
+		})
+		if hint := ui.ShortcutText(ui.Cmd, ui.KeyG); hint != "" {
+			jump.Trailing(hint)
 		}
-	})
-	if hint := a.keys.text("editor.goToLine"); hint != "" {
-		jump.Trailing(hint)
+	} else {
+		jump := m.Item(loc.QuickJump()).Disabled(!hasTextDoc).OnClick(func() {
+			if a.canRunMenu(false) {
+				a.startJump()
+			}
+		})
+		if hint := a.keys.text("editor.goToLine"); hint != "" {
+			jump.Trailing(hint)
+		}
 	}
 	m.Separator()
 	m.Item(loc.LspNextProblem()).Disabled(!hasEdit).OnClick(func() {
