@@ -136,7 +136,7 @@ func (a *app) titlebarBrand() string {
 	if a.isAdmin {
 		return loc.TitlebarAdminBrand()
 	}
-	return "MTE(pre beta)"
+	return appName
 }
 
 func (a *app) titlebar() {

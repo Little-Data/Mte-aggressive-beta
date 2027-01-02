@@ -29,6 +29,9 @@ import (
 	"mte/internal/theme"
 )
 
+// appName is the application name used for window titles and user data.
+const appName = "MTE(pre beta)"
+
 type panel int
 
 const (
@@ -744,6 +747,12 @@ func (h *openHistory) startPath(args []string) (root, file string) {
 
 // Run starts MTE and runs its event loop until the application exits.
 func Run() {
+	// A plain `go run .` binary is named after the module (mte): use the
+	// app's real name so user data lands in the same directory as the
+	// packaged app.
+	if !mygo.App.IsPackaged() {
+		mygo.App.SetName(appName)
+	}
 	if gitview.RunAskpass(os.Args[1:]) {
 		return
 	}
