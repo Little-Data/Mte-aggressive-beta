@@ -81,6 +81,10 @@ go tool mygo vet .                            # 检查原生界面代码
 
 具体详情请看 [UPSTREAM.md](UPSTREAM.md)
 
+## 隐私政策
+
+请看 [PRIVACY.zh-CN.md](PRIVACY.zh-CN.md)
+
 ## 致谢
 
 - [Open-Mte/Mte](https://github.com/Open-Mte/Mte)

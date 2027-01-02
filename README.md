@@ -83,6 +83,10 @@ go tool mygo vet .                            # Check native UI code
 
 For more details, please see [UPSTREAM.md](UPSTREAM.md)
 
+## Privacy Policy
+
+please see [PRIVACY.md](PRIVACY.md)
+
 ## Acknowledgments
 
 - [Open-Mte/Mte](https://github.com/Open-Mte/Mte)
