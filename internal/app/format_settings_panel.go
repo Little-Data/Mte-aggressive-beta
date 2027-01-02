@@ -486,7 +486,6 @@ func (a *app) formatHealthStatusPanel(scope int, onEditCustom func(langID string
 	}, func(_, _ probeKey) {
 		runProbe()
 	})
-	runProbe()
 
 	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true),
 		s.BorderWidth(1), a.border(tpLine), s.Radius(4), a.bg(tpPanelBG)).Children(func() {

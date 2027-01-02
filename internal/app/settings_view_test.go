@@ -151,6 +151,38 @@ func TestSettingsModifiedTabByScope(t *testing.T) {
 	}
 }
 
+func TestSettingsPanelsHaveNoOwnedWrites(t *testing.T) {
+	var sections []string
+	for _, sec := range settingSections {
+		if len(sec.children) == 0 {
+			sections = append(sections, sec.id)
+			continue
+		}
+		for _, sub := range sec.children {
+			sections = append(sections, sub.id)
+		}
+	}
+	for _, id := range sections {
+		t.Run(id, func(t *testing.T) {
+			root := t.TempDir()
+			a, tt, c := preferenceApp(t, root, settings.Store{Dir: t.TempDir()})
+			tt.Resize(1400, 900)
+			c.Post(func() { a.openSettingsSection(id, "") })
+			tt.Frame()
+			tt.Frame()
+			if w := tt.OwnedWrites(); len(w) > 0 {
+				t.Fatalf("settings section %q writes signals while rendering: %v", id, w)
+			}
+			if u := tt.Untracked(); len(u) > 0 {
+				t.Fatal(u)
+			}
+			if se := tt.StaticEffects(); len(se) > 0 {
+				t.Fatal(se)
+			}
+		})
+	}
+}
+
 func TestSettingsTwoLevelNavigation(t *testing.T) {
 	// Every preference must map to a valid second-level subcategory.
 	for _, def := range preferences {

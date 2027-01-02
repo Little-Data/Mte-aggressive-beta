@@ -1177,15 +1177,7 @@ func (r *markdownHTMLRenderer) renderImageItem(item markdownImageItem) {
 	var loadGen uint64
 	alive := true
 	ui.OnCleanup(func() { alive = false })
-	startLoad := func(dest string) {
-		if dest == "" {
-			src.Set(nil)
-			return
-		}
-		if cached := r.cache.peek(dest); cached != nil {
-			src.Set(cached)
-			return
-		}
+	startAsyncLoad := func(dest string) {
 		loadGen++
 		gen := loadGen
 		go func() {
@@ -1200,8 +1192,21 @@ func (r *markdownHTMLRenderer) renderImageItem(item markdownImageItem) {
 			})
 		}()
 	}
+	startLoad := func(dest string) {
+		if dest == "" {
+			src.Set(nil)
+			return
+		}
+		if cached := r.cache.peek(dest); cached != nil {
+			src.Set(cached)
+			return
+		}
+		startAsyncLoad(dest)
+	}
 	if src.Peek() == nil && initialURL != "" {
-		startLoad(initialURL)
+		// The render body must only read signals; a cache miss starts the
+		// load asynchronously, and its result is written from c.Post.
+		startAsyncLoad(initialURL)
 	}
 	if hasSchemeSources {
 		ui.Watch(func() string {

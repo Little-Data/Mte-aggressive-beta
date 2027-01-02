@@ -61,6 +61,9 @@ func TestQuickOpenSwitchModes(t *testing.T) {
 	if tt.Focused("搜索文件名或路径") || a.current() == nil || a.current().title() != "service.go" {
 		t.Fatal("cancelling quick open changed the active tab")
 	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Fatalf("quick open writes signals while rendering: %v", w)
+	}
 }
 
 func TestQuickOpenFilePositionAndActions(t *testing.T) {

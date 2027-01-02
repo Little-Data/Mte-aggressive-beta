@@ -129,8 +129,13 @@ func (q *quickOpenState) loadIndex(root string) {
 // navigation on the active side of a diff. It supplies the preview session
 // to the same input that searches for files.
 func (a *app) renderGoToLine(_ ui.Element, g *editor.GoToLineBar) {
-	a.quick.jump.Set(g)
-	a.quickOpen()
+	// The render callback runs in an owned scope; write the picker state in
+	// a Watch apply, which may update signals.
+	ready := ui.NewSignal(true)
+	ui.Watch(ready.Get, func(_, _ bool) {
+		a.quick.jump.Set(g)
+		a.quickOpen()
+	})
 	ui.OnCleanup(func() {
 		if a.quick.jump.Peek() == g {
 			a.quick.jump.Set(nil)
@@ -253,16 +258,20 @@ func (a *app) quickOpenDialogFor(host *auxWindow) {
 				checkedFiles = true
 			}
 		})
+		ui.Watch(mode.Get, func(prefix, _ string) {
+			if prefix == ":" || prefix == "@" {
+				a.startJump()
+			} else {
+				q.cancelJump()
+			}
+		})
 		ui.DynamicOn(mode.Get, func(prefix string) {
 			switch prefix {
 			case ":":
-				a.startJump()
 				a.jumpInput(query, input)
 			case "@":
-				a.startJump()
 				a.symbolInput(query, input)
 			default:
-				q.cancelJump()
 				input.Focus() // Closing a native preview returns focus to the editor.
 				switch prefix {
 				case ">":

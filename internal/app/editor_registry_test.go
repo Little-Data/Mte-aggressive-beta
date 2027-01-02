@@ -316,6 +316,9 @@ func TestMarkdownPreviewTabSwitchKeepsCachedImagesWithoutJitter(t *testing.T) {
 	if se := tt.StaticEffects(); len(se) > 0 {
 		t.Fatalf("static effects: %v", se)
 	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Fatalf("markdown preview writes signals while rendering: %v", w)
+	}
 }
 
 type testHexEditorPane struct{}

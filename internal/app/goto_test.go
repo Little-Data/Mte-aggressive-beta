@@ -47,4 +47,7 @@ func TestGoToLinePicker(t *testing.T) {
 	if !tt.HasExactText("行 21，列 1") {
 		t.Fatal("clicking the proposed target did not jump")
 	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Fatalf("go-to-line writes signals while rendering: %v", w)
+	}
 }
