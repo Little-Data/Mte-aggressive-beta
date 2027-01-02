@@ -177,6 +177,7 @@
   "showModifiedSettings": "Show Modified Settings Only",
   "user": "User",
   "workspace": "Workspace",
+  "modified": "Modified",
   "commonSettings": "Common Settings",
   "textEditor": "Text Editor",
   "files": "Files",

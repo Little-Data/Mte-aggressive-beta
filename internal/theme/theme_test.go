@@ -248,6 +248,34 @@ func TestLoadUserThemesFromDir(t *testing.T) {
 	}
 }
 
+func TestLightActiveLineHighlightVisible(t *testing.T) {
+	reg, _ := New("")
+	light := reg.Resolve("light", ColorCustomizations{}, TokenColorCustomizations{})
+	diff := func(a, b uint8) int {
+		if a > b {
+			return int(a - b)
+		}
+		return int(b - a)
+	}
+	delta := max(diff(light.ActiveLine.R, light.EditorBG.R), diff(light.ActiveLine.G, light.EditorBG.G), diff(light.ActiveLine.B, light.EditorBG.B))
+	if delta < 28 {
+		t.Fatalf("light active line highlight too close to editor background: active=%v bg=%v", light.ActiveLine, light.EditorBG)
+	}
+}
+
+func TestLightGitBlameForegroundContrast(t *testing.T) {
+	reg, _ := New("")
+	light := reg.Resolve("light", ColorCustomizations{}, TokenColorCustomizations{})
+	l1, l2 := relativeLuminance(light.GitBlame), relativeLuminance(light.EditorBG)
+	if l1 < l2 {
+		l1, l2 = l2, l1
+	}
+	ratio := (l1 + 0.05) / (l2 + 0.05)
+	if ratio < 4 {
+		t.Fatalf("light git blame foreground contrast = %.2f, want >= 4 (fg=%v bg=%v)", ratio, light.GitBlame, light.EditorBG)
+	}
+}
+
 func TestVSCodeHoverDerivation(t *testing.T) {
 	reg, _ := New("")
 

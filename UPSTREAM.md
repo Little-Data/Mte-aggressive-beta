@@ -19,7 +19,7 @@
 
 | 项 | 上游值 | 本分支值 | 涉及位置 |
 |---|---|---|---|
-| 应用名称 | `MTE` | `MTE(pre beta)` | mygo.json `name`；窗口/欢迎页/辅助窗口标题（windows.go、aux_window.go、workbench.go）；标题栏图标 label（titlebar_menu.go）；输出面板通道（output.go）；Profile 对话框（profiles.go）；CLI 版本前缀（cli.go）；若干错误文案（cli_run.go、context_menu_windows.go、file_associations_windows.go） |
+| 应用名称 | `MTE` | `MTE(pre beta)` | mygo.json `name`；`internal/app/app.go` 的 `appName` 常量；窗口/欢迎页/辅助窗口标题（windows.go、aux_window.go、workbench.go）；标题栏图标 label（titlebar_menu.go）；输出面板通道（output.go）；Profile 对话框（profiles.go）；CLI 版本前缀（cli.go、cli_run.go）；插件不兼容提示（internal/plugins/registry.go）；若干错误文案（context_menu_windows.go、file_associations_windows.go） |
 | 标题栏品牌方法 | `titlebarBrand()` 返回 `MTE` | 返回 `MTE(pre beta)` | workbench.go `titlebarBrand()`——上游0.1.9 起把标题栏品牌统一收到该方法（`brand` 变量），**合并上游新代码时优先复用它，不要再写品牌字面量** |
 | 应用标识 | `com.example.mte` | `com.example.mte.prebeta` | mygo.json `identifier`；文件关联 ProgID 前缀常量（file_associations.go）。Windows 卸载项、macOS Bundle ID、ProgID 均由它派生，无须另改 |
 | slug | `mte` | `mte-prebeta` | mygo.json `slug`（deb/rpm 包名、`/opt` 目录、`.desktop`、二进制、安装器 `mte-prebeta-setup-*` 均派生）；dev.yml/pr-check 中的 slug 校验与产物通配符 |
@@ -34,10 +34,11 @@
 ## 二、用户数据隔离
 
 - `settings.Default()`：上游硬编码 `Join(UserConfigDir, "MTE")` → 改为 `Join(dir, mygo.App.Name())`（internal/settings/settings.go）。设置、键位、历史、会话以及插件、语言包均存于 `AppData\Roaming\MTE(pre beta)`。
+- `internal/app/app.go` 的 `Run()` 在非打包运行（如 `go run .`，可执行文件名为 `mte`）时调用 `mygo.App.SetName("MTE(pre beta)")`，避免开发运行把数据写到 `AppData\Roaming\mte`。
 - CLI 临时目录：`UserCacheDir/MTE/cli-tmp` → `UserCacheDir/<App.Name()>/cli-tmp`（internal/app/cli_temp.go）。
 - MyGo 的 PathUserData/PathCache/日志/单实例锁本就按 `App.Name()` 隔离，改名后自动独立，无须改动。
 - 早期 prebeta 写入 `Roaming\MTE` 的数据与原版混杂，**有意不迁移**。
-- 上游 `3569d58 feat(app): 开发模式下使用独立配置目录 MTE-Dev` **不采纳**（与本分支基于 `App.Name()` 的隔离等价）；后续上游若再次带来该改动，同样跳过。
+- 上游 `3569d58 feat(app): 开发模式下使用独立配置目录 MTE-Dev` **不采纳**（与本分支基于 `App.Name()` 的隔离等价，并已移除 `defaultSettingsStore`/`MTE-Dev` 分支）；后续上游若再次带来该改动，同样跳过。
 
 ## 三、发布与 CI（整体替换上游体系）
 
@@ -69,31 +70,46 @@
 | no-install-ps1 | Windows 构建不再生成 install.ps1 | cmd/mygo/build.go |
 | drag-normal-cursor | 拖拽 Data 传输期间光标保持普通样式（修复被置为"不可用"） | internal/windows/surface_drag.go、surface_cursor_test.go |
 | git-deletion-wedge | git 删除标记的楔形上半不渲染：`status` 的 4 分支不可达（`hunkAtNew` 不返回其后的 hunk），删除块上方行不画上半三角，只剩下半成小角 | ui/editor/gitdiff.go、gutter_test.go |
-| scrollbars-minimap | 滚动条与缩略图与更改块操作：①轨道随拇指一起随指针显隐（caret 等标记恒显、且画在其它标记之下）；②`MinimapInset` 让内容/横向滚动/find 栏/粘滞标题/链接下划线让出右缘，缩略图叠在编辑器右缘内、滚动条在其右侧；③split 差异在两侧都放置后补跑一次 `prepare`——此前各侧 prepare 早于对侧获得宽度，wrap 测不出导致对齐 spacer 漏算（`TestDiffFillerFollowsABrokenLine` 失败）；④`BarsHovered` 让指针停在覆盖编辑器的缩略图上时滚动条不再隐藏（App 由缩略图自身 hover 设置）；⑤缩略图左缘 `barWidth` 一条带（垂直滚动条搬走前所在）忽略按压——按住拖动既不滚动缩略图也不达旧滚动条行为，缩略图主体的拖动滚动保持不变；⑥更改块操作双侧放置——暂存保持查看器右缘原位，还原（`DiffHunkActions.Side`）落在旧侧右缘，`leftX` 约束保证两按钮不重叠，`DefaultHunkActions` 按 Side 分发 Revert/Keep；⑦`activeHunk` 对删除 filler 的悬停行向上归属到该删除（filler 行无 new 文本行时按钮才显示）；⑧`clearOfText` 找不到不盖文字的行时**不放置**按钮而非落在文字上。**选区滚动条标记与不透明查找/选区标记已移至上游 `scrollbar-mark-colors`/`selection-scrollmarks` 补丁**（本补丁不再包含，勿重复加入） | ui/editor/editor.go、state.go、paint.go、input.go、diffview.go、diffmount.go、diffparts.go、sticky.go、minimap.go、parts.go、editor_test.go、scrollmarks_test.go、diffparts_test.go |
+| scrollbars-minimap | 滚动条与缩略图与更改块操作：①轨道随拇指一起随指针显隐（caret 等标记恒显、且画在其它标记之下）；②`MinimapInset` 让内容/横向滚动/find 栏/粘滞标题/链接下划线让出右缘，缩略图叠在编辑器右缘内、滚动条在其右侧；③split 差异在两侧都放置后补跑一次 `prepare`——此前各侧 prepare 早于对侧获得宽度，wrap 测不出导致对齐 spacer 漏算（`TestDiffFillerFollowsABrokenLine` 失败）；④`BarsHovered` 让指针停在覆盖编辑器的缩略图上时滚动条不再隐藏（App 由缩略图自身 hover 设置）；⑤缩略图左缘 `barWidth` 一条带（垂直滚动条搬走前所在）忽略按压——按住拖动既不滚动缩略图也不达旧滚动条行为，缩略图主体的拖动滚动保持不变；⑥更改块操作（`HunkActions`）改为贴着分割线左侧（旧侧右缘），跟随编辑光标所在行或指针悬停的修改行显示；`activeHunk` 返回 hunk、侧、锚定行与行顶，支持分割视图两侧填充行（filler）的悬停并随指针所在填充行移动，同时保留统一视图删除 filler 行的悬停归属；不再使用 `clearOfText` 避让文字，也不再按 `DiffHunkActions.Side` 分置双侧（`Side` 已移除）；⑦差异填充行斜线纹理在浅色主题下提高不透明度、深色主题下也适度增强，避免几乎不可见。**选区滚动条标记与不透明查找/选区标记已移至上游 `scrollbar-mark-colors`/`selection-scrollmarks` 补丁**（本补丁不再包含，勿重复加入） | ui/editor/editor.go、state.go、paint.go、input.go、diffview.go、diffmount.go、diffside.go、sticky.go、minimap.go、parts.go、editor_test.go、scrollmarks_test.go、diffparts_test.go |
 | menu-check-icon | 绘制菜单的勾选标记可换成自定义 SVG：新增 `ui.SetMenuCheckIcon(*SVG)`，App 启动时传入 `codicons/check.svg`，勾选项不再显示 `✓` 字形 | ui/menu.go |
 | menu-glass | 绘制菜单面板可设置自定义材质：新增 `ui.SetMenuMaterial(func() ui.Material)`，App 将液体玻璃材质接到菜单面板 | ui/menu.go |
 | sticky-material | 粘滞/停留区域可使用窗口系统材质：新增 `ui.Painter.ShowsMaterial()` 与 `editor.Theme.StickyBackground`；编辑器固定作用域标题在透明背景且窗口显示系统材质时，用 `Painter.Hole` 在标题带挖空滚动内容并以半透明 `StickyBackground` 填充，让系统模糊透出，无材质平台回退为不透明 `Background` | ui/vibrancy.go、ui/editor/theme.go、ui/editor/sticky.go |
 | editor-highlights | 编辑器选中与行高亮：①同字高亮不再要求整词边界，所有出现位置（包括英文子串、英文紧邻中文、中文连续文本等）都一致高亮；②当前行高亮在行内有选区/同字高亮时仍照常绘制，不再因选中文本而隐藏；③折行文本每行绘制自己的缩进引导线线段，避免后续折行行的当前行/文本背景遮住引导线（关闭玻璃时行高亮不透明尤为明显）；`TestWrappedOccurrences` 期望同步更新 | ui/editor/paint.go、ui/editor/paint_test.go |
-| bar-entry | 指针进入/离开编辑器时即使悬停区域没变也触发重绘，修复从右侧重新进入垂直滚动条区域且不在滑块位置时滑块不显示 | ui/editor/input.go |
+| bar-entry | 指针进入/离开编辑器时即使悬停区域没变也触发重绘，修复从右侧重新进入垂直滚动条区域且不在滑块位置时滑块不显示；指针在差异视图填充行（filler）中移动到另一行时触发重绘，使更改块操作按钮跟随指针所在行 | ui/editor/input.go |
 
 **升级到 v1.0.0-beta.20 的记录**：`diff-split-resize` 主体（`placingDone`、拖动起始宽度与 `setWidth` 等）已被上游吸收；本分支补丁删除，不再保留 wrap 预算与释放/打断拖动时的 wrap 重排；`windows-drag-image` 重基于新版 `internal/windows/surface_drag.go`（保留上游对 clipart 的 `!d.clipboard` 等调整与我们的 extra 格式介质处理）；`deb-dev-version` 适配新版 `debVersion`（上游改为保留 `+build`、替换 `-`，只补 `0~` 数字开头）；`markdown-fence-autopair` 被上游吸收且实现更完善（`autoPairMarkdownBacktick(pair)`），补丁删除；`markdown.Options.LoadImage` 签名改为 `func(ctx context.Context, url string)`，`internal/app` 的 `markdownImageCache.load` 与调用处/测试同步适配。`lineends-uniform` 补丁同步上游对统一行尾文件 `SetLineEnding` 改用 `ends.len()` 的修复。
 
 **升级 MyGo 版本时**：**始终升级到最新发布版本**（含预发布，用 `go list -m -versions` 确认，`@latest` 会跳过预发布）；同步更新 `go.mod`、`go.sum` 与 mygo-patches.json 的 `version`/`sum`；基线及上游补丁若上游同名文件更新则合并或移除已被上游吸收的补丁；**补丁内容以上游为准：除本分支确实需要保留的内容外，其余改动随上游同步（上游删除或已吸收的部分直接移除），不保留过时或冗余内容**；本分支新增补丁需按新版源码重新套用（对照上表改动点，建议用旧版本+旧补丁 与 新版 做 `git merge-file` 三路合并后重生成补丁），然后 `go run ./cmd/prepare-mygo -rebuild` 并跑一次构建冒烟。
 
-## 五、更新器与更新仓库
+## 五、本分支独有的功能与界面改动（与上游重叠时保留本分支实现）
+
+| 主题 | 本分支改动 | 涉及位置 / 合并要点 |
+|---|---|---|
+| 液体玻璃（Liquid Glass） | 新增 MyGo Liquid Glass：窗口根透明接入系统实时模糊（Windows 11 / macOS）、工作台面板玻璃着色/圆角/间距、菜单与浮层玻璃、粘滞标题模糊+主题着色、透明编辑器画布、主题对比度与行号/高亮适配；新增 `workbench.liquidGlass`、`liquidGlass.tintOpacity`、`cornerRadius`、`paneGap`、`overlayClarity` 设置（仅开启时显示）。 | 核心在 `internal/app/liquid_glass.go`、`liquid_glass_test.go`、`app.go`、`appearance.go`、`windows.go`、`aux_window.go`、`workbench.go`、`sidebar.go`、`workbench_dock_view.go`、`editor_panes.go`、`changes.go`、`diff_editor.go`、`documents.go`、`git_*.go`、`lsp_*.go`、`local_history.go`、`merge_editor.go`、`multi_diff_editor.go`、`notifications_view.go`、`plugins_*.go`、`quickpick.go`、`quickopen.go`、`settings_*.go`、`terminal_view.go`、`confirmation.go`、`disk_conflict.go`、`session.go`、`keybindings_view.go`、`breadcrumbs.go`、`hex_editor_view.go`、`workspace_trust_view.go`、`internal/settings/settings.go`、`internal/loc/*`（其余视图 audio_preview、completion、csv_editor、editor_link_hover、explorer_files、git_askpass、git_blame、git_menu、git_panel、git_timeline_view、local_history_picker、output_view、plugin_commands、plugins_manager、plugins_view、search_preview、search_replace_actions、settings_intellisense、settings_select、video_preview 等同步替换背景辅助函数或挂载浮层玻璃材质）。合并时保留 `a.canvasBG()`、`a.innerBG()`、`a.innerCanvasBG()`、`a.stickyCanvasBG()`、`a.stickyPanelBG()`、`a.splitBackground()`、`a.glassBox()`、`a.glassRadius()`、`a.glassMargin()` 及 `MaterialFunc(a.overlayGlassMaterial)`；不要恢复为上游的 `s.Background(canvas)` / `a.bg(tpPanelBG)` 内联背景。`confirmDialog`/`quickPickPanel` 的 `a *app` 参数用于挂载玻璃材质，不能收回。App 内的 `stickyGlassMaterial` 用 `glass.Blur` + 主题着色，**不调用 `Painter.Hole`**；第四节 `sticky-material` 补丁只负责编辑器粘滞标题的挖空实现。 |
+| 可编辑未暂存差异 | 未暂存差异右侧连接工作树文件，可直接编辑并保存，标签显示未保存状态；暂存、提交历史差异保持只读并显示锁定提示。 | `internal/app/changes.go`、`editor_panes.go`、`git_editor.go`；合并保留 `doc.textModel`/`doc.diff.Editable` 初始化、`loaded.edit` 保存与 `editorDiff` 类型逻辑，以及 `RenderStatus` 对可编辑差异隐藏锁定图标。 |
+| 差异视图与编辑器滚动条/缩略图 | 文件差异更改块操作改为分割线左侧 VS Code 风格竖向图标按钮条（还原、暂存/取消暂存），随光标或悬停的更改行和填充行移动；填充行斜线纹理浅色 16%、深色 10%；垂直滚动条移到缩略图右侧，缩略图叠入编辑器右缘，编辑器文本/横向滚动/查找栏/粘滞标题让出右缘；普通编辑器 `KeepScrollbars` 改为 `false`（轨道随指针隐藏）。 | `internal/app/git_editor.go`、`editor_panes.go`、`documents.go`、`editor_minimap_test.go`、`diff_editor_test.go` 与 MyGo 补丁 `scrollbars-minimap`、`bar-entry`（详见第四节）；合并时保留 `KeepScrollbars: false`、`MinimapInset`、`BarsHovered` 与差异按钮回调。 |
+| 设置页 | 新增「已修改」顶部标签页，切到该页后左栏按用户/工作区分类显示已修改设置；液体玻璃设置搜索关键词、按开启状态显隐及主题/工作区切换时重载；设置粘滞标题使用玻璃材质；设置值改回用户默认或工作区继承值时删除覆盖键并清除已修改标记。 | `internal/app/settings_view.go`、`preferences.go`、`internal/settings/settings.go`、`internal/loc/{zh-Hans,en}.json`、`internal/loc/catalog_gen.go`（生成物）；合并保留 `modified` 文案、`preferenceVisible`/`historyBounds` 中的玻璃设置范围，以及 `preferenceState.load` 与 `changePreference` 的默认值归一化逻辑。 |
+| 多实例与标签页跨实例拖拽 | 无参数启动可打开新实例（多窗口），带文件/目录/差异/stdin/等待/交互模式/显式新窗口参数的启动仍转发给最早持锁实例；标签页可拖到另一实例窗口，携带路径、编码、行尾、未保存文本（上限 8 MiB）与固定状态；并发实例配置写入改为同目录临时文件原子替换。 | `internal/app/app.go`、`windows.go`、`cli.go`、`tab_transfer.go`、`tab_transfer_test.go`、`aux_window.go`、`workbench.go`、`internal/settings/profiles.go`；合并保留 `cliRequest.hasOpenWork`、`handleSecondInstance` 的无工作请求早退、`attachTabImportTarget`/`tabDragData` 与 `writeRawFile` 原子替换。 |
+| 更新对话框 | 有更新时新增「在浏览器打开」跳转 Releases 页；已是最新/不可用状态新增「项目主页」按钮；dev 构建启用 Prerelease 且版本号不补 `v`。 | `internal/app/updater.go`、`updater_view.go`（另见第六节）。 |
+| 菜单勾选图标与图标回退 | 菜单勾选项改用 Codicons `check.svg`；新增 `uiIcon.trySVG()`，资源缺失或解析失败返回 nil 并由调用方回退，不 panic。 | `internal/app/app.go`、`icons.go` 与 `menu-check-icon` 补丁（第四节）；合并保留启动时 `ui.SetMenuCheckIcon` 调用及安全回退。 |
+| 编辑器/主题/界面细节 | 浅色主题当前行高亮默认混合 16%（深色 9.5%）；浅色内联 Git Blame 前景提高对比度；十六进制编辑器选中按钮高亮、搜索/设置信号写入修复、玻璃浮层适配及 `hexeditor.*` 布尔/整数设置校验白名单（修复原生 JSON 类型被忽略）；工作区信任状态栏使用状态栏前景色；Git 更改树高度约束。 | `internal/theme/resolve.go`、`internal/theme/theme_test.go`、`internal/app/hex_editor_view.go`、`hex_editor_test.go`、`internal/settings/settings.go`、`workspace_trust.go`、`git_tree.go`、`multi_diff_editor.go`；合并保留 `TestLightActiveLineHighlightVisible`、`TestLightGitBlameForegroundContrast`、`hexSelectedControlStyle` 及已知设置白名单中的十六进制与液体玻璃键。 |
+| 仓库工具与文档 | 删除 `website/` 与旧发布工作流；新增 CNB 工作流、本地技能目录与锁文件；README/README.zh-CN/benchmarks 品牌、截图 `img/1-{light,dark}.jpg` 与中英文隐私政策更新；`CHANGELOG.md`/`UPSTREAM.md` 维护本分支日志与差异记录。 | `.github/`、`.cnb.yml`、`.cnb/`、`website/`（删除）、`.agents/skills/`、`.claude/skills/mygo-skills`（删除）、`skills-lock.json`、`AGENTS.md`、`CHANGELOG.md`、`UPSTREAM.md`、`README*`、`PRIVACY*`、`benchmarks/README.md`、`img/`；按第三节不跟随上游 `.github/` 与 `website/` 改动。 |
+
+## 六、更新器与更新仓库
 
 - mygo.json `updates`：`github` → `Little-Data/Mte-aggressive-beta`；新增 `tagPrefix: "dev."`；`publicKey` 已更换为本仓库自有密钥（上游密钥作废：旧公钥构建的安装不会接受本仓库签名的更新）。
-- internal/app/updater.go：启动时 `mygo.Updater.SetPrereleases(true)`（dev Release 为 Prerelease，否则更新器看不到）；`formatUpdateVersion` 对 `dev.*` 不加 `v` 前缀。
+- internal/app/updater.go：启动时 `mygo.Updater.SetPrereleases(true)`（dev Release 为 Prerelease，否则更新器看不到）；`formatUpdateVersion` 对 `dev.*` 不加 `v` 前缀；`projectHomepageURL`/`projectReleasesURL` 指向本仓库。
+- internal/app/updater_view.go：更新对话框 footer 增加「在浏览器打开」（有更新）与「项目主页」（已是最新/不可用）。
 - 更新规则见 `version-mismatch-update` 补丁（不等即更新）；签名私钥 `MYGO_UPDATER_PRIVATE_KEY` 为仓库 secret（`mygo keygen` 生成，勿入库、勿丢失）。
 
-## 六、版本与 CHANGELOG 约定
+## 七、版本与 CHANGELOG 约定
 
 - mygo.json `version` 可为 `MAJOR.MINOR.PATCH` 或 `dev.*` 形态；**构建版本以 CHANGELOG 最新 `## dev.*` 章节为权威来源**：tag = 章节名 + 构建提交前 7 位（如 `dev.202701010621.b514036`——日期时间取自章节名，不再取系统日期），Release 说明由 `section_of` 从 tag 去尾段回退命中该章节；发布后把完整 tag 写回 mygo.json——仓库 version 记录最近一次 dev 构建。相关校验正则为 `dev\.[0-9]{8,14}(\.[0-9a-f]{7})?`（章节名 8~14 位、可带 7 位提交后缀）。
 - CHANGELOG.md：新章节在前，`## <version> - YYYY-MM-DD`，正文只用三级标题 `### 新增`、`### 变更`、`### 修复`、`### 其它`；**非软件代码的更改（工作流、文档、流程、补丁管理等）归入 `### 其它`**；手工 dev 章节是 Release 说明的来源之一。**合并上游时：新建手写 dev 章节（如 `dev.202612312213`）置于文件最前，上游带来的条目收录其中并以「（上游）」前缀标记（例：`- （上游）以管理员权限运行时在标题栏显示提示`），本分支独有改动也全部写入该章节，不再单列上游版本章节**。**依赖升级（如 MyGo 等）带来的条目以「（依赖）」前缀标记**，与上游 MTE 代码的「（上游）」前缀区分。条目保持简洁，一条只描述一项修改，避免冗长复合句；同类新增设置可合并为一条表述。`（上游）`/`（依赖）` 前缀按改动实际来源判断，不看上游提交类型或标题：上游仓库代码或本地补丁的修改（即使夹在 `chore(deps)` 等依赖升级提交中）标 `（上游）`；只有真正来自 MyGo 等依赖升级本身的能力、接口或行为变化才标 `（依赖）`。
 - **品牌变更不写入更新日志（CHANGELOG）**：应用名/命令名/标识等品牌适配（如 `MTE`→`MTE(pre beta)`、`mte`→`mte-prebeta`、`MTE[管理员]`→`MTE(pre beta)[管理员]` 等文案或标识调整）属于本分支内部适配，不写进任何 CHANGELOG 章节（含合并上游时的新建 dev 章节）。
 - 校验命令：`go run ./.github/scripts/releasenotes -version <version>`。
 
-## 七、有意保持与上游一致的部分（合并时勿"顺手修改"）
+## 八、有意保持与上游一致的部分（合并时勿"顺手修改"）
 
 - `--mte-*` CLI/安装参数、编辑器 ID `mte.*`、transfer 格式 `application/x-mte-*`、`mte-view://`、LSP ClientInfo、Go 模块路径 `mte`、`%TEMP%/mte-cli` 临时目录名。
 - 工作区配置目录 `.mte/`（与上游共享项目级设置，**有意不隔离**；若改名会在用户项目里产生未被 gitignore 的新目录）。

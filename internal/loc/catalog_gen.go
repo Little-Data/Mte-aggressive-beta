@@ -2170,6 +2170,18 @@ func (msgs Messages) Workspace() string {
 	return Catalog.Format(msgs.locale, "workspace", nil)
 }
 
+// Modified says "已修改"
+// in the language the app shows.
+func Modified() string {
+	return Catalog.Say("modified", nil)
+}
+
+// Modified says "已修改"
+// in the language of msgs.
+func (msgs Messages) Modified() string {
+	return Catalog.Format(msgs.locale, "modified", nil)
+}
+
 // CommonSettings says "常用设置"
 // in the language the app shows.
 func CommonSettings() string {

@@ -775,7 +775,7 @@ func resolveFromMerged(id, name, typ string, semanticHighlighting bool, raw map[
 	// 7. Editor chrome
 	r.LineNumber = pick(vsc("#858585", "#237893", "#ffffff", "#292929"), "editorLineNumber.foreground")
 	r.ActiveLineNumber = pick(vsc("#c6c6c6", "#0b216f", "#f38518", "#006bbd"), "editorLineNumber.activeForeground")
-	activeLineMix := float32(0.045)
+	activeLineMix := float32(0.16)
 	if dark {
 		activeLineMix = 0.095
 	}
@@ -812,7 +812,11 @@ func resolveFromMerged(id, name, typ string, semanticHighlighting bool, raw map[
 	r.GitDeleted = pick(vsc("#c74e39", "#ad0707", "#c74e39", "#ad0707"), "gitDecoration.deletedResourceForeground")
 	r.GitIgnored = pick(vsc("#8c8c8c", "#8e8e90", "#a7a8a9", "#8e8e90"), "gitDecoration.ignoredResourceForeground")
 	r.LSPInlay = pick(vsc("#969696", "#969696", "#ffffff", "#000000"), "editorInlayHint.foreground")
-	r.GitBlame = pick(r.LSPInlay.Mix(r.EditorBG, 0.28), "git.blame.editorDecorationForeground")
+	blameFallback := r.LSPInlay.Mix(r.EditorBG, 0.28)
+	if !dark {
+		blameFallback = r.LSPInlay.Mix(r.EditorFG, 0.45)
+	}
+	r.GitBlame = pick(blameFallback, "git.blame.editorDecorationForeground")
 	r.MergeCurrentBG = pick(tint(r.EditorBG, r.GitAdded, 0.18), "merge.currentContentBackground")
 	r.MergeIncomingBG = pick(tint(r.EditorBG, r.Info, 0.18), "merge.incomingContentBackground")
 	r.MergeBaseBG = pick(r.EditorBG.Mix(r.EditorFG, 0.09), "merge.commonContentBackground")

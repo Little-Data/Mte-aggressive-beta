@@ -227,6 +227,150 @@ func TestGitDiffOpensAtFirstChange(t *testing.T) {
 	}
 }
 
+func TestGitDiffHunkActionsFollowCursorAndHover(t *testing.T) {
+	root, git := gitWorkspace(t)
+	var base, edited strings.Builder
+	for i := range 30 {
+		fmt.Fprintf(&base, "line %02d\n", i+1)
+		if i == 9 || i == 19 {
+			fmt.Fprintf(&edited, "changed %02d\n", i+1)
+		} else {
+			fmt.Fprintf(&edited, "line %02d\n", i+1)
+		}
+	}
+	write(t, root, "sample.txt", base.String())
+	git("add", "sample.txt")
+	git("commit", "-m", "base sample")
+	write(t, root, "sample.txt", edited.String())
+
+	a, tt, c := preferenceApp(t, root, settings.Store{})
+	tt.Resize(1380, 800)
+	until(t, tt, func() bool { return a.git.Peek() != nil })
+	c.Post(func() { a.openDiff(gitview.Change{Path: "sample.txt", Status: "M"}) })
+	tt.Frame()
+	gitIdle(t, a, tt)
+	d := a.current()
+	if d == nil || d.diff == nil {
+		t.Fatal("working diff did not open")
+	}
+	body := a.tabs.active.Peek().body.Bounds()
+	until(t, tt, func() bool {
+		i, inside := d.diff.CurrentHunk()
+		return d.diff.CursorPos().Line == 9 && inside && i == 0 &&
+			tt.HasExactText(loc.GitStageHunk()) && tt.HasExactText(loc.GitRevertHunk())
+	})
+
+	revert, ok := tt.AccessByRole(ui.RoleButton, loc.GitRevertHunk())
+	if !ok {
+		t.Fatal("missing revert action")
+	}
+	stage, ok := tt.AccessByRole(ui.RoleButton, loc.GitStageHunk())
+	if !ok {
+		t.Fatal("missing stage action")
+	}
+	var divider ui.Rect
+	foundDivider := false
+	for _, n := range tt.AccessAll() {
+		if n.Role == ui.RoleSplitter && n.Bounds.X > body.X+body.W/4 && n.Bounds.X < body.X+body.W*3/4 {
+			divider, foundDivider = n.Bounds, true
+			break
+		}
+	}
+	if !foundDivider {
+		t.Fatal("missing diff divider")
+	}
+	if revert.Bounds.X+revert.Bounds.W > divider.X || stage.Bounds.X+stage.Bounds.W > divider.X {
+		t.Fatalf("hunk actions should sit left of the divider: revert=%v stage=%v divider=%v", revert.Bounds, stage.Bounds, divider)
+	}
+	if revert.Bounds.Y >= stage.Bounds.Y {
+		t.Fatalf("expected revert above stage, got revert=%v stage=%v", revert.Bounds, stage.Bounds)
+	}
+	scrollY := d.diff.ScrollY()
+	wantLineTop := func(side editor.DiffSide, line int) float32 {
+		return body.Y + float32(d.diff.LineTop(side, line)-scrollY)
+	}
+	if y := revert.Bounds.Y; y < wantLineTop(editor.DiffOld, 9)-8 || y > wantLineTop(editor.DiffOld, 9)+8 {
+		t.Fatalf("actions not aligned to cursor line: y=%v want~%v", y, wantLineTop(editor.DiffOld, 9))
+	}
+
+	// Hovering another changed line moves the actions there.
+	tt.MoveTo(ui.Point{X: body.X + 80, Y: wantLineTop(editor.DiffOld, 19) + 8})
+	tt.Frame()
+	hovered, ok := tt.AccessByRole(ui.RoleButton, loc.GitRevertHunk())
+	if !ok {
+		t.Fatal("missing revert action over changed line")
+	}
+	if hovered.Bounds.Y < wantLineTop(editor.DiffOld, 19)-8 || hovered.Bounds.Y > wantLineTop(editor.DiffOld, 19)+8 {
+		t.Fatalf("actions did not follow hovered line: y=%v want~%v", hovered.Bounds.Y, wantLineTop(editor.DiffOld, 19))
+	}
+
+	// Leaving the changed line returns the actions to the caret's line.
+	tt.MoveTo(ui.Point{X: body.X + 80, Y: wantLineTop(editor.DiffOld, 4) + 8})
+	tt.Frame()
+	back, ok := tt.AccessByRole(ui.RoleButton, loc.GitRevertHunk())
+	if !ok || back.Bounds.Y < wantLineTop(editor.DiffOld, 9)-8 || back.Bounds.Y > wantLineTop(editor.DiffOld, 9)+8 {
+		t.Fatalf("actions did not return to cursor line: %+v", back)
+	}
+
+	// With the caret on an unchanged line and the pointer off changes, no actions show.
+	tt.ClickAt(ui.Point{X: body.X + body.W*0.75, Y: wantLineTop(editor.DiffNew, 4) + 8})
+	tt.Frame()
+	if tt.HasExactText(loc.GitStageHunk()) || tt.HasExactText(loc.GitRevertHunk()) {
+		t.Fatal("hunk actions stayed on an unchanged caret line")
+	}
+
+	// Hovering a changed line on the working side shows them again.
+	tt.MoveTo(ui.Point{X: body.X + body.W*0.75, Y: wantLineTop(editor.DiffNew, 19) + 8})
+	tt.Frame()
+	shown, ok := tt.AccessByRole(ui.RoleButton, loc.GitRevertHunk())
+	if !ok || shown.Bounds.Y < wantLineTop(editor.DiffNew, 19)-8 || shown.Bounds.Y > wantLineTop(editor.DiffNew, 19)+8 {
+		t.Fatalf("actions did not follow hover on working side: %+v", shown)
+	}
+}
+
+func TestGitDiffHunkActionsFollowFillerHover(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "added.txt", "keep1\nkeep2\n")
+	git("add", "added.txt")
+	git("commit", "-m", "base")
+	write(t, root, "added.txt", "keep1\n"+strings.Repeat("added\n", 30)+"keep2\n")
+
+	a, tt, c := preferenceApp(t, root, settings.Store{})
+	tt.Resize(1380, 800)
+	until(t, tt, func() bool { return a.git.Peek() != nil })
+	c.Post(func() { a.openDiff(gitview.Change{Path: "added.txt", Status: "M"}) })
+	tt.Frame()
+	gitIdle(t, a, tt)
+	d := a.current()
+	if d == nil || d.diff == nil {
+		t.Fatal("working diff did not open")
+	}
+	body := a.tabs.active.Peek().body.Bounds()
+	lh := float32(d.diff.LineTop(editor.DiffNew, 1) - d.diff.LineTop(editor.DiffNew, 0))
+	if lh <= 0 {
+		t.Fatalf("invalid line height %v", lh)
+	}
+	scrollY := float32(d.diff.ScrollY())
+	fillerTop := float32(d.diff.LineTop(editor.DiffOld, 0)) + lh
+	checkRow := func(row int) {
+		t.Helper()
+		y := body.Y + fillerTop + (float32(row)+0.5)*lh - scrollY
+		tt.MoveTo(ui.Point{X: body.X + 80, Y: y})
+		tt.Frame()
+		btn, ok := tt.AccessByRole(ui.RoleButton, loc.GitRevertHunk())
+		if !ok {
+			t.Fatalf("missing action over old-side filler row %v", row)
+		}
+		want := body.Y + fillerTop + float32(row)*lh - scrollY
+		if delta := btn.Bounds.Y - want; delta < -4 || delta > 4 {
+			t.Fatalf("actions did not follow filler row %v: y=%v want~%v lh=%v fillerTop=%v scroll=%v body=%v", row, btn.Bounds.Y, want, lh, fillerTop, scrollY, body)
+		}
+	}
+	checkRow(2)
+	checkRow(7)
+	_ = d
+}
+
 func TestDiffHideUnchangedRegionsPersistence(t *testing.T) {
 	root, git := gitWorkspace(t)
 	var base, edited strings.Builder

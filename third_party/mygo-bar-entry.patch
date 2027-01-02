@@ -1,18 +1,19 @@
 diff --git a/ui/editor/input.go b/ui/editor/input.go
 --- a/ui/editor/input.go
 +++ b/ui/editor/input.go
-@@ -488,7 +488,9 @@ func (ed *editor) columnSelect(x float32, y float64) {
+@@ -488,7 +488,10 @@ func (ed *editor) columnSelect(x float32, y float64) {
  }
  
  func (ed *editor) pointerMove(ev InputEvent) bool {
 -	ed.pointer, ed.pointerIn = ui.Point{X: ev.X, Y: ev.Y}, ev.X >= 0 && ev.Y >= 0 && ev.X < ed.r.W && ev.Y < ed.viewH
 +	in := ev.X >= 0 && ev.Y >= 0 && ev.X < ed.r.W && ev.Y < ed.viewH
 +	wasIn := ed.pointerIn
++	prevPointer := ed.pointer
 +	ed.pointer, ed.pointerIn = ui.Point{X: ev.X, Y: ev.Y}, in
  	if ed.scrollbar.active {
  		ed.dragScrollbar(ev)
  		return true
-@@ -499,8 +501,10 @@ func (ed *editor) pointerMove(ev InputEvent) bool {
+@@ -499,8 +502,10 @@ func (ed *editor) pointerMove(ev InputEvent) bool {
  		return true
  	}
  	// Hovering: the region, which the cursor shows, a line's gutter, and
@@ -25,3 +26,31 @@ diff --git a/ui/editor/input.go b/ui/editor/input.go
  	if r := ed.regionAt(ev.X, ev.Y); r != ed.region {
  		ed.region = r
  		changed = true
+@@ -549,6 +554,27 @@ func (ed *editor) pointerMove(ev InputEvent) bool {
+ 		h.restOff, h.restAt, h.pending = off, ed.frameNow, true
+ 		changed = true
+ 	}
++	// Moving over a diff's filler rows changes which row a hunk action
++	// follows even when the line under the pointer stays the same.
++	if !changed && ed.o.decor != nil {
++		spacerRow := func(pt ui.Point) (int, bool) {
++			if pt.X < 0 || pt.Y < 0 || pt.X >= ed.r.W || pt.Y >= ed.viewH {
++				return 0, false
++			}
++			_, cy := ed.toContent(pt.X, pt.Y)
++			b, r, ok := ed.blockAt(cy)
++			if !ok || b.kind != blockSpacer || b.from == 0 || ed.view.lineHeight <= 0 {
++				return 0, false
++			}
++			top := float64(r.Y) + ed.scrollY
++			return int((cy - top) / float64(ed.view.lineHeight)), true
++		}
++		curRow, curFill := spacerRow(ed.pointer)
++		prevRow, prevFill := spacerRow(prevPointer)
++		if curFill != prevFill || curFill && curRow != prevRow {
++			changed = true
++		}
++	}
+ 	return changed
+ }
+ 

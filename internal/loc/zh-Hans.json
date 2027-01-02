@@ -177,6 +177,7 @@
   "showModifiedSettings": "仅显示已修改的设置",
   "user": "用户",
   "workspace": "工作区",
+  "modified": "已修改",
   "commonSettings": "常用设置",
   "textEditor": "文本编辑器",
   "files": "文件",

@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"mte/internal/loc"
 	"mte/internal/settings"
 )
 
@@ -77,6 +78,70 @@ func TestSettingsDialog(t *testing.T) {
 	restarted := newConfiguredApp(root, store)
 	if restarted.pref(tabSize) != "6" || restarted.pref(wordWrap) != "true" {
 		t.Fatal("settings did not survive restart")
+	}
+	if issues := tt.Untracked(); len(issues) > 0 {
+		t.Fatal(issues)
+	}
+	if issues := tt.StaticEffects(); len(issues) > 0 {
+		t.Fatal(issues)
+	}
+}
+
+func TestSettingsModifiedTabByScope(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, c := preferenceApp(t, root, store)
+	c.Post(func() {
+		a.changePreference(userScope, wordWrap, "true")
+		a.changePreference(workspaceScope, tabSize, "4")
+	})
+	tt.Frame()
+	click(t, tt, "管理")
+	click(t, tt, loc.Settings())
+
+	click(t, tt, loc.Modified())
+	if !tt.HasExactText(loc.ModifiedSettings()) {
+		t.Fatal("modified heading missing")
+	}
+	buttonCount := func(name string) int {
+		n := 0
+		for _, info := range tt.AccessAll() {
+			if info.Role == ui.RoleButton && info.Name == name {
+				n++
+			}
+		}
+		return n
+	}
+	if buttonCount(loc.User()) < 2 || buttonCount(loc.Workspace()) < 2 {
+		t.Fatalf("modified tab should have user and workspace categories: %q", tt.Texts())
+	}
+	clickSide := func(name string) {
+		t.Helper()
+		var target ui.AccessInfo
+		found := false
+		for _, info := range tt.AccessAll() {
+			if info.Role == ui.RoleButton && info.Name == name {
+				if !found || info.Bounds.X < target.Bounds.X {
+					target, found = info, true
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("category %q missing", name)
+		}
+		tt.ClickAt(target.Bounds.Center())
+		tt.Frame()
+	}
+	if !tt.HasExactText(loc.WordWrap()) || tt.HasExactText(loc.TabSize()) {
+		t.Fatalf("user modified settings not shown separately: %q", tt.Texts())
+	}
+	clickSide(loc.Workspace())
+	if !tt.HasExactText(loc.TabSize()) || tt.HasExactText(loc.WordWrap()) {
+		t.Fatalf("workspace modified settings not shown separately: %q", tt.Texts())
+	}
+	clickSide(loc.User())
+	if !tt.HasExactText(loc.WordWrap()) || tt.HasExactText(loc.TabSize()) {
+		t.Fatalf("switching modified category back failed: %q", tt.Texts())
 	}
 	if issues := tt.Untracked(); len(issues) > 0 {
 		t.Fatal(issues)

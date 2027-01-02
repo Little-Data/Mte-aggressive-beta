@@ -128,20 +128,33 @@ func (a *app) settingsView() {
 						Checked(modified).Style(a.whenTheme(modified.Get, tpChosenLink))
 				})
 				ui.Row().Style(fixedRow, s.Height(38), s.Gap(4), s.Align(s.End), s.PaddingTop(6)).Children(func() {
-					for i, label := range []string{loc.User(), loc.Workspace()} {
-						btn := ui.ButtonBase().Label(label).Checked(func() bool { return scope.Get() == i }).
+					selectScope := func(i int) {
+						modified.Set(false)
+						scope.Set(i)
+						if !sectionHasPreferences(i, section.Peek()) {
+							section.Set(sectionCommon)
+						}
+					}
+					tabs := []struct {
+						label    string
+						checked  func() bool
+						disabled func() bool
+						onClick  func()
+					}{
+						{loc.User(), func() bool { return !modified.Get() && scope.Get() == userScope }, nil, func() { selectScope(userScope) }},
+						{loc.Workspace(), func() bool { return !modified.Get() && scope.Get() == workspaceScope }, func() bool { return a.root.Get() == "" }, func() { selectScope(workspaceScope) }},
+						{loc.Modified(), func() bool { return modified.Get() }, nil, func() { modified.Set(true) }},
+					}
+					for _, tab := range tabs {
+						tab := tab
+						btn := ui.ButtonBase().Label(tab.label).Checked(tab.checked).
 							Style(fixedRow, s.Height(30), s.PaddingX(10), s.BorderWidth(0, 0, 2, 0), s.BorderColor(s.Transparent),
 								s.Checked(s.BorderColor(s.Palette.Focus), s.TextColor(pickStrong), s.FontWeight(s.Semibold)), a.themeStyle(tpHoverBG)).
-							OnClick(func() {
-								scope.Set(i)
-								if !sectionHasPreferences(i, section.Peek()) {
-									section.Set(sectionCommon)
-								}
-							})
-						if i == workspaceScope {
-							btn.Disabled(func() bool { return a.root.Get() == "" })
+							OnClick(tab.onClick)
+						if tab.disabled != nil {
+							btn.Disabled(tab.disabled)
 						}
-						btn.Children(func() { ui.Text(label) })
+						btn.Children(func() { ui.Text(tab.label) })
 					}
 				})
 			})
@@ -177,67 +190,93 @@ func (a *app) settingsTOC(scope *ui.Signal[int], section *ui.Signal[string], exp
 	ui.ScrollView().Style(s.Width(208), s.NoShrink(true), s.Height(s.Fill),
 		s.BorderWidth(0, 1, 0, 0), s.BorderColor(pickBorder), s.Padding(0, 8, 16, 10)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.PaddingTop(10), s.Gap(2)).Children(func() {
-			for _, sec := range settingSections {
-				sec := sec
-				name := sec.name(messages)
-				ui.Show(func() bool { return sectionHasPreferences(scope.Get(), sec.id) }, func() {
-					active := isSelected(sec.id)
-					if len(sec.children) == 0 {
-						ui.ButtonBase().Label(name).Checked(active).
-							Style(fixedRow, s.Width(s.Fill), s.Justify(s.Start), s.Height(26), s.Padding(0, 8, 0, 24),
-								s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), a.themeStyle(tpHoverBG),
-								a.whenTheme(active, tpSettingsTOCActive)).
-							OnClick(func() { selectSection(sec.id, "") }).
-							Children(func() { ui.Text(name).Style(single, s.FontWeight(s.Medium)) })
-						return
-					}
-					isOpen := func() bool { return expanded.Has(sec.id) }
-					ui.Column().Style(s.Width(s.Fill)).Children(func() {
-						ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26),
-							s.Position(s.Sticky), s.Top(0), s.ZIndex(2), a.stickyCanvasBG(),
-							s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent)).
-							MaterialFunc(a.stickyGlassMaterialFunc(true)).Children(func() {
-							ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 6, 0, 2),
-								s.Radius(4), a.themeStyle(tpHoverBG), a.whenTheme(active, tpSettingsTOCActive)).Children(func() {
-								ui.DynamicOn(isOpen, func(open bool) {
-									svg, label := rightIcon, loc.SettingsExpandGroup(name)
-									if open {
-										svg, label = downIcon, loc.SettingsCollapseGroup(name)
-									}
-									ui.ButtonBase().Label(label).Tooltip(label).
-										Style(fixedRow, s.Width(20), s.Height(22), s.Justify(s.Center), s.Radius(3), s.TextColor(muted)).
-										OnClick(func() { expanded.Toggle(sec.id) }).
-										Children(func() { icon(svg, 12) })
+			ui.Show(func() bool { return !modified.Get() }, func() {
+				for _, sec := range settingSections {
+					sec := sec
+					name := sec.name(messages)
+					ui.Show(func() bool { return sectionHasPreferences(scope.Get(), sec.id) }, func() {
+						active := isSelected(sec.id)
+						if len(sec.children) == 0 {
+							ui.ButtonBase().Label(name).Checked(active).
+								Style(fixedRow, s.Width(s.Fill), s.Justify(s.Start), s.Height(26), s.Padding(0, 8, 0, 24),
+									s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), a.themeStyle(tpHoverBG),
+									a.whenTheme(active, tpSettingsTOCActive)).
+								OnClick(func() { selectSection(sec.id, "") }).
+								Children(func() { ui.Text(name).Style(single, s.FontWeight(s.Medium)) })
+							return
+						}
+						isOpen := func() bool { return expanded.Has(sec.id) }
+						ui.Column().Style(s.Width(s.Fill)).Children(func() {
+							ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26),
+								s.Position(s.Sticky), s.Top(0), s.ZIndex(2), a.stickyCanvasBG(),
+								s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent)).
+								MaterialFunc(a.stickyGlassMaterialFunc(true)).Children(func() {
+								ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 6, 0, 2),
+									s.Radius(4), a.themeStyle(tpHoverBG), a.whenTheme(active, tpSettingsTOCActive)).Children(func() {
+									ui.DynamicOn(isOpen, func(open bool) {
+										svg, label := rightIcon, loc.SettingsExpandGroup(name)
+										if open {
+											svg, label = downIcon, loc.SettingsCollapseGroup(name)
+										}
+										ui.ButtonBase().Label(label).Tooltip(label).
+											Style(fixedRow, s.Width(20), s.Height(22), s.Justify(s.Center), s.Radius(3), s.TextColor(muted)).
+											OnClick(func() { expanded.Toggle(sec.id) }).
+											Children(func() { icon(svg, 12) })
+									})
+									ui.ButtonBase().Label(name).Checked(active).
+										Style(fixedRow, flex, s.Height(s.Fill), s.Justify(s.Start), s.PaddingLeft(2)).
+										OnClick(func() { selectSection(sec.id, sec.id) }).
+										Children(func() {
+											ui.Text(name).Style(single, s.FontWeight(s.Medium),
+												s.When(active, s.TextColor(pickStrong), s.FontWeight(s.Semibold)))
+										})
 								})
-								ui.ButtonBase().Label(name).Checked(active).
-									Style(fixedRow, flex, s.Height(s.Fill), s.Justify(s.Start), s.PaddingLeft(2)).
-									OnClick(func() { selectSection(sec.id, sec.id) }).
-									Children(func() {
-										ui.Text(name).Style(single, s.FontWeight(s.Medium),
-											s.When(active, s.TextColor(pickStrong), s.FontWeight(s.Semibold)))
-									})
 							})
-						})
-						ui.Show(isOpen, func() {
-							ui.Column().Style(s.Width(s.Fill), s.Gap(1), s.PaddingTop(2), s.PaddingBottom(4)).Children(func() {
-								for _, sub := range sec.children {
-									sub := sub
-									subName := sub.name(messages)
-									ui.Show(func() bool { return sectionHasPreferences(scope.Get(), sub.id) }, func() {
-										subActive := isSelected(sub.id)
-										ui.ButtonBase().Label(subName).Checked(subActive).
-											Style(fixedRow, s.Width(s.Fill), s.Justify(s.Start), s.Height(25), s.Padding(0, 8, 0, 34),
-												s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), s.TextColor(settingsNavChild), a.themeStyle(tpHoverBG),
-												a.whenTheme(subActive, tpSettingsTOCActive)).
-											OnClick(func() { selectSection(sub.id, "") }).
-											Children(func() { ui.Text(subName).Style(single) })
-									})
-								}
+							ui.Show(isOpen, func() {
+								ui.Column().Style(s.Width(s.Fill), s.Gap(1), s.PaddingTop(2), s.PaddingBottom(4)).Children(func() {
+									for _, sub := range sec.children {
+										sub := sub
+										subName := sub.name(messages)
+										ui.Show(func() bool { return sectionHasPreferences(scope.Get(), sub.id) }, func() {
+											subActive := isSelected(sub.id)
+											ui.ButtonBase().Label(subName).Checked(subActive).
+												Style(fixedRow, s.Width(s.Fill), s.Justify(s.Start), s.Height(25), s.Padding(0, 8, 0, 34),
+													s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), s.TextColor(settingsNavChild), a.themeStyle(tpHoverBG),
+													a.whenTheme(subActive, tpSettingsTOCActive)).
+												OnClick(func() { selectSection(sub.id, "") }).
+												Children(func() { ui.Text(subName).Style(single) })
+										})
+									}
+								})
 							})
 						})
 					})
-				})
-			}
+				}
+			})
+			ui.Show(modified, func() {
+				for i, label := range []string{loc.User(), loc.Workspace()} {
+					i := i
+					label := label
+					active := func() bool { return scope.Get() == i }
+					btn := ui.ButtonBase().Label(label).Checked(active).
+						Style(fixedRow, s.Width(s.Fill), s.Justify(s.Start), s.Height(26), s.Padding(0, 8, 0, 24),
+							s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), a.themeStyle(tpHoverBG),
+							a.whenTheme(active, tpSettingsTOCActive)).
+						OnClick(func() {
+							scope.Set(i)
+							if !sectionHasPreferences(i, section.Peek()) {
+								section.Set(sectionCommon)
+							}
+						})
+					if i == workspaceScope {
+						btn.Disabled(func() bool { return a.root.Get() == "" })
+					}
+					btn.Children(func() {
+						ui.Text(label).Style(single, s.FontWeight(s.Medium),
+							s.When(active, s.TextColor(pickStrong), s.FontWeight(s.Semibold)))
+					})
+				}
+			})
 		})
 	})
 }

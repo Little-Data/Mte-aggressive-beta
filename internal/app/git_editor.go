@@ -695,27 +695,29 @@ func (a *app) diffStageActions(d *document) {
 		selected.Set(r.Side == editor.DiffNew)
 	}
 	diff.HunkActions = true
-	diff.RenderHunkActions = func(_ ui.Element, target *editor.DiffHunkActions) {
-		if target.Side == editor.DiffOld {
-			// Revert at the old side's right edge: back to the single
-			// change this hunk shows, without touching the rest.
+	diff.RenderHunkActions = func(bar ui.Element, target *editor.DiffHunkActions) {
+		actionButton := func(ic uiIcon, label string, run func()) ui.Element {
+			return ui.ButtonBase().Label(label).Tooltip(label).KeepFocus().
+				Style(action, s.Width(22), s.Height(22)).
+				OnClick(run).Disabled(a.scm.busy).Children(func() { icon(ic, 14) })
+		}
+		bar.Style(s.Direction(s.Vertical), s.Gap(2), s.Padding(2),
+			s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Radius(5), s.Shadow(s.BoxShadow{Y: 2, Blur: 6, Color: s.RGBA(0, 0, 0, .25)})).MaterialFunc(a.overlayGlassMaterial)
+		bar.Children(func() {
 			if !ch.Staged {
-				a.gitTextButton(loc.GitRevertHunk(), func() {
+				actionButton(navForwardIcon, loc.GitRevertHunk(), func() {
 					if root == a.gitRoot() {
 						a.applyDiffLines(d, revertRanges, []editor.DiffHunk{target.Hunk})
 					}
-				}).Style(s.Background(s.Palette.Surface), s.Height(18), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
-					Disabled(a.scm.busy)
+				})
 			}
-			return
-		}
-		// Stage at the viewer's right edge, where it always sat.
-		a.gitTextButton(block, func() {
-			if root == a.gitRoot() {
-				a.applyDiffLines(d, id, []editor.DiffHunk{target.Hunk})
-			}
-		}).Style(s.Background(s.Palette.Surface), s.Height(18), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
-			Disabled(a.scm.busy)
+			actionButton(glyph, block, func() {
+				if root == a.gitRoot() {
+					a.applyDiffLines(d, id, []editor.DiffHunk{target.Hunk})
+				}
+			})
+		})
 	}
 	// Only present the range shortcut while the right side has a selection.
 	ui.Show(selected, func() {

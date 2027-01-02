@@ -118,11 +118,10 @@ func (a *app) menuGlassMaterial() ui.Material {
 }
 
 // stickyGlassMaterial fills pinned/sticky headers in place of their
-// background. Where the window shows its system material, it cuts the
-// header's box out of the frame (Painter.Hole) and fills it with the same
-// translucent theme tint as its pane, so the OS blur shows through while
-// scrolled content underneath is cut away; where the platform has no
-// material, it paints the opaque theme surface instead.
+// background. It blurs what is painted under the header within the
+// window and fills the pane's translucent theme tint, so content scrolling
+// beneath it does not read through without cutting a hole to the desktop
+// or an outer glass panel's material.
 type stickyGlassMaterial struct {
 	a      *app
 	canvas bool
@@ -133,8 +132,8 @@ func (m stickyGlassMaterial) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]
 	if pal == nil || pal.light == nil || pal.dark == nil {
 		return
 	}
-	if ui.Untrack(m.a.liquidGlassOn) && p.ShowsMaterial() {
-		p.Hole(box, radii)
+	if ui.Untrack(m.a.liquidGlassOn) {
+		glass.Blur{Radius: 10}.PaintMaterial(p, box, radii)
 		tint := pal.panelBG
 		if m.canvas {
 			tint = m.a.glassCanvasTint(pal)
@@ -219,7 +218,7 @@ func glassThemePalette(p *themePalette, tintPercent float32) *themePalette {
 		ct.StickyBackground = glassTintPair(l.Background, d.Background, tintPercent, 0, 0.06)
 		// Current line highlight over the glass tint: the theme's default
 		// 4.5% mix is nearly invisible on a translucent dark surface.
-		ct.ActiveLine = s.LightDark(s.RGBA(0, 0, 0, 0.065), s.RGBA(255, 255, 255, 0.10))
+		ct.ActiveLine = s.LightDark(s.RGBA(0, 0, 0, 0.16), s.RGBA(255, 255, 255, 0.10))
 		ct.ActiveLineGutter = ct.ActiveLine
 		// Occurrence marks the other copies of the selected text; the
 		// default neutral 7-10% alpha is easy to miss over the glass tint,

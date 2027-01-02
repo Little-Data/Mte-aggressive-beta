@@ -98,9 +98,9 @@ diff --git a/ui/editor/diffview.go b/ui/editor/diffview.go
 +	// KeepScrollbars, NoScrollbars and NoScrollbarCarets are those of
 +	// State: the scroll bars stay with the pointer away, are taken away
 +	// with their room, or keep the marks of the carets alone off them.
-+	KeepScrollbars       bool
-+	NoScrollbars         bool
-+	NoScrollbarCarets    bool
++	KeepScrollbars    bool
++	NoScrollbars      bool
++	NoScrollbarCarets bool
  	// NoInvisibleCharacters is that of State, for both sides.
  	NoInvisibleCharacters bool
  	// ScrollMarks adds app marks, such as review comments, to the
@@ -113,10 +113,88 @@ diff --git a/ui/editor/diffview.go b/ui/editor/diffview.go
  		noInvisibles:  d.NoInvisibleCharacters,
  		noCaretFind:   d.NoCaretFind,
  		renderFindBar: d.RenderFindBar, renderGoToLine: d.RenderGoToLine,
-@@ -1143,6 +1145,18 @@ func (d *DiffState) activeHunk() int {
+@@ -1127,39 +1129,129 @@ func (d *DiffState) deletedLineAt(b *block, y float64) int {
+ 	return b.from + min(max(i-1, 0), b.to-b.from-1)
+ }
+ 
+-// activeHunk returns the hunk under the pointer on either side, or else
+-// the one holding the new side's newest caret, or -1.
+-func (d *DiffState) activeHunk() int {
+-	if o := d.pointerPart; o.key != "" && o.line < 0 && o.hunk < len(d.model.hunks) {
+-		return o.hunk
++type hunkActionTarget struct {
++	index int
++	side  DiffSide
++	line  int
++	top   float64
++}
++
++// spacerHunkAt returns the hunk whose filler block holds the pointer on ed,
++// and the top of the filler row under it.
++func (d *DiffState) spacerHunkAt(ed *editor, side DiffSide) (hunkActionTarget, bool) {
++	if ed == nil || !ed.pointerIn {
++		return hunkActionTarget{}, false
++	}
++	v := &ed.view
++	h := &v.heights
++	if h.n == 0 || v.lineHeight <= 0 {
++		return hunkActionTarget{}, false
++	}
++	_, cy := ed.toContent(ed.pointer.X, ed.pointer.Y)
++	line := h.lineAt(cy)
++	g := h.geometry(line)
++	if cy < g.top || cy >= g.bottom {
++		return hunkActionTarget{}, false
++	}
++	lh := float64(v.lineHeight)
++	find := func(blocks []block, top float64) (hunkActionTarget, bool) {
++		for _, b := range blocks {
++			bottom := top + float64(b.height)
++			if cy >= top && cy < bottom {
++				if b.kind == blockSpacer && b.from != 0 && b.hunk >= 0 && b.hunk < len(d.model.hunks) {
++					row := int((cy - top) / lh)
++					return hunkActionTarget{index: b.hunk, side: side, line: line, top: top + float64(row)*lh}, true
++				}
++				return hunkActionTarget{}, false
++			}
++			top = bottom
++		}
++		return hunkActionTarget{}, false
++	}
++	above, below := h.blocksOf(line)
++	if t, ok := find(above, g.top); ok {
++		return t, true
++	}
++	return find(below, g.below)
++}
++
++// activeHunk returns the change under the pointer on either side (including
++// its filler rows), or else the one on the focused editor's caret line.
++func (d *DiffState) activeHunk() (hunkActionTarget, bool) {
++	if o := d.pointerPart; o.key != "" && o.line < 0 && o.hunk >= 0 && o.hunk < len(d.model.hunks) {
++		return hunkActionTarget{index: o.hunk, side: o.side, line: o.at, top: o.top}, true
+ 	}
+ 	for i := range d.eds {
+ 		ed := &d.eds[i]
+-		if !ed.pointerIn || ed.hoverLine < 0 {
++		if !ed.pointerIn {
+ 			continue
+ 		}
+-		side := &d.sides[i]
+-		if i == 1 && side.unified {
++		side := DiffNew
++		if i == 0 {
++			side = DiffOld
++		}
++		s := &d.sides[i]
++		if i == 1 && s.unified {
++			if ed.hoverLine < 0 {
++				continue
++			}
  			if j := d.model.hunkAtNew(ed.hoverLine); j >= 0 {
- 				return j
- 			}
+-				return j
++				return hunkActionTarget{index: j, side: DiffNew, line: ed.hoverLine}, true
++			}
 +			// The rows a deletion's filler spans have no line of the
 +			// new text to hold; they still belong to that deletion.
 +			for n := ed.hoverLine - 1; n >= 0; n-- {
@@ -125,17 +203,67 @@ diff --git a/ui/editor/diffview.go b/ui/editor/diffview.go
 +					continue
 +				}
 +				if h := d.model.hunks[j]; h.B0 == h.B1 {
-+					return j
++					return hunkActionTarget{index: j, side: DiffNew, line: ed.hoverLine}, true
 +				}
 +				break // a real change: the hover is past the filler
 +			}
++			continue
++		}
++		if d.Layout == DiffSplit {
++			if t, ok := d.spacerHunkAt(ed, side); ok {
++				return t, true
+ 			}
++		}
++		if ed.hoverLine < 0 {
  			continue
  		}
- 		if j := side.hunkOf(ed.hoverLine); j >= 0 {
+-		if j := side.hunkOf(ed.hoverLine); j >= 0 {
+-			return j
++		line := ed.hoverLine
++		if j := s.hunkOf(line); j >= 0 {
++			return hunkActionTarget{index: j, side: side, line: line, top: ed.view.heights.geometry(line).rows}, true
+ 		}
+ 		if i == 1 {
+-			if j := d.model.hunkAtNew(ed.hoverLine); j >= 0 {
+-				return j
++			if j := d.model.hunkAtNew(line); j >= 0 {
++				return hunkActionTarget{index: j, side: DiffNew, line: line, top: ed.view.heights.geometry(line).rows}, true
+ 			}
+ 		}
+ 	}
+-	ed := &d.eds[1]
+-	if ed.focused && len(ed.sels) > 0 {
++	for _, i := range [2]int{1, 0} {
++		ed := &d.eds[i]
++		if !ed.focused || len(ed.sels) == 0 {
++			continue
++		}
++		side := DiffNew
++		if i == 0 {
++			side = DiffOld
++		}
+ 		line := ed.view.text.LineOf(ed.primary().head)
+-		return d.model.hunkAtNew(line)
++		if i == 1 && d.sides[1].unified {
++			if j := d.model.hunkAtNew(line); j >= 0 {
++				return hunkActionTarget{index: j, side: DiffNew, line: line}, true
++			}
++			continue
++		}
++		if j := d.model.hunkAt(line, side == DiffOld); j >= 0 {
++			top := ed.view.heights.geometry(line).rows
++			return hunkActionTarget{index: j, side: side, line: line, top: top}, true
++		}
+ 	}
+-	return -1
++	return hunkActionTarget{index: -1}, false
+ }
+ 
+ // isDark reports whether a background is dark.
 diff --git a/ui/editor/diffmount.go b/ui/editor/diffmount.go
 --- a/ui/editor/diffmount.go
 +++ b/ui/editor/diffmount.go
-@@ -260,6 +260,22 @@ func (p *diffPlacer) Place(w, h float32) {
+@@ -259,6 +259,22 @@ func (p *diffPlacer) Place(w, h float32) {
  	d.bars[0].Place(0, 0, ws[0], h)
  	d.bars[1].Place(ws[0]+gap, 0, ws[1], h)
  	d.placeParts()
@@ -158,107 +286,152 @@ diff --git a/ui/editor/diffmount.go b/ui/editor/diffmount.go
  	// The handle last, over the separators that span the sides.
  	// Its line (at (dividerGrip-1)/2 in it) in the middle of the gap.
  	d.grip.Place(ws[0]+(gap-1)/2-(dividerGrip-1)/2, 0, dividerGrip, h)
-@@ -863,19 +879,56 @@ func (d *DiffState) placeHunkActions(ed *editor, x float32) {
+@@ -599,6 +615,8 @@ type overPart struct {
+ 	hunk int
+ 	side DiffSide
+ 	line int
++	at   int
++	top  float64
+ }
+ 
+ // hold has the part keep what it shows for while the pointer is over it.
+@@ -812,47 +830,32 @@ func (d *DiffState) placeAnnotations(ed *editor, x float32, old bool) {
+ 	}
+ }
+ 
+-// placeHunkActions places Revert and Keep on the change under the
+-// pointer, or the caret's.
++// placeHunkActions places the actions on the active change at the right
++// edge of the old side, following the pointer's or caret's changed line.
+ func (d *DiffState) placeHunkActions(ed *editor, x float32) {
+ 	if !d.HunkActions {
+ 		return
+ 	}
+-	v := &ed.view
+-	h := &v.heights
+-	if h.n == 0 {
+-		return
+-	}
+-	y0, y1 := ed.viewRange()
+-	first, last := h.lineAt(y0), h.lineAt(y1)
+-	active := d.activeHunk()
+-	if active < 0 || active >= len(d.model.hunks) {
++	target, ok := d.activeHunk()
++	if !ok || target.index < 0 || target.index >= len(d.model.hunks) {
+ 		return
+ 	}
++	active, side, line := target.index, target.side, target.line
+ 	hk := d.model.hunks[active]
+-	line := hk.B0
+-	if line > last+1 || hk.B1 < first && hk.B0 < first {
++	anchor := ed
++	if d.Layout == DiffSplit && side == DiffOld {
++		anchor = &d.eds[0]
++	}
++	v := &anchor.view
++	h := &v.heights
++	if h.n == 0 {
+ 		return
+ 	}
+-	var top float64
+-	if d.Layout == DiffUnified && hk.A1 > hk.A0 {
+-		if line >= v.text.LineCount() {
+-			line = v.text.LineCount() - 1
+-			top = h.geometry(line).below
+-		} else {
+-			top = h.geometry(line).top
+-			above, _ := h.blocksOf(line)
+-			for _, b := range above {
+-				if b.kind == blockDeleted {
+-					break
+-				}
+-				top += float64(b.height)
+-			}
+-		}
+-	} else {
+-		line = min(line, v.text.LineCount()-1)
+-		top = h.geometry(line).rows
++	top := target.top
++	if d.Layout == DiffUnified {
++		top = d.hunkActionTopUnified(hk, line, ed)
+ 	}
++	y0, y1 := anchor.viewRange()
+ 	if top < y0-float64(v.lineHeight) || top > y1 {
+ 		return
+ 	}
+@@ -861,19 +864,63 @@ func (d *DiffState) placeHunkActions(ed *editor, x float32) {
  		render = DefaultHunkActions
  	}
  	hunk := DiffHunk{hk.A0, hk.A1, hk.B0, hk.B1}
 -	key := fmt.Sprint("hunk actions ", active, " ", hunk)
--	n := d.elem(key, func(e ui.Element) {
-+	// The stage side sits at the viewer's right edge, as it always did;
-+	// revert sits at the old side's right edge, so the two never overlap.
-+	rightKey := fmt.Sprint("hunk actions right ", active, " ", hunk)
-+	nr := d.elem(rightKey, func(e ui.Element) {
- 		// Span the full row height so moving the pointer from the change
- 		// to actions placed on the row above or below crosses no gap.
- 		e.Style(style.Direction(style.Horizontal), style.Align(style.Start), style.Padding(2, 0, 0, 0), style.Cursor(style.CursorDefault)).OnPress(func(bool) {})
++	anchorKey := int(math.Round(top))
++	if d.Layout == DiffUnified {
++		anchorKey = line
++	}
++	key := fmt.Sprint("hunk actions ", active, " ", hunk, " ", side, " ", anchorKey)
+ 	n := d.elem(key, func(e ui.Element) {
+-		// Span the full row height so moving the pointer from the change
+-		// to actions placed on the row above or below crosses no gap.
+-		e.Style(style.Direction(style.Horizontal), style.Align(style.Start), style.Padding(2, 0, 0, 0), style.Cursor(style.CursorDefault)).OnPress(func(bool) {})
 -		d.hold(e, overPart{key: key, hunk: active, line: -1})
-+		d.hold(e, overPart{key: rightKey, hunk: active, line: -1})
++		e.Style(style.Direction(style.Horizontal), style.Align(style.Start), style.Cursor(style.CursorDefault)).OnPress(func(bool) {})
++		d.hold(e, overPart{key: key, hunk: active, side: side, line: -1, at: line, top: top})
  		bar := ui.Box().Style(style.Direction(style.Horizontal))
--		bar.Children(func() { render(bar, &DiffHunkActions{Index: active, Hunk: hunk, d: d}) })
-+		bar.Children(func() { render(bar, &DiffHunkActions{Index: active, Hunk: hunk, Side: DiffNew, d: d}) })
+ 		bar.Children(func() { render(bar, &DiffHunkActions{Index: active, Hunk: hunk, d: d}) })
  	})
 -	bw, bh := n.el.MeasureWithin(ed.r.W, v.lineHeight+2)
 -	left := ed.r.W - ed.trackWidth() - 6 - bw
 -	top = d.clearOfText(ed, hk, top, left, max(bh-2, 0))
 -	n.place(x+left, float32(top-ed.scrollY), bw, max(bh, v.lineHeight))
-+	bwr, bhr := nr.el.MeasureWithin(ed.r.W, v.lineHeight+2)
-+	// The viewer's right edge in absolute coordinates: ed.r.X is
-+	// relative to its side, while d.width is the whole box.
-+	rightX := d.width - ed.trackWidth() - 6 - bwr
-+	rightTop, rightOK := d.clearOfText(ed, hk, top, rightX, max(bhr-2, 0))
-+	if rightOK {
-+		nr.place(rightX, float32(rightTop-ed.scrollY), bwr, max(bhr, v.lineHeight))
++	bw, bh := n.el.MeasureWithin(ed.r.W, 1e30)
++	var left float32
++	if d.Layout == DiffUnified {
++		left = d.width - ed.trackWidth() - 6 - bw
 +	} else {
-+		// No row clear of text: keep the actions off the text entirely.
-+		nr.drop()
-+		delete(d.elems, rightKey)
++		w := d.split.width
++		if w <= 0 {
++			w = d.width
++		}
++		oldRight := d.split.widths(w)[0]
++		if oldRight <= 0 {
++			oldRight = w / 2
++		}
++		left = oldRight - 4 - bw
 +	}
-+	leftKey := fmt.Sprint("hunk actions left ", active, " ", hunk)
-+	nl := d.elem(leftKey, func(e ui.Element) {
-+		e.Style(style.Direction(style.Horizontal), style.Align(style.Start), style.Padding(2, 0, 0, 0), style.Cursor(style.CursorDefault)).OnPress(func(bool) {})
-+		d.hold(e, overPart{key: leftKey, hunk: active, line: -1})
-+		bar := ui.Box().Style(style.Direction(style.Horizontal))
-+		bar.Children(func() { render(bar, &DiffHunkActions{Index: active, Hunk: hunk, Side: DiffOld, d: d}) })
-+	})
-+	bwl, bhl := nl.el.MeasureWithin(ed.r.W, v.lineHeight+2)
-+	// The old side's right edge: the split's first column, the same in
-+	// unified, whose split width is only set once placed.
-+	w := d.split.width
-+	if w <= 0 {
-+		w = d.width
++	if left < 0 {
++		left = 0
 +	}
-+	oldRight := d.split.widths(w)[0]
-+	if oldRight <= 0 {
-+		oldRight = w / 2
++	n.place(left, float32(top-anchor.scrollY), bw, max(bh, v.lineHeight))
++}
++
++// hunkActionTopUnified returns the top of a unified view's actions for hk.
++func (d *DiffState) hunkActionTopUnified(hk diff.Hunk, line int, ed *editor) float64 {
++	v := &ed.view
++	h := &v.heights
++	l := hk.B0
++	if line >= hk.B0 && line < hk.B1 {
++		l = line
 +	}
-+	// Keep revert clear of the stage bar as well as of the text.
-+	leftX := min(oldRight, rightX-4) - bwl
-+	leftTop, leftOK := d.clearOfText(ed, hk, top, leftX, max(bhl-2, 0))
-+	if leftOK && leftX >= 0 {
-+		nl.place(leftX, float32(leftTop-ed.scrollY), bwl, max(bhl, v.lineHeight))
-+	} else {
-+		nl.drop()
-+		delete(d.elems, leftKey)
++	if hk.A1 > hk.A0 {
++		if l >= v.text.LineCount() {
++			l = max(0, v.text.LineCount()-1)
++			return h.geometry(l).below
++		}
++		top := h.geometry(l).top
++		above, _ := h.blocksOf(l)
++		for _, b := range above {
++			if b.kind == blockDeleted {
++				break
++			}
++			top += float64(b.height)
++		}
++		return top
 +	}
++	l = max(0, min(l, v.text.LineCount()-1))
++	return h.geometry(l).rows
  }
  
  // maxActionRows is how many rows below a change's first one its actions
-@@ -885,8 +938,9 @@ const maxActionRows = 12
- // clearOfText returns the top of the row nearest the change's first one,
- // at top, where its actions, from left of ed's box on and height high,
- // cover no text: in the change, or on the row above or below it, which the
--// pointer reaches without leaving the two. It is top when there is none.
--func (d *DiffState) clearOfText(ed *editor, hk diff.Hunk, top float64, left, height float32) float64 {
-+// pointer reaches without leaving the two. It reports false when there is
-+// none, so the caller can keep the actions off the text entirely.
-+func (d *DiffState) clearOfText(ed *editor, hk diff.Hunk, top float64, left, height float32) (float64, bool) {
- 	h := &ed.view.heights
- 	lh := float64(ed.view.lineHeight)
- 	bottom := top
-@@ -903,19 +957,19 @@ func (d *DiffState) clearOfText(ed *editor, hk diff.Hunk, top float64, left, hei
- 		return y >= y0 && y+2+float64(height) <= y1
- 	}
- 	if clear(top) {
--		return top
-+		return top, true
- 	}
- 	for i := 1; i <= maxActionRows && top+float64(i)*lh < bottom-0.5; i++ {
- 		if y := top + float64(i)*lh; shows(y) && clear(y) {
--			return y
-+			return y, true
- 		}
- 	}
- 	for _, y := range [2]float64{top - lh, bottom} {
- 		if shows(y) && clear(y) {
--			return y
-+			return y, true
- 		}
- 	}
--	return top
-+	return 0, false
- }
- 
- // textUnder reports whether text of ed, or a block showing something,
 diff --git a/ui/editor/paint.go b/ui/editor/paint.go
 --- a/ui/editor/paint.go
 +++ b/ui/editor/paint.go
@@ -497,12 +670,22 @@ diff --git a/ui/editor/minimap.go b/ui/editor/minimap.go
 diff --git a/ui/editor/diffparts_test.go b/ui/editor/diffparts_test.go
 --- a/ui/editor/diffparts_test.go
 +++ b/ui/editor/diffparts_test.go
-@@ -208,15 +208,16 @@ func TestHunkActionsKeepOffTheText(t *testing.T) {
- 		layout   DiffLayout
- 		wrap     bool
- 		row      float64 // the row they are on, from the change's first
-+		none     bool    // no row clear of text: the actions stay away
- 	}{
+@@ -197,65 +197,41 @@ func TestDefaultSeparatorTextExpandsAll(t *testing.T) {
+ 	}
+ }
+ 
+-// The actions on a change keep off its text: they go to the nearest row of
+-// it, or next to it, that ends before them.
+-func TestHunkActionsKeepOffTheText(t *testing.T) {
+-	long := strings.Repeat("x", 300)
+-	const barW, barH = 80, 22
+-	for _, c := range []struct {
+-		name     string
+-		old, new string
+-		layout   DiffLayout
+-		wrap     bool
+-		row      float64 // the row they are on, from the change's first
+-	}{
 -		{"short", "a\nb\nc", "a\nB\nc", DiffSplit, false, 0},
 -		{"second line", "a\nb\nc\nd", "a\n" + long + "\nshort\nd", DiffSplit, false, 1},
 -		{"above", "a\nb\nc", "a\n" + long + "\nc", DiffSplit, false, -1},
@@ -511,100 +694,253 @@ diff --git a/ui/editor/diffparts_test.go b/ui/editor/diffparts_test.go
 -		{"unified deleted", "a\n" + long + "\nc", "a\nb\nc", DiffUnified, false, 1},
 -		{"unified deletion alone", long + "\n" + long + "1\nc", long + "\nc", DiffUnified, false, 1},
 -		{"wrapped", long + "\n" + long, long + "\n" + strings.Repeat("x", 100) + "\n" + long, DiffUnified, true, 1},
-+		{"short", "a\nb\nc", "a\nB\nc", DiffSplit, false, 0, false},
-+		{"second line", "a\nb\nc\nd", "a\n" + long + "\nshort\nd", DiffSplit, false, 1, false},
-+		{"above", "a\nb\nc", "a\n" + long + "\nc", DiffSplit, false, -1, false},
-+		{"below", long + "\nb\nc", long + "\n" + long + "1\nc", DiffSplit, false, 1, false},
-+		{"nowhere", long + "\nb\n" + long, long + "\n" + long + "1\n" + long, DiffSplit, false, 0, true},
-+		{"unified deleted", "a\n" + long + "\nc", "a\nb\nc", DiffUnified, false, 1, false},
-+		{"unified deletion alone", long + "\n" + long + "1\nc", long + "\nc", DiffUnified, false, 1, false},
-+		{"wrapped", long + "\n" + long, long + "\n" + strings.Repeat("x", 100) + "\n" + long, DiffUnified, true, 1, false},
- 	} {
- 		t.Run(c.name, func(t *testing.T) {
- 			d := &DiffState{Old: NewBuffer(c.old + "\n"), New: NewBuffer(c.new + "\n"), Layout: c.layout, Wrap: c.wrap,
-@@ -233,13 +234,19 @@ func TestHunkActionsKeepOffTheText(t *testing.T) {
- 			tt.Frame()
- 			var bar *elemNode
- 			for key, n := range d.elems {
+-	} {
+-		t.Run(c.name, func(t *testing.T) {
+-			d := &DiffState{Old: NewBuffer(c.old + "\n"), New: NewBuffer(c.new + "\n"), Layout: c.layout, Wrap: c.wrap,
+-				ExpandUnchanged: true, HunkActions: true}
+-			d.RenderHunkActions = func(e ui.Element, _ *DiffHunkActions) {
+-				e.Style(style.Width(barW), style.Height(barH))
+-			}
+-			tt := newTester(func() { DiffView(d).Style(fillStyle) }, 700, 500)
+-			tt.Frame()
+-			d.GoToHunk(0)
+-			tt.Frame()
+-			d.eds[1].focused = true
+-			d.update()
+-			tt.Frame()
+-			var bar *elemNode
+-			for key, n := range d.elems {
 -				if strings.HasPrefix(key, "hunk actions ") {
-+				if strings.HasPrefix(key, "hunk actions right ") {
- 					bar = n
- 				}
- 			}
- 			if bar == nil {
-+				if c.none {
-+					return // no row clear of text: the actions stay off it
-+				}
- 				t.Fatal("no actions")
- 			}
-+			if c.none {
-+				t.Fatal("actions cover text where none is clear")
-+			}
- 			ed := &d.eds[1]
- 			hk := d.model.hunks[0]
- 			top := ed.view.heights.geometry(hk.B0).rows
-@@ -277,7 +284,7 @@ func TestHunkActionsFollowSidewaysScroll(t *testing.T) {
- 		want := ed.view.heights.geometry(1).rows + c.row*float64(ed.view.lineHeight)
+-					bar = n
+-				}
+-			}
+-			if bar == nil {
+-				t.Fatal("no actions")
+-			}
+-			ed := &d.eds[1]
+-			hk := d.model.hunks[0]
+-			top := ed.view.heights.geometry(hk.B0).rows
+-			if c.layout == DiffUnified && hk.A1 > hk.A0 {
+-				top, _ = d.deletedLineRows(hk.A0, d.shownLines(ed.view.text, false))
+-			}
+-			want := top + c.row*float64(ed.view.lineHeight) - ed.scrollY
+-			if got := float64(bar.box.Y); math.Abs(got-want) > 0.5 {
+-				t.Errorf("the actions are at %v, want %v (rows of %v)", got, want, ed.view.lineHeight)
+-			}
+-		})
++// The actions on a change follow the caret's changed line, at the old
++// side's right edge.
++func TestHunkActionsFollowCursorLine(t *testing.T) {
++	d := &DiffState{
++		Old: NewBuffer("a\nb\nc\nd\n"), New: NewBuffer("a\nB\nC\nd\n"),
++		Layout: DiffSplit, ExpandUnchanged: true, HunkActions: true,
++	}
++	d.RenderHunkActions = func(e ui.Element, _ *DiffHunkActions) {
++		e.Style(style.Width(40), style.Height(20))
++	}
++	tt := newTester(func() { DiffView(d).Style(fillStyle) }, 700, 500)
++	tt.Frame()
++	d.GoToHunk(0)
++	tt.Frame()
++	d.eds[1].focused = true
++	d.update()
++	tt.Frame()
++	var bar *elemNode
++	for key, n := range d.elems {
++		if strings.HasPrefix(key, "hunk actions ") {
++			bar = n
++		}
++	}
++	if bar == nil {
++		t.Fatal("no actions")
++	}
++	ed := &d.eds[1]
++	hk := d.model.hunks[0]
++	want := ed.view.heights.geometry(hk.B0).rows - ed.scrollY
++	if got := float64(bar.box.Y); math.Abs(got-want) > 0.5 {
++		t.Errorf("the actions are at %v, want %v", got, want)
+ 	}
+ }
+ 
+-// Scrolling sideways brings a line's text under its actions, or out from
+-// under them: they move with that.
++// Scrolling sideways keeps the actions on the caret's changed line.
+ func TestHunkActionsFollowSidewaysScroll(t *testing.T) {
+ 	d := &DiffState{Old: NewBuffer("a\nc\n"), New: NewBuffer("a\n" + strings.Repeat("x", 60) + "\n" + strings.Repeat("y", 200) + "\nc\n"),
+ 		ExpandUnchanged: true, HunkActions: true, Layout: DiffUnified}
+@@ -267,14 +243,10 @@ func TestHunkActionsFollowSidewaysScroll(t *testing.T) {
+ 	ed.focused = true
+ 	d.update()
+ 	tt.Frame()
+-	// On the row above while the first line reaches them, then on it.
+-	for _, c := range []struct {
+-		dx  float32
+-		row float64
+-	}{{0, -1}, {ed.maxScrollX(), 0}, {-ed.maxScrollX(), -1}} {
+-		tt.Scroll(200, 100, c.dx, 0)
++	for _, dx := range []float32{0, ed.maxScrollX(), -ed.maxScrollX()} {
++		tt.Scroll(200, 100, dx, 0)
+ 		tt.Frame()
+-		want := ed.view.heights.geometry(1).rows + c.row*float64(ed.view.lineHeight)
++		want := ed.view.heights.geometry(1).rows
  		var got float64
  		for key, n := range d.elems {
--			if strings.HasPrefix(key, "hunk actions ") {
-+			if strings.HasPrefix(key, "hunk actions right ") {
- 				got = float64(n.box.Y)
- 			}
- 		}
-@@ -324,7 +331,7 @@ func TestHunkActionsHoverReachAboveAndBelow(t *testing.T) {
- 				tt.Frame()
- 				var bar *elemNode
- 				for k, n := range d.elems {
+ 			if strings.HasPrefix(key, "hunk actions ") {
+@@ -287,87 +259,54 @@ func TestHunkActionsFollowSidewaysScroll(t *testing.T) {
+ 	}
+ }
+ 
+-// Moving the pointer vertically from a hovered change to actions placed on
+-// the row above or below it keeps them visible so they can be clicked.
++// Moving the pointer from a hovered change into its actions keeps them
++// visible so they can be clicked.
+ func TestHunkActionsHoverReachAboveAndBelow(t *testing.T) {
+ 	long := strings.Repeat("x", 300)
+ 	for _, layout := range []DiffLayout{DiffSplit, DiffUnified} {
+-		for _, c := range []struct {
+-			name     string
+-			old, new string
+-			above    bool
+-		}{
+-			{"above", "a\n" + long + "\nc\n", "a\n" + long + "1\nc\n", true},
+-			{"below", long + "\n" + long + "\nc\n", long + "\n" + long + "1\nc\n", false},
+-		} {
+-			t.Run(fmt.Sprint(layout, "/", c.name), func(t *testing.T) {
+-				d := &DiffState{
+-					Old: NewBuffer(c.old), New: NewBuffer(c.new),
+-					Layout: layout, ExpandUnchanged: true, HunkActions: true,
+-				}
+-				tt := newTester(func() { DiffView(d).Style(fillStyle) }, 700, 500)
+-				tt.Frame()
+-				ed := &d.eds[1]
+-				lh := ed.view.lineHeight
+-				hk := d.model.hunks[0]
+-				hunkTop := ed.view.heights.geometry(hk.B0).rows
+-				if layout == DiffUnified && hk.A1 > hk.A0 {
+-					hunkTop, _ = d.deletedLineRows(hk.A0, d.shownLines(ed.view.text, false))
+-				}
+-				hunkBottom := ed.view.heights.geometry(hk.B1 - 1).below
+-				// Hover the change near the edge the actions sit beside.
+-				startY := float32(hunkBottom) - lh/2
+-				if c.above {
+-					startY = float32(hunkTop) + lh/2
+-				}
+-				tt.Move(600, startY)
+-				tt.Frame()
+-				var bar *elemNode
+-				for k, n := range d.elems {
 -					if strings.HasPrefix(k, "hunk actions ") {
-+					if strings.HasPrefix(k, "hunk actions right ") {
- 						bar = n
- 					}
+-						bar = n
+-					}
+-				}
+-				if bar == nil {
+-					t.Fatal("no hunk actions on hover")
+-				}
+-				if c.above && float64(bar.box.Y) >= hunkTop-0.5 {
+-					t.Fatalf("expected actions above hunk (%v), got %+v", hunkTop, bar.box)
+-				}
+-				if !c.above && float64(bar.box.Y) < hunkBottom-0.5 {
+-					t.Fatalf("expected actions below hunk (%v), got %+v", hunkBottom, bar.box)
+-				}
+-				// Move horizontally under the actions, then 1 DIP at a time into them.
+-				bx := bar.box.X + bar.box.W/4
+-				by := bar.box.Y + bar.box.H/2
+-				tt.Move(bx, startY)
+-				tt.Frame()
+-				step := float32(1)
+-				if by < startY {
+-					step = -1
+-				}
+-				for y := startY; (step > 0 && y <= by) || (step < 0 && y >= by); y += step {
+-					tt.Move(bx, y)
+-					tt.Frame()
+-					var cur *elemNode
+-					for k, n := range d.elems {
+-						if strings.HasPrefix(k, "hunk actions ") {
+-							cur = n
+-						}
+-					}
+-					if cur == nil {
+-						t.Fatalf("actions vanished at y=%v moving from %v to %v (bar %+v)", y, startY, by, bar.box)
+-					}
+-				}
+-				if err := tt.Click("Revert change"); err != nil {
+-					t.Fatalf("clicking Revert after reaching actions: %v", err)
++		t.Run(fmt.Sprint(layout), func(t *testing.T) {
++			d := &DiffState{
++				Old: NewBuffer("a\n" + long + "\nc\n"), New: NewBuffer("a\n" + long + "1\nc\n"),
++				Layout: layout, ExpandUnchanged: true, HunkActions: true,
++			}
++			tt := newTester(func() { DiffView(d).Style(fillStyle) }, 700, 500)
++			tt.Frame()
++			ed := &d.eds[1]
++			lh := ed.view.lineHeight
++			hk := d.model.hunks[0]
++			hunkTop := ed.view.heights.geometry(hk.B0).rows
++			tt.Move(600, float32(hunkTop)+lh/2)
++			tt.Frame()
++			var bar *elemNode
++			for k, n := range d.elems {
++				if strings.HasPrefix(k, "hunk actions ") {
++					bar = n
  				}
-@@ -429,3 +436,5 @@ func TestDefaultSeparatorTextFollowsFont(t *testing.T) {
- 		t.Errorf("the text is %v wide with a font of 25, and %v with one of 13", large, small)
+-				tt.Frame()
+-				if len(d.Hunks()) != 0 {
+-					t.Fatalf("Revert did not clear the hunk: %v", d.Hunks())
++			}
++			if bar == nil {
++				t.Fatal("no hunk actions on hover")
++			}
++			bx := bar.box.X + bar.box.W/2
++			by := bar.box.Y + bar.box.H/2
++			tt.Move(bx, by)
++			tt.Frame()
++			var cur *elemNode
++			for k, n := range d.elems {
++				if strings.HasPrefix(k, "hunk actions ") {
++					cur = n
+ 				}
+-			})
+-		}
++			}
++			if cur == nil {
++				t.Fatal("actions vanished as the pointer moved onto them")
++			}
++			if err := tt.Click("Revert change"); err != nil {
++				t.Fatalf("clicking Revert after reaching actions: %v", err)
++			}
++			tt.Frame()
++			if len(d.Hunks()) != 0 {
++				t.Fatalf("Revert did not clear the hunk: %v", d.Hunks())
++			}
++		})
  	}
  }
-+
-+// TEMP: does activeHunk resolve over a unified deletion's filler?
-diff --git a/ui/editor/diffparts.go b/ui/editor/diffparts.go
---- a/ui/editor/diffparts.go
-+++ b/ui/editor/diffparts.go
-@@ -138,6 +138,9 @@ type DiffHunkActions struct {
- 	// Index is the change's, in Hunks, and Hunk the change.
- 	Index int
- 	Hunk  DiffHunk
-+	// Side is where these actions sit: DiffOld at the old side's right
-+	// edge, DiffNew at the viewer's right edge.
-+	Side DiffSide
  
- 	d *DiffState
- }
-@@ -147,16 +150,23 @@ type DiffHunkActions struct {
- func (a *DiffHunkActions) Revert() { a.d.Revert(a.Index) }
- func (a *DiffHunkActions) Keep()   { a.d.Accept(a.Index) }
- 
--// DefaultHunkActions builds the viewer's own actions into bar: Revert and
--// Keep buttons.
-+// DefaultHunkActions builds the viewer's own actions into bar: Revert at
-+// the old side's right edge, Keep at the viewer's.
- func DefaultHunkActions(bar ui.Element, a *DiffHunkActions) {
- 	lh := a.d.eds[1].view.lineHeight
- 	tx := l10n.In(ui.Current().Locale())
- 	bar.Style(style.Direction(style.Horizontal), style.Gap(4))
--	for _, act := range []struct {
-+	acts := []struct {
- 		label string
- 		fn    func()
--	}{{tx.Revert(), a.Revert}, {tx.Keep(), a.Keep}} {
-+	}{{tx.Revert(), a.Revert}, {tx.Keep(), a.Keep}}
-+	switch a.Side {
-+	case DiffOld:
-+		acts = acts[:1]
-+	case DiffNew:
-+		acts = acts[1:]
-+	}
-+	for _, act := range acts {
- 		ui.Button(act.label).Label(tx.HunkAction(act.label)).
- 			Style(style.Padding(0, 8), style.Height(lh-4), style.MinHeight(lh-4), style.FontSize(11)).OnClick(act.fn)
- 	}
+@@ -376,8 +315,8 @@ func TestHunkActionsHoverReachAboveAndBelow(t *testing.T) {
+ func TestHunkActionsAvoidDeletedLineAnnotation(t *testing.T) {
+ 	long := strings.Repeat("x", 300)
+ 	d := &DiffState{
+-		Old: NewBuffer("a\n" + long + "\nc\n"),
+-		New: NewBuffer("a\n" + long + "1\nc\n"),
++		Old:    NewBuffer("a\n" + long + "\nc\n"),
++		New:    NewBuffer("a\n" + long + "1\nc\n"),
+ 		Layout: DiffUnified, ExpandUnchanged: true, HunkActions: true,
+ 		Annotations: []DiffAnnotation{{Side: DiffOld, Line: 1, Height: 40, Key: "ann"}},
+ 		RenderAnnotation: func(a DiffAnnotation) {
+diff --git a/ui/editor/diffside.go b/ui/editor/diffside.go
+--- a/ui/editor/diffside.go
++++ b/ui/editor/diffside.go
+@@ -234,7 +234,11 @@ func (s *diffSide) paintBlock(p *ui.Painter, ed *editor, b *block, r ui.Rect, to
+ 		// shake the stripes as the view scrolls.
+ 		text := ui.Rect{X: r.X + ed.gutterW, Y: r.Y, W: r.W - ed.gutterW, H: r.H}
+ 		corner := [2]float64{float64(text.X), float64(ed.r.Y) + top + float64(b.height) - ed.scrollY}
+-		c := ct.Text.Alpha(0.07)
++		alpha := float32(0.10)
++		if !isDark(ct.Background) {
++			alpha = 0.16
++		}
++		c := ct.Text.Alpha(alpha)
+ 		p.Clip(text, 0, func() {
+ 			fillerStripes(p.Visible(), corner, func(from, to [2]float32) {
+ 				p.StrokePolyline([][2]float32{from, to}, 1, c)

@@ -138,7 +138,7 @@ func (w *auxWindow) view() {
 			}
 		}).Children(func() {
 			w.titlebar()
-			ed := ui.Column().Style(fill, s.Height(0), s.MinWidth(0), w.owner.canvasBG())
+			ed := ui.Column().Style(fill, s.Height(0), s.MinWidth(0), a.innerCanvasBG())
 			a.attachTabImportTarget(ed, func() *editorGroup { return w.active.Peek() })
 			ed.Children(func() {
 				ui.DynamicOn(w.layout.Get, a.editorLayout)
@@ -190,7 +190,7 @@ func (w *auxWindow) titlebar() {
 	a := w.owner
 	bar := ui.Current().TitleBar()
 	showBrand := a.showsTitlebarMenu()
-	row := ui.Row().DragWindow().Style(fixedRow, s.Width(s.Fill), a.bg(tpTitleBarBG), a.fg(tpTitleBarFG), a.glassBox([4]float32{0, 0, 4, 0}, [4]float32{0, 0, 0, 0}),
+	row := ui.Row().DragWindow().Style(fixedRow, s.Width(s.Fill), a.bg(tpTitleBarBG), a.fg(tpTitleBarFG), a.glassBox([4]float32{0, 0, 0, 0}, [4]float32{0, 0, 0, 0}),
 		s.BorderWidth(0, 0, 1, 0), a.border(tpLine),
 		s.Dynamic(func() s.Attr {
 			b := bar.Get()
@@ -291,7 +291,7 @@ func (w *auxWindow) titlebar() {
 func (w *auxWindow) statusbar() {
 	a := w.owner
 	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 10, 0, 10), s.Gap(14), s.FontSize(12),
-		a.bg(tpStatusBarBG), a.fg(tpStatusBarFG), a.glassBox([4]float32{4, 0, 0, 0}, [4]float32{0, 0, 0, 0}), s.BorderWidth(1, 0, 0, 0), a.border(tpLine)).Children(func() {
+		a.bg(tpStatusBarBG), a.fg(tpStatusBarFG), a.glassBox([4]float32{0, 0, 0, 0}, [4]float32{0, 0, 0, 0}), s.BorderWidth(1, 0, 0, 0), a.border(tpLine)).Children(func() {
 		ui.Text(loc.Opening()).Hidden(func() bool { return !a.loading.Get() })
 		ui.DynamicOn(w.currentView, func(view documentView) {
 			if view.doc == nil || view.kind == editorPanelView {
