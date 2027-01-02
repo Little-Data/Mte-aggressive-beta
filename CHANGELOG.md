@@ -35,6 +35,9 @@
 - （依赖）修复 macOS 进入或退出全屏时短暂显示拉伸旧帧。
 - （依赖）修复显示语言区域变体（如繁体/香港、塞尔维亚语拉丁写法）回退匹配不正确。
 - （依赖）修复 deb 包版本号对预发布与构建元数据的排序（`~` 与 `+`）。
+- 修复视图构建期间写入主题与快捷键信号导致开发模式提示 `writes a signal while a component's body...` 警告的问题。
+- 修复 `go run .` 运行时以可执行文件名 `mte` 作为应用数据目录，未与打包版一致使用 `MTE(pre beta)` 的问题。
+- 修复设置修改后再改回默认值时仍被标记为已修改的问题。
 
 ### 其它
 - （依赖）升级 MyGo 至 v1.0.0-beta.20，适配 Markdown 图片加载的新上下文接口，重基本地补丁（`diff-split-resize`/`windows-drag-image`/`deb-dev-version`），移除已被依赖吸收的 `markdown-fence-autopair` 补丁。

@@ -542,6 +542,19 @@ func (p *preferenceState) load(scope int, root string) {
 		}
 	}
 	p.sanitizeValues(v)
+	if scope == userScope {
+		for key, value := range v {
+			if def, ok := preferenceDefault(key); ok && value == def.initial {
+				delete(v, key)
+			}
+		}
+	} else {
+		for key, value := range v {
+			if value == p.get(key, userScope) {
+				delete(v, key)
+			}
+		}
+	}
 	p.layers[scope] = ui.NewSignalFunc(v, maps.Equal[settings.Values])
 	if scope == workspaceScope {
 		p.refreshExclusions()
@@ -581,6 +594,15 @@ func (p *preferenceState) wait() {
 
 // Keep the UI responsive and order writes, including immediately before
 // quitting or reopening a workspace. Each worker sees an immutable snapshot.
+func preferenceDefault(key string) (preference, bool) {
+	for _, def := range preferences {
+		if def.key == key {
+			return def, true
+		}
+	}
+	return preference{}, false
+}
+
 func (a *app) changePreference(scope int, key, value string) {
 	p := a.prefs
 	root := ""
@@ -597,6 +619,18 @@ func (a *app) changePreference(scope int, key, value string) {
 		return
 	}
 	before := a.pref(key)
+	// A value equal to the default (user scope) or to the inherited value
+	// (workspace scope) is not an override: drop the key so the setting is
+	// no longer marked as modified.
+	if value != "" {
+		if scope == workspaceScope {
+			if value == p.get(key, userScope) {
+				value = ""
+			}
+		} else if def, ok := preferenceDefault(key); ok && value == def.initial {
+			value = ""
+		}
+	}
 	next := maps.Clone(p.layers[scope].Peek())
 	if value == "" {
 		delete(next, key)

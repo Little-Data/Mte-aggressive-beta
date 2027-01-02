@@ -132,6 +132,66 @@ func TestPreferencesAutoSaveAndWorkspaceSwitch(t *testing.T) {
 	}
 }
 
+func TestPreferenceRestoresDefaultClearsOverride(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, c := preferenceApp(t, root, store)
+	c.Post(func() {
+		a.changePreference(userScope, fontSize, "18")
+		a.changePreference(userScope, wordWrap, "true")
+		a.changePreference(workspaceScope, confirmDelete, "false")
+	})
+	tt.Frame()
+	if a.prefs.layers[userScope].Peek()[fontSize] != "18" ||
+		a.prefs.layers[userScope].Peek()[wordWrap] != "true" ||
+		a.prefs.layers[workspaceScope].Peek()[confirmDelete] != "false" {
+		t.Fatal("changed settings were not recorded")
+	}
+	c.Post(func() {
+		a.changePreference(userScope, fontSize, "14")
+		a.changePreference(userScope, wordWrap, "false")
+		a.changePreference(workspaceScope, confirmDelete, "true")
+	})
+	tt.Frame()
+	if _, ok := a.prefs.layers[userScope].Peek()[fontSize]; ok {
+		t.Fatal("restoring the default font size still marks the setting modified")
+	}
+	if _, ok := a.prefs.layers[userScope].Peek()[wordWrap]; ok {
+		t.Fatal("restoring the default word wrap still marks the setting modified")
+	}
+	if _, ok := a.prefs.layers[workspaceScope].Peek()[confirmDelete]; ok {
+		t.Fatal("restoring the inherited value still marks the workspace setting modified")
+	}
+	a.prefs.wait()
+	got, err := store.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("default values were still written to user settings: %v", got)
+	}
+	// A workspace override to the default value still overrides a non-default
+	// user setting.
+	c.Post(func() {
+		a.changePreference(userScope, wordWrap, "true")
+		a.changePreference(workspaceScope, wordWrap, "false")
+	})
+	tt.Frame()
+	if a.prefs.layers[workspaceScope].Peek()[wordWrap] != "false" || a.prefs.get(wordWrap, workspaceScope) != "false" {
+		t.Fatal("workspace override to the default value was dropped over a non-default user setting")
+	}
+	a.prefs.wait()
+	// Default values already saved on disk are no longer treated as overrides.
+	store2 := settings.Store{Dir: t.TempDir()}
+	if err := store2.Save("", settings.Values{fontSize: "14", wordWrap: "false"}); err != nil {
+		t.Fatal(err)
+	}
+	reloaded := newConfiguredApp(root, store2)
+	if len(reloaded.prefs.layers[userScope].Peek()) != 0 {
+		t.Fatalf("saved default values still mark settings modified: %v", reloaded.prefs.layers[userScope].Peek())
+	}
+}
+
 func TestPreferencesInvalidValuesFallBack(t *testing.T) {
 	root := t.TempDir()
 	store := settings.Store{Dir: t.TempDir()}
