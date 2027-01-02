@@ -650,8 +650,8 @@ func TestUpdateDialogViewStatesAndInteractions(t *testing.T) {
 		t.Fatalf("unavailable view texts = %v", tt.Texts())
 	}
 
-	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
-		t.Fatalf("untracked=%v staticEffects=%v", tt.Untracked(), tt.StaticEffects())
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 || len(tt.OwnedWrites()) != 0 {
+		t.Fatalf("untracked=%v staticEffects=%v ownedWrites=%v", tt.Untracked(), tt.StaticEffects(), tt.OwnedWrites())
 	}
 }
 

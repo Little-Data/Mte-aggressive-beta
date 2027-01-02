@@ -91,6 +91,9 @@ func TestEditorFindReplaceAndUndo(t *testing.T) {
 	if got := d.edit.Buffer.String(); got != source || d.edit.Buffer.Modified() {
 		t.Fatal(got)
 	}
+	if w := tt.OwnedWrites(); len(w) > 0 {
+		t.Fatalf("find/replace writes signals while rendering: %v", w)
+	}
 }
 
 func TestEditorFindReadOnlyDiff(t *testing.T) {

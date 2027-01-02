@@ -307,6 +307,9 @@ func TestLSPSettingsServerSelectorUI(t *testing.T) {
 		return strings.Join(cfg.Command, " ") == "elixir-ls"
 	})
 
+	if issues := tt.OwnedWrites(); len(issues) > 0 {
+		t.Fatal(issues)
+	}
 	if issues := tt.Untracked(); len(issues) > 0 {
 		t.Fatal(issues)
 	}

@@ -376,6 +376,9 @@ func TestFormattingSettingsSectionUI(t *testing.T) {
 		t.Fatal("unexpected empty encoding")
 	}
 
+	if issues := tt.OwnedWrites(); len(issues) > 0 {
+		t.Fatal(issues)
+	}
 	if issues := tt.Untracked(); len(issues) > 0 {
 		t.Fatal(issues)
 	}
