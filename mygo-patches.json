@@ -25,6 +25,7 @@
     "third_party/mygo-git-deletion-wedge.patch",
     "third_party/mygo-scrollbars-minimap.patch",
     "third_party/mygo-scrollbar-mark-colors.patch",
-    "third_party/mygo-selection-scrollmarks.patch"
+    "third_party/mygo-selection-scrollmarks.patch",
+    "third_party/mygo-menu-check-icon.patch"
   ]
 }

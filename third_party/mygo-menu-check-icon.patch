@@ -1,0 +1,55 @@
+diff --git a/ui/menu.go b/ui/menu.go
+--- a/ui/menu.go
++++ b/ui/menu.go
+@@ -251,6 +251,28 @@ func (it *MenuItem) Tooltip(s string) *MenuItem {
+ 	return it
+ }
+ 
++var (
++	menuCheckMu   sync.RWMutex
++	menuCheckIcon *SVG
++)
++
++// SetMenuCheckIcon makes the checked items of menus drawn in the window
++// show s as their check mark, in place of the glyph, so the app can use
++// its own icon. nil keeps the glyph. Call it once at start, before menus
++// are built.
++func SetMenuCheckIcon(s *SVG) {
++	menuCheckMu.Lock()
++	menuCheckIcon = s
++	menuCheckMu.Unlock()
++}
++
++func menuCheckMark() *SVG {
++	menuCheckMu.RLock()
++	s := menuCheckIcon
++	menuCheckMu.RUnlock()
++	return s
++}
++
+ // MenuIcon is the image of a menu item, as mygo.NewMenuIcon makes it of a
+ // PNG image, and mygo.NewMenuIconSVG of an SVG document.
+ type MenuIcon interface {
+@@ -1252,14 +1274,18 @@ func (dm *drawnMenu) rowIn(i int, it *MenuItem) nodeID {
+ 	row.OnClick(func() { dm.activate(i, false) })
+ 	row.Children(func() {
+ 		if marks {
+-			mark := ""
+ 			switch {
+ 			case it.checked && it.kind == platform.MenuItemRadio:
+-				mark = "•"
++				Text("•").Style(style.Width(12), style.NoShrink(true))
+ 			case it.checked:
+-				mark = "✓"
++				if ic := menuCheckMark(); ic != nil {
++					Icon(ic).Style(style.Width(12), style.Height(12), style.NoShrink(true))
++				} else {
++					Text("✓").Style(style.Width(12), style.NoShrink(true))
++				}
++			default:
++				Text("").Style(style.Width(12), style.NoShrink(true))
+ 			}
+-			Text(mark).Style(style.Width(12), style.NoShrink(true))
+ 		}
+ 		if icons {
+ 			dm.icon(it, sel, i)
