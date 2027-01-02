@@ -11,7 +11,7 @@
 
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
-<p align="center">一款轻量、响应迅速的原生代码编辑器，支持 macOS、Windows 和 Linux。</p>
+<p align="center">一款轻量、带透明磨砂质感、响应迅速的原生代码编辑器，支持 macOS、Windows 和 Linux。</p>
 
 <p align="center">
   <a href="https://github.com/Little-Data/Mte-aggressive-beta/releases/latest"><img src="https://img.shields.io/github/v/release/Little-Data/Mte-aggressive-beta?sort=semver&label=MTE%20(pre%20beta)&color=4F6EF7" alt="MTE(pre beta) 最新版本"></a>
@@ -25,6 +25,10 @@
 ![1](/img/1-light.jpg#gh-light-mode-only)
 
 ![1](/img/1-dark.jpg#gh-dark-mode-only)
+
+![2](/img/2-light.jpg#gh-light-mode-only)
+
+![2](/img/2-dark.jpg#gh-dark-mode-only)
 
 </div>
 

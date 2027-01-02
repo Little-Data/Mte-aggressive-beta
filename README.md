@@ -11,7 +11,7 @@
 
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center">A lightweight, responsive native code editor for macOS, Windows, and Linux.</p>
+<p align="center">A lightweight, transparent frosted, and responsive native code editor that supports macOS, Windows, and Linux. </p>
 
 <p align="center">
   <a href="https://github.com/Little-Data/Mte-aggressive-beta/releases"><img src="https://img.shields.io/github/v/release/Little-Data/Mte-aggressive-beta?sort=semver&label=MTE%20(pre%20beta)&color=4F6EF7" alt="MTE(pre beta) Latest Release"></a>
@@ -25,6 +25,10 @@
 ![1](/img/1-light.jpg#gh-light-mode-only)
 
 ![1](/img/1-dark.jpg#gh-dark-mode-only)
+
+![2](/img/2-light.jpg#gh-light-mode-only)
+
+![2](/img/2-dark.jpg#gh-dark-mode-only)
 
 </div>
 
