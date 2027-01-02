@@ -411,7 +411,7 @@ func (a *app) multiDiffPage(_ *editorGroup, d *document) {
 	}
 	c := ui.Current()
 	f := &a.diffUI
-	panel := ui.Column().Style(fill, s.Height(0), s.Overflow(s.Clip), s.Background(canvas))
+	panel := ui.Column().Style(fill, s.Height(0), s.Overflow(s.Clip), a.innerCanvasBG())
 	size := panel.Size()
 	disp := ui.NewMemo(func() multiDiffDisplay {
 		mode := f.layout.Get()
@@ -458,12 +458,14 @@ func (a *app) multiDiffSection(md *multiDiffDoc, entry *multiDiffEntry, c *ui.Co
 	if ch.OldPath != "" {
 		subtitle = filepath.FromSlash(ch.OldPath) + " → " + filepath.FromSlash(ch.Path)
 	}
-	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Background(canvas)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), a.innerCanvasBG()).Children(func() {
 		// Collapsible full-width sticky file header row. The outer sticky box
-		// carries the opaque panel background so hovering never lets scrolled
-		// diff lines bleed through.
+		// carries an opaque fallback (or the system material through a
+		// translucent tint) so hovering never lets scrolled diff lines bleed
+		// through.
 		ui.Box().Label(ch.Path).Style(s.Width(s.Fill), s.NoShrink(true), s.Position(s.Sticky), s.Top(0), s.ZIndex(2),
-			a.bg(tpPanelBG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine)).Children(func() {
+			a.stickyPanelBG(), s.BorderWidth(0, 0, 1, 0), a.border(tpLine)).
+			MaterialFunc(a.stickyGlassMaterialFunc(false)).Children(func() {
 			hdr := ui.Row().Group().Style(fixedRow, s.Width(s.Fill), s.Height(28), s.Padding(0, 10), s.Gap(6),
 				s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.SurfaceHover)))
 			hdr.OnClick(func() {

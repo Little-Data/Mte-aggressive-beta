@@ -97,7 +97,7 @@ func (a *app) settingsView() {
 			}
 			return s.Of(s.Width(w), s.Height(h), s.Y(y))
 		}), s.Background(canvas), s.BorderWidth(1), s.BorderColor(pickBorder), s.Radius(9), s.Overflow(s.Clip),
-			s.Shadow(s.BoxShadow{Y: 9, Blur: 36, Color: s.RGBA(0, 0, 0, .25)}))
+			s.Shadow(s.BoxShadow{Y: 9, Blur: 36, Color: s.RGBA(0, 0, 0, .25)})).MaterialFunc(a.overlayGlassMaterial)
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.TextColor(ink), s.FontSize(13)).Children(func() {
 			ui.Row().Style(fixedRow, s.Height(34), s.PaddingX(10), s.Gap(5), settingsRule, a.bg(tpTitleBarBG), a.fg(tpTitleBarFG)).Children(func() {
 				icon(settingsIcon, 14)
@@ -193,27 +193,30 @@ func (a *app) settingsTOC(scope *ui.Signal[int], section *ui.Signal[string], exp
 					}
 					isOpen := func() bool { return expanded.Has(sec.id) }
 					ui.Column().Style(s.Width(s.Fill)).Children(func() {
-						ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), s.Padding(0, 6, 0, 2),
-							s.Position(s.Sticky), s.Top(0), s.ZIndex(2), s.Background(canvas),
-							s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent), a.themeStyle(tpHoverBG),
-							a.whenTheme(active, tpSettingsTOCActive)).Children(func() {
-							ui.DynamicOn(isOpen, func(open bool) {
-								svg, label := rightIcon, loc.SettingsExpandGroup(name)
-								if open {
-									svg, label = downIcon, loc.SettingsCollapseGroup(name)
-								}
-								ui.ButtonBase().Label(label).Tooltip(label).
-									Style(fixedRow, s.Width(20), s.Height(22), s.Justify(s.Center), s.Radius(3), s.TextColor(muted)).
-									OnClick(func() { expanded.Toggle(sec.id) }).
-									Children(func() { icon(svg, 12) })
-							})
-							ui.ButtonBase().Label(name).Checked(active).
-								Style(fixedRow, flex, s.Height(s.Fill), s.Justify(s.Start), s.PaddingLeft(2)).
-								OnClick(func() { selectSection(sec.id, sec.id) }).
-								Children(func() {
-									ui.Text(name).Style(single, s.FontWeight(s.Medium),
-										s.When(active, s.TextColor(pickStrong), s.FontWeight(s.Semibold)))
+						ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26),
+							s.Position(s.Sticky), s.Top(0), s.ZIndex(2), a.stickyCanvasBG(),
+							s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent)).
+							MaterialFunc(a.stickyGlassMaterialFunc(true)).Children(func() {
+							ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 6, 0, 2),
+								s.Radius(4), a.themeStyle(tpHoverBG), a.whenTheme(active, tpSettingsTOCActive)).Children(func() {
+								ui.DynamicOn(isOpen, func(open bool) {
+									svg, label := rightIcon, loc.SettingsExpandGroup(name)
+									if open {
+										svg, label = downIcon, loc.SettingsCollapseGroup(name)
+									}
+									ui.ButtonBase().Label(label).Tooltip(label).
+										Style(fixedRow, s.Width(20), s.Height(22), s.Justify(s.Center), s.Radius(3), s.TextColor(muted)).
+										OnClick(func() { expanded.Toggle(sec.id) }).
+										Children(func() { icon(svg, 12) })
 								})
+								ui.ButtonBase().Label(name).Checked(active).
+									Style(fixedRow, flex, s.Height(s.Fill), s.Justify(s.Start), s.PaddingLeft(2)).
+									OnClick(func() { selectSection(sec.id, sec.id) }).
+									Children(func() {
+										ui.Text(name).Style(single, s.FontWeight(s.Medium),
+											s.When(active, s.TextColor(pickStrong), s.FontWeight(s.Semibold)))
+									})
+							})
 						})
 						ui.Show(isOpen, func() {
 							ui.Column().Style(s.Width(s.Fill), s.Gap(1), s.PaddingTop(2), s.PaddingBottom(4)).Children(func() {
@@ -258,6 +261,8 @@ func preferenceSearchIndex(def preference) string {
 		terms = append(terms, child.name(zh), child.name(en), child.name(cur))
 	}
 	switch def.key {
+	case liquidGlass, liquidGlassTint, liquidGlassRadius, liquidGlassGap, liquidGlassOverlayClarity:
+		terms = append(terms, "液体玻璃 glass liquid blur frost 模糊 磨砂 透明度 圆角 间距 清晰度")
 	case displayLanguage:
 		terms = append(terms, "简体中文 English locale language pack 语言包")
 	case sidebarVisible:
@@ -304,22 +309,22 @@ func preferenceSearchIndex(def preference) string {
 	return strings.ToLower(strings.Join(terms, " "))
 }
 
-func settingsStickyHeading(title string) {
+func (a *app) settingsStickyHeading(title string) {
 	ui.Row().Style(
 		fixedRow, s.Width(s.Fill), s.Height(settingsHeadingHeight),
 		s.Padding(10, 24, 2, 40),
-		s.Position(s.Sticky), s.Top(0), s.ZIndex(3), s.Background(canvas),
-	).Children(func() {
+		s.Position(s.Sticky), s.Top(0), s.ZIndex(3), a.stickyCanvasBG(),
+	).MaterialFunc(a.stickyGlassMaterialFunc(true)).Children(func() {
 		ui.Text(title).Role(ui.RoleHeading).Level(1).Style(single, s.FontSize(22), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 	})
 }
 
-func settingsStickySubheading(title string) {
+func (a *app) settingsStickySubheading(title string) {
 	ui.Row().Style(
 		fixedRow, s.Width(s.Fill), s.Height(settingsSubheadingHeight),
 		s.Padding(2, 24, 6, 40),
-		s.Position(s.Sticky), s.Top(settingsHeadingHeight), s.ZIndex(2), s.Background(canvas),
-	).Children(func() {
+		s.Position(s.Sticky), s.Top(settingsHeadingHeight), s.ZIndex(2), a.stickyCanvasBG(),
+	).MaterialFunc(a.stickyGlassMaterialFunc(true)).Children(func() {
 		ui.Text(title).Role(ui.RoleHeading).Level(2).Style(single, s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 	})
 }
@@ -348,9 +353,9 @@ func (a *app) preferenceList(scope int, section *ui.Signal[string], query *ui.Si
 				ui.DynamicOn(mode.Get, func(vm settingsViewMode) {
 					if vm.search || vm.modified {
 						if vm.search {
-							settingsStickyHeading(loc.SearchResults())
+							a.settingsStickyHeading(loc.SearchResults())
 						} else {
-							settingsStickyHeading(loc.ModifiedSettings())
+							a.settingsStickyHeading(loc.ModifiedSettings())
 						}
 						settingsRowsContainer(func() {
 							var matches []*ui.Memo[bool]
@@ -364,6 +369,9 @@ func (a *app) preferenceList(scope int, section *ui.Signal[string], query *ui.Si
 									text = preferenceSearchIndex(def)
 								}
 								show := ui.NewMemo(func() bool {
+									if !a.preferenceVisible(def) {
+										return false
+									}
 									if modified.Get() && layer.Get()[def.key] == "" {
 										return false
 									}
@@ -430,21 +438,24 @@ func (a *app) preferenceList(scope int, section *ui.Signal[string], query *ui.Si
 					}
 
 					if vm.section == sectionCommon {
-						settingsStickyHeading(loc.CommonSettings())
+						a.settingsStickyHeading(loc.CommonSettings())
 						settingsRowsContainer(func() {
 							for _, def := range sectionPreferences(scope, sectionCommon) {
-								a.preferenceRow(scope, def, true)
+								def := def
+								ui.Show(func() bool { return a.preferenceVisible(def) }, func() {
+									a.preferenceRow(scope, def, true)
+								})
 							}
 						})
 						return
 					}
 
 					parent, child := findSettingSection(vm.section)
-					settingsStickyHeading(parent.name(messages))
+					a.settingsStickyHeading(parent.name(messages))
 					if child != nil {
 						if child.id == sectionApplicationPlugins {
 							ui.Column().Style(s.Width(s.Fill)).Children(func() {
-								settingsStickySubheading(child.name(messages))
+								a.settingsStickySubheading(child.name(messages))
 								settingsRowsContainer(func() {
 									a.pluginsSettingsPanel()
 								})
@@ -453,14 +464,17 @@ func (a *app) preferenceList(scope int, section *ui.Signal[string], query *ui.Si
 						}
 						defs := sectionPreferences(scope, child.id)
 						ui.Column().Style(s.Width(s.Fill)).Children(func() {
-							settingsStickySubheading(child.name(messages))
+							a.settingsStickySubheading(child.name(messages))
 							settingsRowsContainer(func() {
 								if len(defs) == 0 {
 									ui.Text(loc.NoSettings()).Style(s.Padding(12), s.TextColor(pickMuted))
 									return
 								}
 								for _, def := range defs {
-									a.preferenceRow(scope, def, false)
+									def := def
+									ui.Show(func() bool { return a.preferenceVisible(def) }, func() {
+										a.preferenceRow(scope, def, false)
+									})
 								}
 							})
 						})
@@ -478,7 +492,7 @@ func (a *app) preferenceList(scope int, section *ui.Signal[string], query *ui.Si
 								topPad = 10
 							}
 							ui.Column().Style(s.Width(s.Fill), s.PaddingTop(topPad)).Children(func() {
-								settingsStickySubheading(subName)
+								a.settingsStickySubheading(subName)
 								settingsRowsContainer(func() {
 									a.pluginsSettingsPanel()
 								})
@@ -496,10 +510,13 @@ func (a *app) preferenceList(scope int, section *ui.Signal[string], query *ui.Si
 							topPad = 10
 						}
 						ui.Column().Style(s.Width(s.Fill), s.PaddingTop(topPad)).Children(func() {
-							settingsStickySubheading(subName)
+							a.settingsStickySubheading(subName)
 							settingsRowsContainer(func() {
 								for _, def := range defs {
-									a.preferenceRow(scope, def, false)
+									def := def
+									ui.Show(func() bool { return a.preferenceVisible(def) }, func() {
+										a.preferenceRow(scope, def, false)
+									})
 								}
 							})
 						})

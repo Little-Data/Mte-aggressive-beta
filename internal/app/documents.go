@@ -1117,7 +1117,7 @@ func (a *app) confirmationFor(host *auxWindow) {
 			a.confirm.Set(false)
 		}
 	})
-	confirmDialog(localOpen, func(bool) confirmation {
+	confirmDialog(a, localOpen, func(bool) confirmation {
 		targets, pending, proceed := a.pendingGuard, a.pending, a.proceed
 		action := loc.Save()
 		if len(pending) > 1 {

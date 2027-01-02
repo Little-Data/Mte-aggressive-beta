@@ -1,0 +1,27 @@
+diff --git a/ui/editor/input.go b/ui/editor/input.go
+--- a/ui/editor/input.go
++++ b/ui/editor/input.go
+@@ -488,7 +488,9 @@ func (ed *editor) columnSelect(x float32, y float64) {
+ }
+ 
+ func (ed *editor) pointerMove(ev InputEvent) bool {
+-	ed.pointer, ed.pointerIn = ui.Point{X: ev.X, Y: ev.Y}, ev.X >= 0 && ev.Y >= 0 && ev.X < ed.r.W && ev.Y < ed.viewH
++	in := ev.X >= 0 && ev.Y >= 0 && ev.X < ed.r.W && ev.Y < ed.viewH
++	wasIn := ed.pointerIn
++	ed.pointer, ed.pointerIn = ui.Point{X: ev.X, Y: ev.Y}, in
+ 	if ed.scrollbar.active {
+ 		ed.dragScrollbar(ev)
+ 		return true
+@@ -499,8 +501,10 @@ func (ed *editor) pointerMove(ev InputEvent) bool {
+ 		return true
+ 	}
+ 	// Hovering: the region, which the cursor shows, a line's gutter, and
+-	// resting on text for the hover.
+-	changed := false
++	// resting on text for the hover. Entering or leaving the editor repaints
++	// even when the region stays the same, so the scroll bars follow the
++	// pointer over the bar when it comes back from outside.
++	changed := ed.pointerIn != wasIn
+ 	if r := ed.regionAt(ev.X, ev.Y); r != ed.region {
+ 		ed.region = r
+ 		changed = true

@@ -642,7 +642,7 @@ func (g *gitEditor) peekBlock(p *gitPeek) editor.Block {
 
 func (g *gitEditor) renderPeekBlock(el ui.Element, p *gitPeek, height float32, fit bool) {
 	style := s.Of(s.Width(s.Fill), s.Direction(s.Vertical),
-		s.Background(canvas), s.BorderWidth(1, 0, 1, 0), s.BorderColor(blue),
+		g.a.innerCanvasBG(), s.BorderWidth(1, 0, 1, 0), s.BorderColor(blue),
 		s.Overflow(s.Clip))
 	if !fit {
 		style = s.Of(style, s.Height(height))

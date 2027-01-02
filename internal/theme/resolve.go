@@ -775,7 +775,11 @@ func resolveFromMerged(id, name, typ string, semanticHighlighting bool, raw map[
 	// 7. Editor chrome
 	r.LineNumber = pick(vsc("#858585", "#237893", "#ffffff", "#292929"), "editorLineNumber.foreground")
 	r.ActiveLineNumber = pick(vsc("#c6c6c6", "#0b216f", "#f38518", "#006bbd"), "editorLineNumber.activeForeground")
-	r.ActiveLine = pick(r.EditorBG.Mix(r.EditorFG, 0.045), "editor.lineHighlightBackground")
+	activeLineMix := float32(0.045)
+	if dark {
+		activeLineMix = 0.095
+	}
+	r.ActiveLine = pick(r.EditorBG.Mix(r.EditorFG, activeLineMix), "editor.lineHighlightBackground")
 	r.Cursor = pick(vsc("#aeafad", "#000000", "#ffffff", "#0f4a85"), "editorCursor.foreground")
 	r.IndentGuide = pick(r.EditorBG.Mix(r.EditorFG, 0.14), "editorIndentGuide.background1", "editorIndentGuide.background")
 	r.ActiveIndentGuide = pick(r.EditorBG.Mix(r.EditorFG, 0.34), "editorIndentGuide.activeBackground1", "editorIndentGuide.activeBackground")

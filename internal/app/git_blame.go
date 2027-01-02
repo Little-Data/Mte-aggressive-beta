@@ -422,7 +422,7 @@ func (a *app) statusBlame(d *document) {
 			}
 			c := sc.commit
 			detailSig, remoteSig := a.loadCommitHoverData(sc.root, c.Hash, "", nil)
-			renderCommitHoverCardPanel(panel, btn, func() {
+			a.renderCommitHoverCardPanel(panel, btn, func() {
 				a.renderCommitHoverCardBody(commitHoverCardSpec{
 					hash:        c.Hash,
 					author:      c.Author,

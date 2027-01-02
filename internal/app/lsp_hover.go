@@ -668,7 +668,7 @@ func (a *app) renderEditorHover(d *document, panel ui.Element, h *editor.HoverCa
 
 	panel.Style(s.Padding(0), s.Gap(0), s.MaxWidth(620),
 		a.bg(tpHoverCardBG), s.BorderWidth(1), a.border(tpElevatedBorder), s.Radius(5), s.Overflow(s.Clip),
-		s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, 0.28)}))
+		s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, 0.28)})).MaterialFunc(a.overlayGlassMaterial)
 
 	renderBody := func() {
 		diags := h.Diagnostics()

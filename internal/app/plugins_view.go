@@ -190,7 +190,7 @@ func (a *app) pluginCard(p *plugins.Plugin) {
 		if len(p.RequiredPrograms) > 0 {
 			ui.Column().Style(
 				s.Width(s.Fill), s.Padding(8, 10), s.Gap(6), s.Radius(4),
-				s.Background(canvas), s.BorderWidth(1), s.BorderColor(pickBorder),
+				a.canvasBG(), s.BorderWidth(1), s.BorderColor(pickBorder),
 			).Children(func() {
 				ui.Text(loc.PluginsExternalPrograms()).Style(single, s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {

@@ -398,7 +398,7 @@ func onBranch(g *gitview.Status, run gitCommand) gitCommand {
 }
 
 func (a *app) gitDialogs() {
-	confirmDialog(a.scm.question, func(q *gitQuestion) confirmation {
+	confirmDialog(a, a.scm.question, func(q *gitQuestion) confirmation {
 		return confirmation{
 			body: func() confirmBody {
 				return confirmBody{message: q.title, detail: q.message, warning: true}
@@ -409,7 +409,7 @@ func (a *app) gitDialogs() {
 			footerLabel: q.dontRemindLabel,
 		}
 	})
-	quickPickPanel(a.scm.creating, loc.GitCreateBranch(), func() {
+	a.quickPickPanel(a.scm.creating, loc.GitCreateBranch(), func() {
 		ui.Box().Style(s.Width(s.Fill), s.Padding(6)).Children(func() {
 			name := ui.NewSignal("")
 			ui.TextInputBase(name).Placeholder(loc.GitBranchHint()).OnSubmit(func() {

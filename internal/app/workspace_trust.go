@@ -423,7 +423,7 @@ func (a *app) workspaceTrustDialog() {
 	if a.trust == nil {
 		return
 	}
-	confirmDialog(a.trust.dialog, func(req *workspaceTrustDialogRequest) confirmation {
+	confirmDialog(a, a.trust.dialog, func(req *workspaceTrustDialogRequest) confirmation {
 		folder := filepath.Base(req.root)
 		if folder == "" || folder == "." {
 			folder = req.root

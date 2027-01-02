@@ -153,8 +153,9 @@ func TestMinimapSettings(t *testing.T) {
 	if left.X <= right.X || left.W >= right.W {
 		t.Fatalf("editor bounds before and after moving the minimap: %v, %v", right, left)
 	}
-	if rightInset != 86 || d.edit.MinimapInset != 0 {
-		t.Fatalf("minimap inset by side: right %v, left %v", rightInset, d.edit.MinimapInset)
+	wantInset := editorMinimapWidth + a.editorScrollbarWidth(d)
+	if rightInset != wantInset || d.edit.MinimapInset != 0 {
+		t.Fatalf("minimap inset by side: right %v, want %v; left %v", rightInset, wantInset, d.edit.MinimapInset)
 	}
 	click(t, tt, "工作区")
 	click(t, tt, "已启用")
@@ -181,6 +182,43 @@ func TestMinimapSettings(t *testing.T) {
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatal(tt.Untracked(), tt.StaticEffects())
 	}
+}
+
+func TestEditorBarsShowEnteringScrollbar(t *testing.T) {
+	a, tt, d := openStatusFile(t, "main.go", strings.Repeat("func example() {}\n", 500))
+	tt.SetPreferences(ui.Preferences{AlwaysShowScrollbars: false})
+	tt.Resize(1050, 680)
+	tt.Frame()
+	view := a.activeEditor().Bounds()
+	barX := view.X + view.W - 5
+	thumbTopY := view.Y + 8
+	thumbAt := func() bool {
+		img := tt.Image()
+		s := img.Bounds().Dx() / 1050
+		xi, yi := int(barX)*s, int(thumbTopY)*s
+		return img.RGBAAt(xi, yi) != img.RGBAAt(xi-10*s, yi)
+	}
+	// Leave the editor with the pointer last over its vertical bar, so the
+	// region stays the scroll bar, then come back into the bar away from
+	// the thumb: the bar must repaint its thumb on entry.
+	tt.MoveTo(ui.Point{X: view.X + view.W - 150, Y: view.Center().Y})
+	tt.Frame()
+	tt.MoveTo(ui.Point{X: barX, Y: view.Center().Y})
+	tt.Frame()
+	if !thumbAt() {
+		t.Fatal("thumb did not show over the bar")
+	}
+	tt.MoveTo(ui.Point{X: view.Center().X, Y: 20})
+	tt.Frame()
+	if thumbAt() {
+		t.Fatal("thumb stayed with the pointer away")
+	}
+	tt.MoveTo(ui.Point{X: barX, Y: view.Center().Y})
+	tt.Frame()
+	if !thumbAt() {
+		t.Fatal("thumb did not show when re-entering the bar")
+	}
+	_ = d
 }
 
 // The scroll bars stay shown while the pointer is over the minimap

@@ -231,6 +231,7 @@ func newWorkbenchWithBoot(root string, history *openHistory, langs *languages.Re
 		confirm:       ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
 	a.setRegistry(langs)
+	ui.SetMenuMaterial(a.menuGlassMaterial)
 	a.notifications.onStateChange = func(st settings.NotificationState) {
 		if a.manager != nil {
 			a.manager.syncNotificationState(a, st)
@@ -238,6 +239,9 @@ func newWorkbenchWithBoot(root string, history *openHistory, langs *languages.Re
 	}
 	cc, tc := a.effectiveThemeCustomizations()
 	a.theme = newThemeState(themes, a.pref(colorTheme), cc, tc)
+	if a.liquidGlassOn() {
+		a.theme.sig.Set(glassThemePalette(a.theme.sig.Peek(), a.glassTintPercent()))
+	}
 	a.iconTheme = newIconThemeState(iconThemes, a.pref(iconTheme))
 	a.refreshPluginKeybindings()
 	a.lsp.seedPluginLSPState(a)

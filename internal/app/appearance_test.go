@@ -238,6 +238,8 @@ func TestCustomThemeAndSettingsCustomizations(t *testing.T) {
 
 	write(t, root, "main.go", "package main\nfunc main() {}\n")
 	a, tt, c := preferenceApp(t, root, store)
+	c.Post(func() { a.changePreference(userScope, liquidGlass, "false") })
+	tt.Frame()
 	d := openPreferenceFile(t, a, tt, "main.go")
 
 	// Open settings and choose the custom theme "Tokyo Night".

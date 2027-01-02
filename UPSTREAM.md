@@ -70,6 +70,10 @@
 | git-deletion-wedge | git 删除标记的楔形上半不渲染：`status` 的 4 分支不可达（`hunkAtNew` 不返回其后的 hunk），删除块上方行不画上半三角，只剩下半成小角 | ui/editor/gitdiff.go、gutter_test.go |
 | scrollbars-minimap | 滚动条与缩略图与更改块操作：①轨道随拇指一起随指针显隐（caret 等标记恒显、且画在其它标记之下）；②`MinimapInset` 让内容/横向滚动/find 栏/粘滞标题/链接下划线让出右缘，缩略图叠在编辑器右缘内、滚动条在其右侧；③split 差异在两侧都放置后补跑一次 `prepare`——此前各侧 prepare 早于对侧获得宽度，wrap 测不出导致对齐 spacer 漏算（`TestDiffFillerFollowsABrokenLine` 失败）；④`BarsHovered` 让指针停在覆盖编辑器的缩略图上时滚动条不再隐藏（App 由缩略图自身 hover 设置）；⑤缩略图左缘 `barWidth` 一条带（垂直滚动条搬走前所在）忽略按压——按住拖动既不滚动缩略图也不达旧滚动条行为，缩略图主体的拖动滚动保持不变；⑥更改块操作双侧放置——暂存保持查看器右缘原位，还原（`DiffHunkActions.Side`）落在旧侧右缘，`leftX` 约束保证两按钮不重叠，`DefaultHunkActions` 按 Side 分发 Revert/Keep；⑦`activeHunk` 对删除 filler 的悬停行向上归属到该删除（filler 行无 new 文本行时按钮才显示）；⑧`clearOfText` 找不到不盖文字的行时**不放置**按钮而非落在文字上。**选区滚动条标记与不透明查找/选区标记已移至上游 `scrollbar-mark-colors`/`selection-scrollmarks` 补丁**（本补丁不再包含，勿重复加入） | ui/editor/editor.go、state.go、paint.go、input.go、diffview.go、diffmount.go、diffparts.go、sticky.go、minimap.go、parts.go、editor_test.go、scrollmarks_test.go、diffparts_test.go |
 | menu-check-icon | 绘制菜单的勾选标记可换成自定义 SVG：新增 `ui.SetMenuCheckIcon(*SVG)`，App 启动时传入 `codicons/check.svg`，勾选项不再显示 `✓` 字形 | ui/menu.go |
+| menu-glass | 绘制菜单面板可设置自定义材质：新增 `ui.SetMenuMaterial(func() ui.Material)`，App 将液体玻璃材质接到菜单面板 | ui/menu.go |
+| sticky-material | 粘滞/停留区域可使用窗口系统材质：新增 `ui.Painter.ShowsMaterial()` 与 `editor.Theme.StickyBackground`；编辑器固定作用域标题在透明背景且窗口显示系统材质时，用 `Painter.Hole` 在标题带挖空滚动内容并以半透明 `StickyBackground` 填充，让系统模糊透出，无材质平台回退为不透明 `Background` | ui/vibrancy.go、ui/editor/theme.go、ui/editor/sticky.go |
+| editor-highlights | 编辑器选中与行高亮：①同字高亮不再要求整词边界，所有出现位置（包括英文子串、英文紧邻中文、中文连续文本等）都一致高亮；②当前行高亮在行内有选区/同字高亮时仍照常绘制，不再因选中文本而隐藏；③折行文本每行绘制自己的缩进引导线线段，避免后续折行行的当前行/文本背景遮住引导线（关闭玻璃时行高亮不透明尤为明显）；`TestWrappedOccurrences` 期望同步更新 | ui/editor/paint.go、ui/editor/paint_test.go |
+| bar-entry | 指针进入/离开编辑器时即使悬停区域没变也触发重绘，修复从右侧重新进入垂直滚动条区域且不在滑块位置时滑块不显示 | ui/editor/input.go |
 
 **升级到 v1.0.0-beta.20 的记录**：`diff-split-resize` 上游已吸收大部分（`placingDone`、拖动起始宽度与 `setWidth` 等），补丁仅保留 wrap 预算（`time.Duration`，按住拖动时 3ms）与释放/打断拖动时的 wrap 重排；`windows-drag-image` 重基于新版 `internal/windows/surface_drag.go`（保留上游对 clipart 的 `!d.clipboard` 等调整与我们的 extra 格式介质处理）；`deb-dev-version` 适配新版 `debVersion`（上游改为保留 `+build`、替换 `-`，只补 `0~` 数字开头）；`markdown-fence-autopair` 被上游吸收且实现更完善（`autoPairMarkdownBacktick(pair)`），补丁删除；`markdown.Options.LoadImage` 签名改为 `func(ctx context.Context, url string)`，`internal/app` 的 `markdownImageCache.load` 与调用处/测试同步适配。
 
@@ -84,7 +88,7 @@
 ## 六、版本与 CHANGELOG 约定
 
 - mygo.json `version` 可为 `MAJOR.MINOR.PATCH` 或 `dev.*` 形态；**构建版本以 CHANGELOG 最新 `## dev.*` 章节为权威来源**：tag = 章节名 + 构建提交前 7 位（如 `dev.202701010621.b514036`——日期时间取自章节名，不再取系统日期），Release 说明由 `section_of` 从 tag 去尾段回退命中该章节；发布后把完整 tag 写回 mygo.json——仓库 version 记录最近一次 dev 构建。相关校验正则为 `dev\.[0-9]{8,14}(\.[0-9a-f]{7})?`（章节名 8~14 位、可带 7 位提交后缀）。
-- CHANGELOG.md：新章节在前，`## <version> - YYYY-MM-DD`，正文只用三级标题 `### 新增`、`### 变更`、`### 修复`、`### 其它`；**非软件代码的更改（工作流、文档、流程、补丁管理等）归入 `### 其它`**；手工 dev 章节是 Release 说明的来源之一。**合并上游时：新建手写 dev 章节（如 `dev.202612312213`）置于文件最前，上游带来的条目收录其中并以「（上游）」前缀标记（例：`- （上游）以管理员权限运行时在标题栏显示提示`），本分支独有改动也全部写入该章节，不再单列上游版本章节**。**依赖升级（如 MyGo 等）带来的条目以「（依赖）」前缀标记**，与上游 MTE 代码的「（上游）」前缀区分。
+- CHANGELOG.md：新章节在前，`## <version> - YYYY-MM-DD`，正文只用三级标题 `### 新增`、`### 变更`、`### 修复`、`### 其它`；**非软件代码的更改（工作流、文档、流程、补丁管理等）归入 `### 其它`**；手工 dev 章节是 Release 说明的来源之一。**合并上游时：新建手写 dev 章节（如 `dev.202612312213`）置于文件最前，上游带来的条目收录其中并以「（上游）」前缀标记（例：`- （上游）以管理员权限运行时在标题栏显示提示`），本分支独有改动也全部写入该章节，不再单列上游版本章节**。**依赖升级（如 MyGo 等）带来的条目以「（依赖）」前缀标记**，与上游 MTE 代码的「（上游）」前缀区分。条目保持简洁，一条只描述一项修改，避免冗长复合句；同类新增设置可合并为一条表述。
 - **品牌变更不写入更新日志（CHANGELOG）**：应用名/命令名/标识等品牌适配（如 `MTE`→`MTE(pre beta)`、`mte`→`mte-prebeta`、`MTE[管理员]`→`MTE(pre beta)[管理员]` 等文案或标识调整）属于本分支内部适配，不写进任何 CHANGELOG 章节（含合并上游时的新建 dev 章节）。
 - 校验命令：`go run ./.github/scripts/releasenotes -version <version>`。
 

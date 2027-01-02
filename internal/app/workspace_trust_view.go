@@ -45,7 +45,7 @@ func (a *app) workspaceTrustPage(_ *editorGroup, d *document) {
 	}
 
 	ui.Column().Label(loc.WorkspaceTrustTabTitle()).
-		Style(fill, s.Height(0), s.Overflow(s.Scroll), s.Background(canvas), s.TextColor(ink), s.FontSize(13)).
+		Style(fill, s.Height(0), s.Overflow(s.Scroll), a.innerCanvasBG(), s.TextColor(ink), s.FontSize(13)).
 		Children(func() {
 			// Upper section: centered hero + two comparison cards
 			ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Align(s.Center), s.Padding(24, 32, 24, 32)).Children(func() {

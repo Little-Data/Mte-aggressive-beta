@@ -840,6 +840,9 @@ func (a *app) applyResolvedTheme(next *themePalette) {
 	if next == nil {
 		return
 	}
+	if a.liquidGlassOn() {
+		next = glassThemePalette(next, a.glassTintPercent())
+	}
 	if a.theme != nil {
 		a.theme.sig.Set(next)
 	}

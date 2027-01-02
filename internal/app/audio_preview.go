@@ -17,7 +17,7 @@ func (a *app) audioPreviewPage(d *document) {
 	c := ui.Current()
 
 	vp := ui.Column().TabStop(false).FocusRing(false).Label(d.title()).Style(
-		fill, s.Height(0), s.Background(canvas), s.Overflow(s.Clip),
+		fill, s.Height(0), a.innerCanvasBG(), s.Overflow(s.Clip),
 	)
 	au.el = vp
 	ui.OnCleanup(func() {

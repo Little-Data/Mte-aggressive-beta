@@ -71,10 +71,10 @@ const pickPanelTop float32 = 6
 
 // Center navigation and settings pickers near the top of the window over the
 // command center, independent of the editor's position and the sidebar width.
-func quickPickPanel(open *ui.Signal[bool], title string, content func()) {
+func (a *app) quickPickPanel(open *ui.Signal[bool], title string, content func()) {
 	ui.DialogBase(open, func(back, panel ui.Element) {
 		back.Style(s.Justify(s.Start), s.Align(s.Center), s.Padding(pickPanelTop, 12, 10, 12))
-		panel.Label(title).Style(pickPanel)
+		panel.Label(title).Style(pickPanel).MaterialFunc(a.overlayGlassMaterial)
 		ui.Column().Style(s.Width(s.Fill), s.FontSize(13), s.TextColor(ink)).Children(content)
 	})
 }
@@ -101,7 +101,7 @@ func (a *app) pickerViewFor(host *auxWindow) {
 				a.activeEditor().Focus()
 			}
 		}
-		quickPickPanel(open, p.title, func() {
+		a.quickPickPanel(open, p.title, func() {
 			finish := func() {
 				committed = true
 				open.Set(false)

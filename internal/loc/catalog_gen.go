@@ -2386,6 +2386,126 @@ func (msgs Messages) FileIconThemeDescription() string {
 	return Catalog.Format(msgs.locale, "fileIconThemeDescription", nil)
 }
 
+// LiquidGlass says "液体玻璃效果"
+// in the language the app shows.
+func LiquidGlass() string {
+	return Catalog.Say("liquidGlass", nil)
+}
+
+// LiquidGlass says "液体玻璃效果"
+// in the language of msgs.
+func (msgs Messages) LiquidGlass() string {
+	return Catalog.Format(msgs.locale, "liquidGlass", nil)
+}
+
+// LiquidGlassDescription says "为界面启用 MyGo 液体玻璃效果，适用于所有主题。"
+// in the language the app shows.
+func LiquidGlassDescription() string {
+	return Catalog.Say("liquidGlassDescription", nil)
+}
+
+// LiquidGlassDescription says "为界面启用 MyGo 液体玻璃效果，适用于所有主题。"
+// in the language of msgs.
+func (msgs Messages) LiquidGlassDescription() string {
+	return Catalog.Format(msgs.locale, "liquidGlassDescription", nil)
+}
+
+// LiquidGlassTint says "玻璃着色不透明度"
+// in the language the app shows.
+func LiquidGlassTint() string {
+	return Catalog.Say("liquidGlassTint", nil)
+}
+
+// LiquidGlassTint says "玻璃着色不透明度"
+// in the language of msgs.
+func (msgs Messages) LiquidGlassTint() string {
+	return Catalog.Format(msgs.locale, "liquidGlassTint", nil)
+}
+
+// LiquidGlassTintDescription says "玻璃面板的主题着色不透明度（百分比），数值越高越不透明。"
+// in the language the app shows.
+func LiquidGlassTintDescription() string {
+	return Catalog.Say("liquidGlassTintDescription", nil)
+}
+
+// LiquidGlassTintDescription says "玻璃面板的主题着色不透明度（百分比），数值越高越不透明。"
+// in the language of msgs.
+func (msgs Messages) LiquidGlassTintDescription() string {
+	return Catalog.Format(msgs.locale, "liquidGlassTintDescription", nil)
+}
+
+// LiquidGlassRadius says "玻璃圆角"
+// in the language the app shows.
+func LiquidGlassRadius() string {
+	return Catalog.Say("liquidGlassRadius", nil)
+}
+
+// LiquidGlassRadius says "玻璃圆角"
+// in the language of msgs.
+func (msgs Messages) LiquidGlassRadius() string {
+	return Catalog.Format(msgs.locale, "liquidGlassRadius", nil)
+}
+
+// LiquidGlassRadiusDescription says "玻璃面板的圆角半径，单位为像素。"
+// in the language the app shows.
+func LiquidGlassRadiusDescription() string {
+	return Catalog.Say("liquidGlassRadiusDescription", nil)
+}
+
+// LiquidGlassRadiusDescription says "玻璃面板的圆角半径，单位为像素。"
+// in the language of msgs.
+func (msgs Messages) LiquidGlassRadiusDescription() string {
+	return Catalog.Format(msgs.locale, "liquidGlassRadiusDescription", nil)
+}
+
+// LiquidGlassGap says "玻璃面板间距"
+// in the language the app shows.
+func LiquidGlassGap() string {
+	return Catalog.Say("liquidGlassGap", nil)
+}
+
+// LiquidGlassGap says "玻璃面板间距"
+// in the language of msgs.
+func (msgs Messages) LiquidGlassGap() string {
+	return Catalog.Format(msgs.locale, "liquidGlassGap", nil)
+}
+
+// LiquidGlassGapDescription says "玻璃面板之间的间距，单位为像素。"
+// in the language the app shows.
+func LiquidGlassGapDescription() string {
+	return Catalog.Say("liquidGlassGapDescription", nil)
+}
+
+// LiquidGlassGapDescription says "玻璃面板之间的间距，单位为像素。"
+// in the language of msgs.
+func (msgs Messages) LiquidGlassGapDescription() string {
+	return Catalog.Format(msgs.locale, "liquidGlassGapDescription", nil)
+}
+
+// LiquidGlassOverlayClarity says "浮层清晰度"
+// in the language the app shows.
+func LiquidGlassOverlayClarity() string {
+	return Catalog.Say("liquidGlassOverlayClarity", nil)
+}
+
+// LiquidGlassOverlayClarity says "浮层清晰度"
+// in the language of msgs.
+func (msgs Messages) LiquidGlassOverlayClarity() string {
+	return Catalog.Format(msgs.locale, "liquidGlassOverlayClarity", nil)
+}
+
+// LiquidGlassOverlayClarityDescription says "菜单、对话框和弹层的玻璃清晰度（百分比），数值越高越透明。"
+// in the language the app shows.
+func LiquidGlassOverlayClarityDescription() string {
+	return Catalog.Say("liquidGlassOverlayClarityDescription", nil)
+}
+
+// LiquidGlassOverlayClarityDescription says "菜单、对话框和弹层的玻璃清晰度（百分比），数值越高越透明。"
+// in the language of msgs.
+func (msgs Messages) LiquidGlassOverlayClarityDescription() string {
+	return Catalog.Format(msgs.locale, "liquidGlassOverlayClarityDescription", nil)
+}
+
 // FontSize says "字体大小"
 // in the language the app shows.
 func FontSize() string {

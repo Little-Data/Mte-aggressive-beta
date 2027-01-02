@@ -33,6 +33,15 @@ type editorPane interface {
 
 // --- Text Editor Pane ---
 
+const editorMinimapWidth float32 = 86
+
+func (a *app) editorScrollbarWidth(d *document) float32 {
+	if d != nil && d.edit != nil && d.edit.Scrollbar.TrackWidth > 0 {
+		return d.edit.Scrollbar.TrackWidth
+	}
+	return 10
+}
+
 type textEditorPane struct{}
 
 func (textEditorPane) ID() editorID { return editorText }
@@ -86,9 +95,12 @@ func (textEditorPane) Mount(a *app, g *editorGroup, d *document) {
 			}
 			return 1
 		}, func(mode int) {
+			barW := a.editorScrollbarWidth(d)
 			inset := float32(0)
 			if mode == 1 {
-				inset = 86
+				// The minimap sits left of the vertical bar, so the text
+				// leaves room for both and never runs under the minimap.
+				inset = editorMinimapWidth + barW
 			}
 			if d.edit.MinimapInset != inset {
 				d.edit.MinimapInset = inset
@@ -96,14 +108,10 @@ func (textEditorPane) Mount(a *app, g *editorGroup, d *document) {
 			}
 			switch mode {
 			case 2:
-				editor.Minimap(d.edit).Style(s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill))
+				editor.Minimap(d.edit).Style(s.Width(editorMinimapWidth), s.MaxWidth(s.Percent(15)), s.Height(s.Fill))
 			case 1:
-				barW := d.edit.Scrollbar.TrackWidth
-				if barW <= 0 {
-					barW = 10
-				}
 				ui.Box().Style(s.Position(s.Absolute), s.Right(barW), s.Top(0), s.Bottom(0),
-					s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill)).
+					s.Width(editorMinimapWidth), s.MaxWidth(s.Percent(15)), s.Height(s.Fill)).
 					OnHover(func(in bool) {
 						// The minimap takes the pointer from the editor:
 						// keep the bars shown while it is over the minimap.

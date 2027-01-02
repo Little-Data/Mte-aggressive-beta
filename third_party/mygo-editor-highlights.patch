@@ -1,0 +1,63 @@
+diff --git a/ui/editor/paint.go b/ui/editor/paint.go
+--- a/ui/editor/paint.go
++++ b/ui/editor/paint.go
+@@ -517,7 +517,7 @@ func (l *lineLayout) occurrences(word string, at int, row *rowLayout, visit func
+ 		}
+ 		a := at + i
+ 		at = a + len(word)
+-		if at > from && (isWholeWord(l.text, a, at, "") || !isWordRune(firstRune(word))) {
++		if at > from {
+ 			visit(l.dispSpan(a, at))
+ 		}
+ 		if at > to {
+@@ -540,14 +540,7 @@ func (ed *editor) paintLine(p *ui.Painter, r ui.Rect, f *frame, line int, g line
+ 		st = ed.o.decor.lineStyle(line)
+ 	}
+ 	active := f.activeLines[line] && ed.o.activeLine && ed.o.decor == nil
+-	lineSelected := false
+ 	sels := selectionsIn(ed.sels, l.start, l.start+len(l.text))
+-	for _, s := range sels {
+-		if !s.empty() && s.start() <= l.start+len(l.text) && s.end() >= l.start {
+-			lineSelected = true
+-			break
+-		}
+-	}
+ 	v.colorsOf(l, &f.colors)
+ 	// The rows out of the editor's view of a line taller than it, as one
+ 	// wrapped in thousands of rows, are left out: the row then paints
+@@ -574,7 +567,7 @@ func (ed *editor) paintLine(p *ui.Painter, r ui.Rect, f *frame, line int, g line
+ 				p.Fill(ui.Rect{X: textRect.X, Y: y, W: textRect.W, H: lh}, b.Color, 0)
+ 			}
+ 		}
+-		if active && !lineSelected {
++		if active {
+ 			p.Fill(ui.Rect{X: textRect.X, Y: y, W: textRect.W, H: lh}, ct.ActiveLine, 0)
+ 		}
+ 		// The app's ranges of text, at characters' edges.
+@@ -666,8 +659,10 @@ func (ed *editor) paintLine(p *ui.Painter, r ui.Rect, f *frame, line int, g line
+ 				}
+ 			}
+ 		}
+-		if ri == 0 && ed.o.indentGuides && v.align == style.Start {
+-			ed.paintGuides(p, f, line, ox, y, len(l.rows))
++		// Each row paints its own segment after its background, so the
++		// active line highlight of later wrapped rows cannot cover them.
++		if ed.o.indentGuides && v.align == style.Start {
++			ed.paintGuides(p, f, line, ox, y, 1)
+ 		}
+ 		if ri == 0 && ed.o.signs && st.sign != "" {
+ 			if ds, ok := ed.o.decor.(*diffSide); ok {
+diff --git a/ui/editor/paint_test.go b/ui/editor/paint_test.go
+--- a/ui/editor/paint_test.go
++++ b/ui/editor/paint_test.go
+@@ -15,8 +15,8 @@ func TestWrappedOccurrences(t *testing.T) {
+ 	}{
+ 		// The first row is offscreen. Don't restart the pattern at byte 3.
+ 		{".......", "..", []int{3, 5, 7}, [][2]int{{2, 4}, {4, 6}, {4, 6}}},
+-		{"ab abc ab", "ab", []int{0, 2, 5, 8, 9}, [][2]int{{0, 2}, {7, 9}, {7, 9}}},
+-		{"a界面 b 界面", "界面", []int{0, 4, 7, 13, 16}, [][2]int{{10, 16}, {10, 16}}},
++		{"ab abc ab", "ab", []int{0, 2, 5, 8, 9}, [][2]int{{0, 2}, {3, 5}, {7, 9}, {7, 9}}},
++		{"a界面 b 界面", "界面", []int{0, 4, 7, 13, 16}, [][2]int{{1, 7}, {1, 7}, {10, 16}, {10, 16}}},
+ 		{"!?!", "!?!", []int{0, 1, 2, 3}, [][2]int{{0, 3}, {0, 3}, {0, 3}}},
+ 	} {
+ 		l := lineLayout{text: tc.text}

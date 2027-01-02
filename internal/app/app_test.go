@@ -1,6 +1,7 @@
 package app
 
 import (
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,6 +28,14 @@ func init() {
 func testApp(t *testing.T, root string) (*app, *ui.Tester) {
 	t.Helper()
 	a := newApp(root)
+	// Legacy layout and pixel tests pin Liquid Glass off; Liquid Glass
+	// behavior has its own tests using preferenceApp's default (on).
+	layer := maps.Clone(a.prefs.layers[userScope].Peek())
+	layer[liquidGlass] = "false"
+	a.prefs.layers[userScope].Set(layer)
+	if a.theme != nil {
+		a.theme.sig.Set(a.resolveCurrentTheme())
+	}
 	tt := ui.NewTester(a.view, 1050, 680)
 	t.Cleanup(func() {
 		if u := tt.Untracked(); len(u) > 0 {

@@ -184,7 +184,7 @@ func (a *app) symbolCrumb(g *editorGroup, d *document, data *ui.Signal[*fileOutl
 	})
 	button.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 	ui.Popover(button, open, func(panel ui.Element) {
-		panel.Style(a.themeStyle(tpCrumbPanel))
+		panel.Style(a.themeStyle(tpCrumbPanel)).MaterialFunc(a.overlayGlassMaterial)
 		a.symbolCrumbPicker(g, d, open, data, sym)
 	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true})
 }
@@ -290,7 +290,7 @@ func (a *app) fileCrumb(g *editorGroup, root, path string, file bool) {
 		button.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 	}
 	ui.Popover(button, open, func(panel ui.Element) {
-		panel.Style(a.themeStyle(tpCrumbPanel))
+		panel.Style(a.themeStyle(tpCrumbPanel)).MaterialFunc(a.overlayGlassMaterial)
 		a.fileCrumbPicker(g, open, root, filepath.Dir(path), path)
 	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 2, SwallowOutside: true})
 }

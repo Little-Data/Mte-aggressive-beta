@@ -480,7 +480,7 @@ func (a *app) problemsPanelView() {
 	var listEl ui.Element
 	var listView *ui.ListElement[problemRow, string]
 	container := ui.Column().Ref(&listEl).Focusable().FocusRing(false).
-		Style(fill, s.Height(0), s.Background(canvas), s.Overflow(s.Clip)).
+		Style(fill, s.Height(0), a.innerCanvasBG(), s.Overflow(s.Clip)).
 		OnKey(func(k ui.KeyEvent) bool {
 			if k.Key == ui.KeyC && (k.Mods == ui.Cmd || k.Mods == ui.Ctrl) {
 				return copySelected()

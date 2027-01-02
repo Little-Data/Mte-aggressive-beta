@@ -1,0 +1,79 @@
+diff --git a/ui/vibrancy.go b/ui/vibrancy.go
+--- a/ui/vibrancy.go
++++ b/ui/vibrancy.go
+@@ -54,6 +54,16 @@ func (c *Context) Root() Element {
+ 	return Element{c: e.ctx, id: e.root, gen: e.n(e.root).gen}
+ }
+ 
++// ShowsMaterial reports whether the window shows its material behind the
++// frame's transparent pixels (Context.Vibrancy): on macOS, and on Windows
++// 11 22H2 and later in a window made with one. A custom drawing can cut a
++// hole in what was painted under it with Painter.Hole to let the material
++// show there, and fill a translucent tint over it instead of an opaque one.
++func (p *Painter) ShowsMaterial() bool {
++	h, ok := p.e.host.(materialHost)
++	return ok && h.vibrancy()
++}
++
+ // materialHost is the side of a window's host that tells whether it shows
+ // a material.
+ type materialHost interface {
+diff --git a/ui/editor/theme.go b/ui/editor/theme.go
+--- a/ui/editor/theme.go
++++ b/ui/editor/theme.go
+@@ -18,8 +18,15 @@ type Theme struct {
+ 	// window's material. Background is then the color to expect there, which
+ 	// the tints of a diff's lines are made for: they show as they do over
+ 	// it, and let through what differs from it. What covers scrolled text,
+-	// as the pinned scope headers, stays filled with Background.
++	// as the pinned scope headers, stays filled with Background, or with
++	// StickyBackground when it is set.
+ 	Transparent bool
++	// StickyBackground fills the pinned scope headers' band. Unset uses
++	// Background. Where the editor is Transparent and the window shows its
++	// material, a translucent StickyBackground cuts the band out of the
++	// frame first (Painter.Hole), so the window's material shows through
++	// the headers instead of the lines scrolled under them.
++	StickyBackground style.Color
+ 	Text        style.Color
+ 	// LineNumber colors the numbers of the gutter, ActiveLineNumber those
+ 	// of the lines with a caret.
+@@ -199,6 +206,9 @@ func (ct *Theme) resolve(t *ui.Theme) *Theme {
+ 	out.ActiveLineGutter = t.Resolve(out.ActiveLineGutter)
+ 	out.GutterBorder = t.Resolve(out.GutterBorder)
+ 	fill(&out.StickyBorder, def.StickyBorder)
++	if out.StickyBackground != (style.Color{}) {
++		out.StickyBackground = t.Resolve(out.StickyBackground)
++	}
+ 	fill(&out.Selection, def.Selection)
+ 	fill(&out.InactiveSelection, def.InactiveSelection)
+ 	fill(&out.Cursor, def.Cursor)
+diff --git a/ui/editor/sticky.go b/ui/editor/sticky.go
+--- a/ui/editor/sticky.go
++++ b/ui/editor/sticky.go
+@@ -254,8 +254,23 @@ func (ed *editor) paintSticky(p *ui.Painter, r ui.Rect) {
+ 	ct := ed.theme
+ 	band := ui.Rect{X: r.X, Y: r.Y, W: r.W - inset, H: height}
+ 	// The headers are a surface over the text: the rows scrolled under
+-	// them must not show through anywhere, gutter included.
+-	p.Fill(band, ct.Background, 0)
++	// them must not show through anywhere, gutter included. Where the
++	// editor is transparent and the window shows its material, a
++	// translucent StickyBackground cuts the band out of the frame instead,
++	// so the window's material shows through the headers; without a
++	// material, the opaque Background covers the rows.
++	bg := ct.StickyBackground
++	if !bg.IsSet() {
++		bg = ct.Background
++	}
++	if ct.Transparent && p.ShowsMaterial() && bg.A < 255 {
++		p.Hole(band, [4]float32{})
++	} else if ct.Transparent && bg.A < 255 {
++		bg = ct.Background
++	}
++	if bg.A > 0 {
++		p.Fill(band, bg, 0)
++	}
+ 	p.Clip(band, 0, func() {
+ 		cur := v.text.LineOf(ed.primary().head)
+ 		for i, line := range ed.sticky {

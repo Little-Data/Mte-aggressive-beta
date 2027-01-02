@@ -167,7 +167,7 @@ func (t *gitTimeline) header() {
 
 func (t *gitTimeline) headerIn(els map[workbenchViewID]ui.Element) {
 	a := t.app
-	hdr := ui.Row().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), a.bg(tpPanelBG),
+	hdr := ui.Row().Style(fixedRow, s.Height(26), s.PaddingRight(8), s.Gap(1), a.innerBG(tpPanelBG),
 		a.themeStyle(tpDockHeaderHover)).
 		ContextMenu(func(m *ui.Menu) {
 			a.stylePopupMenu(m)
@@ -730,7 +730,7 @@ func (t *gitTimeline) list() {
 	}
 
 	leftPane := func() {
-		col := ui.Column().Style(fill, s.Height(s.Fill), t.app.bg(tpPanelBG), s.Overflow(s.Clip))
+		col := ui.Column().Style(fill, s.Height(s.Fill), t.app.innerBG(tpPanelBG), s.Overflow(s.Clip))
 		t.listSize = col.Size()
 		col.Children(func() {
 			ui.Text(func() string {
@@ -827,7 +827,7 @@ func (t *gitTimeline) list() {
 	}
 
 	rightPane := func() {
-		ui.Column().Style(fill, s.Height(s.Fill), t.app.bg(tpPanelBG), s.Overflow(s.Clip)).Children(func() {
+		ui.Column().Style(fill, s.Height(s.Fill), t.app.innerBG(tpPanelBG), s.Overflow(s.Clip)).Children(func() {
 			ui.Show(splitMode.Get, func() {
 				t.renderDetailPane(wrapSize)
 			})
@@ -848,7 +848,7 @@ func (t *gitTimeline) list() {
 					SecondMax: max(220, room*0.58),
 				}
 			}).
-			Style(fill, s.Height(s.Fill), t.app.bg(tpLine))
+			Style(fill, s.Height(s.Fill), t.app.splitBackground())
 	})
 }
 
@@ -1784,7 +1784,7 @@ func (a *app) loadCommitHoverData(root, hash, parent string, refs []string) (*ui
 	return detailSig, remoteSig
 }
 
-func renderCommitHoverCardPanel(panel, trigger ui.Element, body func()) {
+func (a *app) renderCommitHoverCardPanel(panel, trigger ui.Element, body func()) {
 	const pad = float32(timelineHoverArrowDepth)
 	panel.Style(s.Padding(pad), s.Gap(0))
 	ui.Box().Style(
@@ -1793,7 +1793,7 @@ func renderCommitHoverCardPanel(panel, trigger ui.Element, body func()) {
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 		s.Radius(6), s.Overflow(s.Clip),
 		s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, 0.3)}),
-	).Children(body)
+	).MaterialFunc(a.overlayGlassMaterial).Children(body)
 	if trigger.Valid() {
 		ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Width(s.Fill), s.Height(s.Fill)).
 			PassThrough(true).
@@ -2057,7 +2057,7 @@ func (t *gitTimeline) renderCommitHoverCard(n *timelineNode, trigger, panel ui.E
 	if len(c.Parents) > 1 {
 		compareParent = n.parent
 	}
-	renderCommitHoverCardPanel(panel, trigger, func() {
+	t.app.renderCommitHoverCardPanel(panel, trigger, func() {
 		t.app.renderCommitHoverCardBody(commitHoverCardSpec{
 			hash:          c.Hash,
 			author:        c.Author,

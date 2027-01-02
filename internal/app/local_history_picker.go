@@ -162,7 +162,7 @@ func (a *app) openHistoryEntry(path string, entry textfile.HistoryEntry, restore
 }
 
 func (a *app) historyRecoveryDialog() {
-	confirmDialog(a.historyUI.recover, func(r *historyRecovery) confirmation {
+	confirmDialog(a, a.historyUI.recover, func(r *historyRecovery) confirmation {
 		return confirmation{
 			body: func() confirmBody {
 				return confirmBody{

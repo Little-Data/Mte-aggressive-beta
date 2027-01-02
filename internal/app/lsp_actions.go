@@ -320,7 +320,7 @@ func (a *app) openLSPRenamePrompt(state *lspRenameState) {
 			s.Width(280), s.Padding(8), s.Gap(6), s.Radius(4),
 			a.bg(tpHoverCardBG), s.BorderWidth(1), a.border(tpElevatedBorder),
 			s.Shadow(s.BoxShadow{Y: 4, Blur: 16, Color: s.RGBA(0, 0, 0, 0.22)}),
-		)
+		).MaterialFunc(a.overlayGlassMaterial)
 		ui.Column().Style(s.Width(s.Fill), s.Gap(5)).
 			OnShortcut(0, ui.KeyEscape, closePopup).Children(func() {
 			in := ui.TextInputBase(draft).Placeholder(loc.LspRenamePlaceholder()).OnSubmit(submit)
@@ -347,7 +347,7 @@ func (a *app) renameDialogView() {
 				a.commitLSPRename(state, next)
 			}
 		}
-		quickPickPanel(open, loc.LspRenameSymbol(), func() {
+		a.quickPickPanel(open, loc.LspRenameSymbol(), func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(10), s.Gap(8)).
 				OnShortcut(0, ui.KeyEscape, func() { open.Set(false) }).Children(func() {
 				ui.Text(loc.LspRenamePrompt()).Style(s.FontSize(12), s.TextColor(pickMuted))
@@ -568,7 +568,7 @@ func (a *app) showLSPCodeActionsPopup(d *document, offset int, candidates []lspC
 			s.MinWidth(280), s.MaxWidth(460), s.Padding(4, 0), s.Radius(4), s.Overflow(s.Clip),
 			a.bg(tpHoverCardBG), s.BorderWidth(1), a.border(tpElevatedBorder),
 			s.Shadow(s.BoxShadow{Y: 4, Blur: 16, Color: s.RGBA(0, 0, 0, 0.24)}),
-		)
+		).MaterialFunc(a.overlayGlassMaterial)
 		var box ui.Element
 		ui.Column().Ref(&box).Focusable().FocusRing(false).Style(s.Width(s.Fill)).
 			OnKey(func(k ui.KeyEvent) bool {

@@ -101,10 +101,10 @@ func (m *mergeEditor) mount(a *app, group *editorGroup, d *document) {
 			m.left = m.input(m.incoming, loc.GitAcceptIncoming(), keepIncoming, blue)
 		}, func() {
 			m.right = m.input(m.current, loc.GitAcceptCurrent(), keepCurrent, green)
-		}).Reset(50).Gap(1).Style(fill, a.bg(tpLine))
+		}).Reset(50).Gap(1).Style(fill, a.splitBackground())
 	}
 	top := func() {
-		ui.Column().Style(fill, s.Background(canvas)).Children(func() {
+		ui.Column().Style(fill, a.innerCanvasBG()).Children(func() {
 			inputs()
 			if m.base != nil {
 				ui.Show(m.showBase.Get, func() {
@@ -129,7 +129,7 @@ func (m *mergeEditor) mount(a *app, group *editorGroup, d *document) {
 			m.result.Focus()
 		}
 	}
-	ui.SplitVerticalPercent(ui.NewSignal[float32](48), top, result).Reset(48).Gap(1).Style(fill, s.Height(0), a.bg(tpLine))
+	ui.SplitVerticalPercent(ui.NewSignal[float32](48), top, result).Reset(48).Gap(1).Style(fill, s.Height(0), a.splitBackground())
 	// Only reposition the inputs when the active conflict changes, not
 	// when the user scrolls or moves within the same conflict.
 	first := true

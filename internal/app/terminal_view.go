@@ -19,16 +19,16 @@ func (a *app) editorArea() {
 			ui.Show(normal, a.bottomPanelView)
 		}).Second().Collapsed(func() bool { return !normal() }).Reset(terminalHeight).Gap(1).
 			Limits(ui.SplitLimits{FirstMin: 132, SecondMin: 108}).
-			Style(fill, s.Height(s.Fill), a.bg(tpLine)).Hidden(p.maximized)
+			Style(fill, s.Height(s.Fill), a.splitBackground()).Hidden(p.maximized)
 		ui.Show(p.maximized, a.bottomPanelView)
 		a.bottomEdgeDropZone()
 	})
 }
 
-func (p *terminalPanel) panes(g *terminalGroup, i int) {
+func (p *terminalPanel) panes(a *app, g *terminalGroup, i int) {
 	draw := func() {
 		pane := g.panes[i]
-		body := ui.Column().Style(fill, s.Height(s.Fill), s.Overflow(s.Clip), s.Background(canvas))
+		body := ui.Column().Style(fill, s.Height(s.Fill), s.Overflow(s.Clip), a.innerCanvasBG())
 		ui.Watch(body.FocusWithin, func(focused, _ bool) {
 			if focused {
 				p.active.Set(pane)
@@ -47,7 +47,7 @@ func (p *terminalPanel) panes(g *terminalGroup, i int) {
 		return
 	}
 	n := float32(len(g.panes) - i)
-	ui.SplitPercent(g.widths[i], draw, func() { p.panes(g, i+1) }).
+	ui.SplitPercent(g.widths[i], draw, func() { p.panes(a, g, i+1) }).
 		Reset(100/n).Gap(1).LimitsFunc(func(room float32) ui.SplitLimits {
 		minimum := min(140, (room-n+1)/n)
 		return ui.SplitLimits{FirstMin: minimum, SecondMin: (n - 1) * minimum}
@@ -193,7 +193,7 @@ func (a *app) terminalProfileMenu(m *ui.Menu) {
 
 func (a *app) terminalSessionList() {
 	p := &a.terminals
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(canvas), s.Overflow(s.Scroll)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.innerCanvasBG(), s.Overflow(s.Scroll)).Children(func() {
 		ui.For(p.groups, func(g *terminalGroup) *terminalGroup { return g }, func(g *terminalGroup) {
 			for i, pane := range g.panes {
 				selected := func() bool { return p.active.Get() == pane }

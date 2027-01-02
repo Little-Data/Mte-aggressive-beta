@@ -68,7 +68,7 @@ func (v *searchView) applyReplacement(req *searchReplacementRequest) {
 
 func (v *searchView) replaceAllDialog() {
 	f := v.controls
-	confirmDialog(f.confirm, func(req *searchReplacementRequest) confirmation {
+	confirmDialog(v.a, f.confirm, func(req *searchReplacementRequest) confirmation {
 		ctx, cancel := context.WithCancel(context.Background())
 		ui.OnCleanup(cancel)
 		message := ui.NewSignal(loc.SearchPreviewLoading())

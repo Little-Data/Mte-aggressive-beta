@@ -17,6 +17,7 @@ import (
 
 func (a *app) view() {
 	c := ui.Current()
+	c.Root().Style(a.glassRootStyle(c))
 	if a.usesPopoverMenus() {
 		c.SetMenuPresentation(ui.PopoverMenus)
 	} else {
@@ -86,29 +87,31 @@ func (a *app) view() {
 		}
 		a.teardownWorkbenchResources()
 	})
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpPanelBG), s.TextColor(ink)).OnFileDrop(func(files []string) {
-		if len(files) > 0 {
-			a.openPath(files[0])
-		}
-	}).Children(func() {
-		a.titlebar()
-		ui.Row().Style(fill, s.Align(s.Stretch)).Children(func() {
-			a.activityBar()
-			wb := ui.Box().Style(flex, s.Height(s.Fill))
-			a.dock.workbenchArea = wb
-			wb.Children(func() {
-				ui.Split(a.dock.rightWidth, func() {
-					ui.Split(a.width, a.sidebar, a.editorArea).Collapsed(a.hidden).Reset(252).
-						Limits(ui.SplitLimits{FirstMin: 190, FirstMax: 520, SecondMin: 360}).Gap(1).
-						Style(fill, s.Height(s.Fill), a.bg(tpLine))
-				}, a.secondarySidebar).Second().Collapsed(func() bool { return !a.dock.rightVisible.Get() }).
-					Reset(defaultRightSidebarWidth).
-					Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 200, SecondMax: 640}).Gap(1).
-					Style(fill, s.Height(s.Fill), a.bg(tpLine))
-				a.workbenchEdgeDropZones()
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), a.workbenchBackground()).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.TextColor(ink)).OnFileDrop(func(files []string) {
+			if len(files) > 0 {
+				a.openPath(files[0])
+			}
+		}).Children(func() {
+			a.titlebar()
+			ui.Row().Style(fill, s.Align(s.Stretch)).Children(func() {
+				a.activityBar()
+				wb := ui.Box().Style(flex, s.Height(s.Fill))
+				a.dock.workbenchArea = wb
+				wb.Children(func() {
+					ui.Split(a.dock.rightWidth, func() {
+						ui.Split(a.width, a.sidebar, a.editorArea).Collapsed(a.hidden).Reset(252).
+							Limits(ui.SplitLimits{FirstMin: 190, FirstMax: 520, SecondMin: 360}).Gap(1).
+							Style(fill, s.Height(s.Fill), a.splitBackground())
+					}, a.secondarySidebar).Second().Collapsed(func() bool { return !a.dock.rightVisible.Get() }).
+						Reset(defaultRightSidebarWidth).
+						Limits(ui.SplitLimits{FirstMin: 360, SecondMin: 200, SecondMax: 640}).Gap(1).
+						Style(fill, s.Height(s.Fill), a.splitBackground())
+					a.workbenchEdgeDropZones()
+				})
 			})
+			a.statusbar()
 		})
-		a.statusbar()
 	})
 	a.pickerView()
 	a.profileDialogs()
@@ -142,7 +145,7 @@ func (a *app) titlebarBrand() string {
 func (a *app) titlebar() {
 	bar := ui.Current().TitleBar()
 	showMenu := a.showsTitlebarMenu()
-	row := ui.Row().DragWindow().Style(fixedRow, s.Width(s.Fill), a.bg(tpTitleBarBG), a.fg(tpTitleBarFG), s.BorderWidth(0, 0, 1, 0), a.border(tpLine),
+	row := ui.Row().DragWindow().Style(fixedRow, s.Width(s.Fill), a.bg(tpTitleBarBG), a.fg(tpTitleBarFG), a.glassBox([4]float32{0, 0, 0, 0}, [4]float32{0, 0, 0, 0}), s.BorderWidth(0, 0, 1, 0), a.border(tpLine),
 		s.Dynamic(func() s.Attr {
 			b := bar.Get()
 			return s.Of(s.Height(max(38, b.Height)), s.Padding(0, b.Right+10, 0, b.Left+10))
@@ -261,7 +264,7 @@ const activityBarWidth = 48
 
 func (a *app) activityBar() {
 	tipRight := ui.Placement{Side: ui.SideRight, Align: s.Center, Offset: 6}
-	ui.Column().Style(s.Width(activityBarWidth), s.NoShrink(true), a.bg(tpActivityBarBG), s.BorderWidth(0, 1, 0, 0), a.border(tpLine)).Children(func() {
+	ui.Column().Style(s.Width(activityBarWidth), s.NoShrink(true), a.bg(tpActivityBarBG), a.glassBox([4]float32{4, 4, 4, 0}, [4]float32{0, 12, 12, 0}), s.BorderWidth(0, 1, 0, 0), a.border(tpLine)).Children(func() {
 		for _, it := range []struct {
 			p     panel
 			label string
@@ -372,7 +375,7 @@ func (a *app) activityBar() {
 }
 
 func (a *app) editors() {
-	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Background(canvas))
+	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), a.innerCanvasBG())
 	// Tabs dragged from another instance land in the main window's
 	// active group; drops from this window take the typed documents.
 	a.attachTabImportTarget(col, a.tabs.mainActiveGroup)
@@ -398,11 +401,11 @@ func (a *app) editorLayout(l *editorLayout) {
 		// A narrower window still leaves each group a share of the space.
 		size := min(minimum, (room-1)/(first+second))
 		return ui.SplitLimits{FirstMin: size * first, SecondMin: size * second}
-	}).Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpLine))
+	}).Style(s.Width(s.Fill), s.Height(s.Fill), a.splitBackground())
 }
 
 func (a *app) editorPane(g *editorGroup) {
-	pane := ui.Column().Style(fill, s.Height(s.Fill), s.Background(canvas), s.Overflow(s.Clip))
+	pane := ui.Column().Style(fill, s.Height(s.Fill), a.canvasBG(), a.glassBox([4]float32{4, 0, 4, 4}, [4]float32{12, 0, 0, 12}), s.Overflow(s.Clip))
 	ui.Watch(pane.FocusWithin, func(focused, _ bool) {
 		if focused {
 			a.selectGroup(g)
@@ -447,7 +450,7 @@ func (a *app) relative(path string) string {
 }
 
 func (a *app) tabbar(g *editorGroup) {
-	bar := ui.Row().Style(fixedRow, s.Height(36), a.bg(tpTabBarBG))
+	bar := ui.Row().Style(fixedRow, s.Height(36), a.innerBG(tpTabBarBG))
 	size := bar.Size()
 	narrower := func(limit float32) bool {
 		w := size.Get().Width
@@ -743,7 +746,7 @@ func (a *app) recentList() {
 
 func (a *app) statusbar() {
 	ui.Row().Style(fixedRow, s.Height(25), s.Padding(0, 10, 0, 10), s.Gap(14), s.FontSize(12),
-		a.bg(tpStatusBarBG), a.fg(tpStatusBarFG), s.BorderWidth(1, 0, 0, 0), a.border(tpLine)).Children(func() {
+		a.bg(tpStatusBarBG), a.fg(tpStatusBarFG), a.glassBox([4]float32{0, 0, 0, 0}, [4]float32{0, 0, 0, 0}), s.BorderWidth(1, 0, 0, 0), a.border(tpLine)).Children(func() {
 		a.statusWorkspaceTrust()
 		a.statusGitView()
 		a.statusDiagnostics()

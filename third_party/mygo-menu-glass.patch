@@ -1,0 +1,43 @@
+diff --git a/ui/menu.go b/ui/menu.go
+--- a/ui/menu.go
++++ b/ui/menu.go
+@@ -273,6 +273,27 @@ func menuCheckMark() *SVG {
+ 	return s
+ }
+ 
++var (
++	menuMaterialMu sync.RWMutex
++	menuMaterialFn func() Material
++)
++
++// SetMenuMaterial makes the panels of menus drawn in the window use the
++// material fn returns when it is not nil, in place of their background,
++// so an app can draw them as glass. nil keeps the panel background.
++func SetMenuMaterial(fn func() Material) {
++	menuMaterialMu.Lock()
++	menuMaterialFn = fn
++	menuMaterialMu.Unlock()
++}
++
++func menuMaterial() func() Material {
++	menuMaterialMu.RLock()
++	fn := menuMaterialFn
++	menuMaterialMu.RUnlock()
++	return fn
++}
++
+ // MenuIcon is the image of a menu item, as mygo.NewMenuIcon makes it of a
+ // PNG image, and mygo.NewMenuIconSVG of an SVG document.
+ type MenuIcon interface {
+@@ -984,6 +1005,11 @@ func (dm *drawnMenu) build() {
+ 		width = style.MaxWidth(w)
+ 	}
+ 	panel.baseStyle(menuStyle(), width, dm.m.style).OnKey(dm.key).OnPointerMove(func(float32, float32) { dm.moved() })
++	if fn := menuMaterial(); fn != nil {
++		if m := fn(); m != nil {
++			panel.Material(m)
++		}
++	}
+ 	panel.Role(RoleMenu).Focusable()
+ 	if name := dm.name; name != "" {
+ 		// A submenu is named by its item.

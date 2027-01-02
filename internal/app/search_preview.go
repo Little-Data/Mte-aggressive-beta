@@ -114,7 +114,7 @@ func (p *replacementPreview) followMatch(diff *editor.DiffState, viewer ui.Eleme
 func (p *replacementPreview) editor() {
 	p.watchPreview()
 	panel := ui.Column().Role(ui.RoleRegion).Label(loc.SearchPreview()).OnShortcut(0, ui.KeyEscape, p.close).
-		Style(fill, s.Height(0), s.Overflow(s.Clip), s.Background(canvas), s.TextColor(ink))
+		Style(fill, s.Height(0), s.Overflow(s.Clip), p.view.a.innerCanvasBG(), s.TextColor(ink))
 	panel.Children(func() {
 		ui.DynamicOn(p.diff.Get, func(diff *editor.DiffState) {
 			switch {

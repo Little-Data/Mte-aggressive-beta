@@ -742,7 +742,11 @@ func (a *app) applyPluginReloadSnapshot(snap pluginReloadSnapshot, broadcast boo
 	if pm.hasUI() {
 		a.applyTheme()
 	} else if a.theme != nil {
-		a.theme.sig.Set(a.resolveCurrentTheme())
+		next := a.resolveCurrentTheme()
+		if a.liquidGlassOn() {
+			next = glassThemePalette(next, a.glassTintPercent())
+		}
+		a.theme.sig.Set(next)
 	}
 
 	// 2. Apply rebuilt icon themes (prewarmed off-thread -> zero disk I/O on UI thread).
@@ -1091,7 +1095,7 @@ func (a *app) pluginUninstallDialog() {
 	if a.plugins == nil {
 		return
 	}
-	confirmDialog(a.plugins.uninstallConfirm, func(req *pluginUninstallRequest) confirmation {
+	confirmDialog(a, a.plugins.uninstallConfirm, func(req *pluginUninstallRequest) confirmation {
 		title := loc.PluginsConfirmUninstallTitle(req.pluginName)
 		detail := loc.PluginsConfirmUninstallDetail()
 		actionLabel := loc.PluginsUninstall()

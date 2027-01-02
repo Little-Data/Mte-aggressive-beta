@@ -203,6 +203,7 @@ func (m *windowManager) windowOptions(root string) mygo.WindowOptions {
 		TitleBarStyle:   mygo.TitleBarHidden,
 		TitleBarHeight:  38,
 		BackgroundColor: "light-dark(#f8f8f8, #181818)",
+		Vibrancy:        mygo.VibrancyGlass,
 	}
 	if len(m.windows) == 0 {
 		opts.StateKey = "main"

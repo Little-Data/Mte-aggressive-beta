@@ -866,7 +866,7 @@ func (p *lspPeek) render(el ui.Element) {
 			s.Width(s.Fill),
 			s.Height(lspPeekBlockHeight),
 			s.Direction(s.Vertical),
-			s.Background(canvas),
+			p.a.innerCanvasBG(),
 			s.BorderWidth(1, 0, 1, 0),
 			s.BorderColor(blue),
 			s.Overflow(s.Clip),
@@ -880,7 +880,7 @@ func (p *lspPeek) render(el ui.Element) {
 		LimitsFunc(func(room float32) ui.SplitLimits {
 			return ui.SplitLimits{FirstMin: min(200, room*0.35), SecondMin: min(180, room*0.25)}
 		}).
-		Style(fill, s.Height(0), p.a.bg(tpLine))
+		Style(fill, s.Height(0), p.a.splitBackground())
 
 	// ed.elemBox uses a no-op Placer (placedByEditor), so layout changes inside
 	// this inline editor.Block must nudge the host editor to re-Place the block.
@@ -964,7 +964,7 @@ func (p *lspPeek) renderHeader() {
 }
 
 func (p *lspPeek) renderPreviewPane() {
-	ui.Box().Style(fill, s.Height(s.Fill), s.Background(canvas), s.Overflow(s.Clip)).
+	ui.Box().Style(fill, s.Height(s.Fill), p.a.innerCanvasBG(), s.Overflow(s.Clip)).
 		OnHover(func(in bool) { p.hoverPreview = in }).Children(func() {
 		editor.View(p.preview).
 			Hidden(func() bool { return !p.previewReady.Get() }).
@@ -986,7 +986,7 @@ func (p *lspPeek) renderLocationTree() {
 	// Route wheel/trackpad scroll directly to the virtualized ui.Tree and keep
 	// overscroll contained inside the inline peek block rather than leaking to
 	// the host editor.
-	ui.Box().Style(fill, s.Height(s.Fill), p.a.bg(tpPanelBG), s.Overflow(s.Clip)).
+	ui.Box().Style(fill, s.Height(s.Fill), p.a.innerBG(tpPanelBG), s.Overflow(s.Clip)).
 		OnHover(func(in bool) { p.hoverTree = in }).
 		OnScroll(func(ev ui.ScrollEvent) bool {
 			if p.tree != nil && ev.DY != 0 {

@@ -192,6 +192,96 @@ func TestPreferenceRestoresDefaultClearsOverride(t *testing.T) {
 	}
 }
 
+func TestLiquidGlassSettingAnyTheme(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, c := preferenceApp(t, root, store)
+	tt.Frame()
+	if a.pref(liquidGlass) != "true" {
+		t.Fatalf("liquidGlass default = %q, want true", a.pref(liquidGlass))
+	}
+	for _, themeID := range []string{"light", "dark", "system"} {
+		c.Post(func() { a.changePreference(userScope, colorTheme, themeID) })
+		tt.Frame()
+		if a.pref(liquidGlass) != "true" {
+			t.Fatalf("liquid glass turned off when switching to theme %q", themeID)
+		}
+	}
+	c.Post(func() { a.changePreference(userScope, liquidGlass, "false") })
+	tt.Frame()
+	if a.pref(liquidGlass) != "false" {
+		t.Fatal("liquid glass setting did not turn off")
+	}
+	a.prefs.wait()
+	got, err := store.Load("")
+	if err != nil || got[liquidGlass] != "false" {
+		t.Fatalf("saved liquid glass setting = %v, %v", got, err)
+	}
+	c.Post(func() { a.changePreference(userScope, liquidGlass, "true") })
+	tt.Frame()
+	if a.pref(liquidGlass) != "true" {
+		t.Fatal("liquid glass setting did not turn back on")
+	}
+	if _, ok := a.prefs.layers[userScope].Peek()[liquidGlass]; ok {
+		t.Fatal("turning liquid glass back to its default should clear the override")
+	}
+	a.prefs.wait()
+}
+
+func TestLiquidGlassFineTuneSettings(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, c := preferenceApp(t, root, store)
+	tt.Frame()
+	if a.pref(liquidGlassTint) != "58" || a.pref(liquidGlassRadius) != "12" ||
+		a.pref(liquidGlassGap) != "4" || a.pref(liquidGlassOverlayClarity) != "15" {
+		t.Fatalf("unexpected fine-tune defaults: tint=%q radius=%q gap=%q clarity=%q",
+			a.pref(liquidGlassTint), a.pref(liquidGlassRadius), a.pref(liquidGlassGap), a.pref(liquidGlassOverlayClarity))
+	}
+	if a.glassTintPercent() != 58 || a.glassRadiusValue() != 12 ||
+		a.glassGapValue() != 4 || a.glassOverlayClarity() != 0.15 {
+		t.Fatalf("runtime glass values differ from defaults: tint=%v radius=%v gap=%v clarity=%v",
+			a.glassTintPercent(), a.glassRadiusValue(), a.glassGapValue(), a.glassOverlayClarity())
+	}
+	// Fine-tune rows only show while Liquid Glass is on.
+	visible := func(key string) bool {
+		for _, def := range preferences {
+			if def.key == key {
+				return a.preferenceVisible(def)
+			}
+		}
+		return false
+	}
+	if !visible(liquidGlassTint) || !visible(liquidGlassRadius) || !visible(liquidGlassGap) || !visible(liquidGlassOverlayClarity) {
+		t.Fatal("fine-tune settings should show while liquid glass is on by default")
+	}
+	c.Post(func() { a.changePreference(userScope, liquidGlass, "false") })
+	tt.Frame()
+	if visible(liquidGlassTint) || visible(liquidGlassRadius) || visible(liquidGlassGap) || visible(liquidGlassOverlayClarity) {
+		t.Fatal("fine-tune settings should hide while liquid glass is off")
+	}
+	c.Post(func() { a.changePreference(userScope, liquidGlass, "true") })
+	tt.Frame()
+	c.Post(func() {
+		a.changePreference(userScope, liquidGlassTint, "70")
+		a.changePreference(userScope, liquidGlassRadius, "16")
+		a.changePreference(userScope, liquidGlassGap, "8")
+		a.changePreference(userScope, liquidGlassOverlayClarity, "35")
+	})
+	tt.Frame()
+	if a.glassTintPercent() != 70 || a.glassRadiusValue() != 16 ||
+		a.glassGapValue() != 8 || a.glassOverlayClarity() != 0.35 {
+		t.Fatalf("runtime glass values did not follow settings: tint=%v radius=%v gap=%v clarity=%v",
+			a.glassTintPercent(), a.glassRadiusValue(), a.glassGapValue(), a.glassOverlayClarity())
+	}
+	a.prefs.wait()
+	got, err := store.Load("")
+	if err != nil || got[liquidGlassTint] != "70" || got[liquidGlassRadius] != "16" ||
+		got[liquidGlassGap] != "8" || got[liquidGlassOverlayClarity] != "35" {
+		t.Fatalf("saved fine-tune settings = %v, %v", got, err)
+	}
+}
+
 func TestPreferencesInvalidValuesFallBack(t *testing.T) {
 	root := t.TempDir()
 	store := settings.Store{Dir: t.TempDir()}

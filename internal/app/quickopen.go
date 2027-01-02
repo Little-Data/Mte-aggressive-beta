@@ -201,7 +201,7 @@ func (a *app) quickOpenDialogFor(host *auxWindow) {
 			q.open.Set(false)
 		}
 	})
-	quickPickPanel(localOpen, loc.QuickOpenFile(), func() {
+	a.quickPickPanel(localOpen, loc.QuickOpenFile(), func() {
 		initial := q.initial
 		q.initial = ""
 		if q.jump.Peek() != nil {

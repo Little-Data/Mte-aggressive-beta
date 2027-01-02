@@ -22,7 +22,7 @@ import (
 func (a *app) sidebar() {
 	elements := make(map[workbenchViewID]ui.Element)
 	zoneFn := func() dockZone { return panelDockZone(a.panel.Peek()) }
-	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpPanelBG))
+	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), a.bg(tpPanelBG), a.glassRadius(), a.glassMargin(), s.Overflow(s.Clip))
 	a.sidebarDropTarget(col, zoneFn, elements)
 	size := col.Size()
 	col.Children(func() {

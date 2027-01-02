@@ -766,11 +766,11 @@ func (a *app) maybeAutoTriggerSettingsCompletion(d *document) {
 	}
 }
 
-func renderEditorCompletions(panel ui.Element, m *editor.CompletionMenu, showKindIcon bool) {
+func (a *app) renderEditorCompletions(panel ui.Element, m *editor.CompletionMenu, showKindIcon bool) {
 	ct := m.Theme()
 	font := m.Font()
 	lh := m.LineHeight()
-	panel.Style(s.Padding(4), s.MinWidth(240), s.MaxWidth(600))
+	panel.Style(s.Padding(4), s.MinWidth(240), s.MaxWidth(600)).MaterialFunc(a.overlayGlassMaterial)
 	items := m.Items()
 	rowPadX := float32(6)
 	rowGap := float32(8)

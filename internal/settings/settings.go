@@ -40,6 +40,7 @@ const TokenColorCustomizations = "editor.tokenColorCustomizations"
 var knownBoolSettings = map[string]bool{
 	"window.showSidebar":                      true,
 	"window.restoreWindows":                   true,
+	"workbench.liquidGlass":                   true,
 	"editor.wordWrap":                         true,
 	"diffEditor.hideUnchangedRegions.enabled": true,
 	"editor.minimap.enabled":                  true,
@@ -89,6 +90,10 @@ var knownIntSettings = map[string]bool{
 	"workbench.localHistory.maxFileEntries": true,
 	"workbench.localHistory.mergeWindow":    true,
 	"git.autofetchPeriod":                   true,
+	"workbench.liquidGlass.tintOpacity":     true,
+	"workbench.liquidGlass.cornerRadius":    true,
+	"workbench.liquidGlass.paneGap":         true,
+	"workbench.liquidGlass.overlayClarity":  true,
 	SearchMaxResults:                        true,
 }
 

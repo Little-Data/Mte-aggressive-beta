@@ -106,7 +106,7 @@ func (a *app) notificationCenterPopover(anchor ui.Element, host *auxWindow) {
 			s.Overflow(s.Clip),
 			a.themeStyle(tpToastPanel),
 			s.FontSize(13),
-		).OnKey(func(k ui.KeyEvent) bool {
+		).MaterialFunc(a.overlayGlassMaterial).OnKey(func(k ui.KeyEvent) bool {
 			if k.Mods != 0 {
 				return false
 			}
@@ -160,7 +160,7 @@ func (a *app) notificationCenterHeader(svc *notificationService) {
 	)
 	ui.Row().Style(
 		fixedRow, s.Width(s.Fill), s.Height(35), s.Padding(0, 10, 0, 14), s.Gap(4),
-		a.bg(tpNotificationHeaderBG), a.fg(tpNotificationHeaderFG),
+		a.innerBG(tpNotificationHeaderBG), a.fg(tpNotificationHeaderFG),
 		a.border(tpNotificationDivider),
 		s.When(func() bool { return len(svc.items.Get()) > 0 }, s.BorderWidth(0, 0, 1, 0)),
 	).Children(func() {
@@ -249,7 +249,7 @@ func (a *app) notificationToastCard(it *notificationItem, size ui.Reader[ui.Size
 		s.Overflow(s.Clip),
 		a.themeStyle(tpToastPanel),
 		s.FontSize(13),
-	).OnKey(func(k ui.KeyEvent) bool {
+	).MaterialFunc(a.overlayGlassMaterial).OnKey(func(k ui.KeyEvent) bool {
 		if k.Key == ui.KeyEscape && k.Mods == 0 {
 			svc.dismiss(it.id)
 			return true

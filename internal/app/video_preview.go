@@ -19,7 +19,7 @@ func (a *app) videoPreviewPage(d *document) {
 	c := ui.Current()
 
 	vp := ui.Column().TabStop(false).FocusRing(false).Label(d.title()).Style(
-		fill, s.Height(0), s.Background(canvas), s.Overflow(s.Clip),
+		fill, s.Height(0), a.innerCanvasBG(), s.Overflow(s.Clip),
 	)
 	v.el = vp
 	ui.OnCleanup(func() {

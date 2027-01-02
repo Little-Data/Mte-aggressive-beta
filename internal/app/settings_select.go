@@ -110,7 +110,7 @@ func (a *app) settingsRichSelect(label, buttonText, activeID string, buildItems 
 	})
 
 	sel.Popup(func(panel ui.Element) {
-		panel.FocusRing(false).Style(
+		panel.FocusRing(false).MaterialFunc(a.overlayGlassMaterial).Style(
 			a.themeStyle(tpDropdownPanel), s.MinWidth(220), s.MaxWidth(420),
 			s.MaxHeight(settingsSelectMaxHeight), s.Overflow(s.Scroll),
 		)
@@ -155,7 +155,7 @@ func (a *app) settingsLanguagePickerButton(langSig *ui.Signal[string], onPicked 
 	})
 
 	sel.Popup(func(panel ui.Element) {
-		panel.FocusRing(false).Style(
+		panel.FocusRing(false).MaterialFunc(a.overlayGlassMaterial).Style(
 			a.themeStyle(tpDropdownPanel), s.MinWidth(220), s.MaxWidth(320),
 			s.MaxHeight(settingsSelectMaxHeight), s.Overflow(s.Scroll),
 		)

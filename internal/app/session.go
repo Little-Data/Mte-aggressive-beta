@@ -44,6 +44,7 @@ func (a *app) sessionView() {
 		}
 	})
 	ui.Dialog(s.busy, func(panel ui.Element) {
+		panel.MaterialFunc(a.overlayGlassMaterial)
 		if s.closing {
 			ui.Text(loc.Saving())
 		} else {

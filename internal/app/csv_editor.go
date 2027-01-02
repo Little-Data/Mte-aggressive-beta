@@ -1812,7 +1812,7 @@ func (a *app) csvEditorPage(g *editorGroup, d *document) {
 		}
 	})
 
-	root := ui.Box().Style(fill, s.Height(0), s.Overflow(s.Clip), s.Background(canvas))
+	root := ui.Box().Style(fill, s.Height(0), s.Overflow(s.Clip), a.innerCanvasBG())
 	root.Children(func() {
 		client := &csvGridClient{st: st, c: c}
 		grid := ui.Box().
@@ -1887,7 +1887,7 @@ func (a *app) csvEditorPage(g *editorGroup, d *document) {
 					}),
 					s.Padding(0, csvCellPadX-2),
 					s.Align(s.Center),
-					s.Background(canvas),
+					a.canvasBG(),
 					s.BorderWidth(2),
 					s.BorderColor(csvActiveBorder),
 					s.Radius(1),

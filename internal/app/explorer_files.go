@@ -194,7 +194,7 @@ func trashRecoveryDetail(count int) string {
 func (t *treeActions) deleteConfirmation() {
 	a := t.app
 	ui.OnCleanup(func() { a.files.confirm.Set(false) })
-	confirmDialog(a.files.confirm, func(bool) confirmation {
+	confirmDialog(a, a.files.confirm, func(bool) confirmation {
 		items := slices.Clone(t.deleting)
 		skip := ui.NewSignal(false)
 		return confirmation{

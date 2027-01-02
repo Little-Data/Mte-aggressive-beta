@@ -342,7 +342,7 @@ func TestManageMenuShadowPlatform(t *testing.T) {
 func TestManageMenuMatchesQuickPickRadiusAndShadow(t *testing.T) {
 	root := t.TempDir()
 	store := settings.Store{Dir: t.TempDir()}
-	if err := store.Save("", settings.Values{colorTheme: "light"}); err != nil {
+	if err := store.Save("", settings.Values{colorTheme: "light", liquidGlass: "false"}); err != nil {
 		t.Fatal(err)
 	}
 	_, tt, _ := preferenceApp(t, root, store)

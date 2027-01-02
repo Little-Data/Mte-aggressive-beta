@@ -32,7 +32,7 @@ type confirmation struct {
 // Keep the request as the single source of truth, whether it's a flag or a
 // particular Git, replacement or history request. A stale click must never
 // dismiss or approve a newer request.
-func confirmDialog[T comparable](request *ui.Signal[T], build func(T) confirmation) {
+func confirmDialog[T comparable](a *app, request *ui.Signal[T], build func(T) confirmation) {
 	var zero T
 	ui.DynamicOn(request.Get, func(value T) {
 		if value == zero {
@@ -57,12 +57,12 @@ func confirmDialog[T comparable](request *ui.Signal[T], build func(T) confirmati
 		ui.DialogBase(visible, func(back, panel ui.Element) {
 			prompt := build(value)
 			back.Style(s.Background(s.RGBA(0, 0, 0, .50)))
-			prompt.render(panel, finish)
+			prompt.render(a, panel, finish)
 		})
 	})
 }
 
-func (q confirmation) render(panel ui.Element, finish func(func())) {
+func (q confirmation) render(a *app, panel ui.Element, finish func(func())) {
 	size := ui.Current().Size()
 	cancel := func() { finish(q.cancel) }
 	body := ui.NewMemo(q.body)
@@ -77,7 +77,8 @@ func (q confirmation) render(panel ui.Element, finish func(func())) {
 		}), s.Padding(8), s.Radius(12), s.Background(s.Palette.Inverse),
 			s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.TextColor(ink), s.FontSize(13),
 			s.Shadow(s.BoxShadow{Blur: 20, Color: s.RGBA(0, 0, 0, .15)},
-				s.BoxShadow{Blur: 8, Color: s.RGBA(0, 0, 0, .28)}))
+				s.BoxShadow{Blur: 8, Color: s.RGBA(0, 0, 0, .28)})).
+		MaterialFunc(a.overlayGlassMaterial)
 
 	// Core Text scales fallback glyphs. Pick the Chinese face directly
 	// so each full-width character occupies one em in the button row.

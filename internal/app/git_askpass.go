@@ -189,7 +189,7 @@ func (a *app) gitAskpassDialog() {
 			back.Style(s.Justify(s.Start), s.Align(s.Center), s.Padding(pickPanelTop, 12, 10, 12))
 			panel.Role(ui.RoleAlertDialog).Label(title).
 				OverlayShortcut(0, ui.KeyEscape, cancel).
-				Style(pickPanel)
+				Style(pickPanel).MaterialFunc(a.overlayGlassMaterial)
 			ui.Column().Style(s.Width(s.Fill), s.Padding(10, 12), s.Gap(8), s.FontSize(13), s.TextColor(ink)).Children(func() {
 				ui.Row().Style(fixedRow, s.Gap(8)).Children(func() {
 					ui.Text(title).Style(flex, single, s.FontWeight(s.Semibold), s.TextColor(pickStrong))

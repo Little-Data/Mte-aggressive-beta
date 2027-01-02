@@ -614,7 +614,7 @@ func (a *app) pluginInputDialog() {
 		}
 		open := ui.NewSignal(true)
 		submitted := false
-		quickPickPanel(open, p.title, func() {
+		a.quickPickPanel(open, p.title, func() {
 			ui.Box().Style(s.Width(s.Fill), s.Padding(6)).Children(func() {
 				value := ui.NewSignal(p.initial)
 				ui.TextInputBase(value).Placeholder(p.placeholder).OnSubmit(func() {

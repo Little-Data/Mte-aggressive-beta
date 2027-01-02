@@ -15,7 +15,7 @@ func TestConfirmationLayoutAndDismissal(t *testing.T) {
 	open := ui.NewSignal(true)
 	text := ui.NewSignal(confirmBody{message: loc.FilesUnsavedOne("catalog.go"), detail: loc.FilesUnsavedLoss(), warning: true})
 	tt := ui.NewTester(func() {
-		confirmDialog(open, func(bool) confirmation {
+		confirmDialog(nil, open, func(bool) confirmation {
 			return confirmation{
 				body: text.Get, action: loc.Save(),
 				accept:  func() { t.Fatal("saved on dismissal") },
@@ -71,7 +71,7 @@ func TestConfirmationFocusAndEnter(t *testing.T) {
 	checking := ui.NewSignal(true)
 	var accepted []int
 	tt := ui.NewTester(func() {
-		confirmDialog(request, func(id int) confirmation {
+		confirmDialog(nil, request, func(id int) confirmation {
 			q := confirmation{
 				body:   func() confirmBody { return confirmBody{message: loc.SearchConfirmWith(2, 5, "dog")} },
 				action: loc.CmdReplace(),
@@ -149,7 +149,7 @@ func TestConfirmationCheckboxNavigation(t *testing.T) {
 	open, skip := ui.NewSignal(true), ui.NewSignal(false)
 	action := loc.FilesMoveToTrash(trashName())
 	tt := ui.NewTester(func() {
-		confirmDialog(open, func(bool) confirmation {
+		confirmDialog(nil, open, func(bool) confirmation {
 			return confirmation{
 				body: func() confirmBody {
 					return confirmBody{message: loc.FilesConfirmDelete("file.go"), detail: trashRecoveryDetail(1), dontAsk: skip}
@@ -194,7 +194,7 @@ func TestConfirmationContentGeometry(t *testing.T) {
 	text := ui.NewSignal(confirmBody{message: loc.FilesConfirmDelete("pricing.md"), detail: trashRecoveryDetail(1), dontAsk: skip})
 	open := ui.NewSignal(true)
 	tt := ui.NewTester(func() {
-		confirmDialog(open, func(bool) confirmation {
+		confirmDialog(nil, open, func(bool) confirmation {
 			return confirmation{body: text.Get, action: loc.FilesMoveToTrash(trashName())}
 		})
 	}, 1280, 800)
@@ -229,7 +229,7 @@ func TestConfirmationContentGeometry(t *testing.T) {
 func TestConfirmationFooterCheckboxLayoutAndNavigation(t *testing.T) {
 	open, skip := ui.NewSignal(true), ui.NewSignal(false)
 	tt := ui.NewTester(func() {
-		confirmDialog(open, func(bool) confirmation {
+		confirmDialog(nil, open, func(bool) confirmation {
 			return confirmation{
 				body: func() confirmBody {
 					return confirmBody{

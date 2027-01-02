@@ -94,9 +94,10 @@ func (a *app) keybindingsView() {
 				w, h, y = v.Width-12, v.Height-top-12, top/2
 			}
 			return s.Of(s.Width(w), s.Height(h), s.Y(y))
-		}), s.Background(canvas), s.BorderWidth(1), s.BorderColor(pickBorder), s.Radius(9), s.Overflow(s.Clip),
-			s.Shadow(s.BoxShadow{Y: 9, Blur: 36, Color: s.RGBA(0, 0, 0, .25)}), s.TextColor(ink), s.FontSize(13))
-		ui.Row().Style(fixedRow, s.Height(34), s.PaddingX(10), s.Gap(5), settingsRule, a.bg(tpTitleBarBG), a.fg(tpTitleBarFG)).Children(func() {
+		}), a.canvasBG(), s.BorderWidth(1), s.BorderColor(pickBorder), s.Radius(9), s.Overflow(s.Clip),
+			s.Shadow(s.BoxShadow{Y: 9, Blur: 36, Color: s.RGBA(0, 0, 0, .25)}), s.TextColor(ink), s.FontSize(13)).
+			MaterialFunc(a.overlayGlassMaterial)
+		ui.Row().Style(fixedRow, s.Height(34), s.PaddingX(10), s.Gap(5), settingsRule, a.innerBG(tpTitleBarBG), a.fg(tpTitleBarFG)).Children(func() {
 			icon(keyboardIcon, 16)
 			ui.Text(loc.KeyboardShortcuts()).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 			ui.Box().Style(flex)
@@ -323,7 +324,8 @@ func (a *app) keybindingRecorder(editing *ui.Signal[*keyRow], showSame func(hotk
 			}
 			return ""
 		})
-		panel.Label(loc.KeyEdit()).Style(s.Width(446), s.Padding(18), s.Gap(10), s.Background(canvas), s.TextColor(ink), s.FontSize(13)).
+		panel.Label(loc.KeyEdit()).Style(s.Width(446), s.Padding(18), s.Gap(10), a.canvasBG(), s.TextColor(ink), s.FontSize(13)).
+			MaterialFunc(a.overlayGlassMaterial).
 			Focusable().FocusRing(false).OnKey(func(k ui.KeyEvent) bool {
 			switch {
 			case k.Key == ui.KeyUnknown || k.Repeat:

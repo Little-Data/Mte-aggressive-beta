@@ -141,7 +141,7 @@ func (a *app) outputPanelView() {
 		}
 	})
 
-	ui.Column().Style(fill, s.Height(0), s.Background(canvas), s.Overflow(s.Clip)).Children(func() {
+	ui.Column().Style(fill, s.Height(0), a.innerCanvasBG(), s.Overflow(s.Clip)).Children(func() {
 		ui.ScrollView().TrackScroll(m.scroll).Style(fill, s.Height(0), s.Padding(8, 12)).Children(func() {
 			ui.Show(func() bool { return len(state.Get().entries) == 0 }, func() {
 				ui.Text(func() string {

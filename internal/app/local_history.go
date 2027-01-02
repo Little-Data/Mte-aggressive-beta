@@ -174,7 +174,7 @@ func (p *historyComparison) tab(width func() float32) {
 
 func (p *historyComparison) editor() {
 	ui.Column().Role(ui.RoleRegion).Label(loc.LocalHistoryTitle(p.doc.title())).
-		Style(fill, s.Height(0), s.Background(canvas), s.Overflow(s.Clip)).
+		Style(fill, s.Height(0), p.a.innerCanvasBG(), s.Overflow(s.Clip)).
 		OnShortcut(0, ui.KeyEscape, p.close).Children(func() {
 		ui.DynamicOn(p.diff.Get, func(diff *editor.DiffState) {
 			if diff == nil {
@@ -266,7 +266,7 @@ func (a *app) localHistoryDialog() {
 			a.historyUI.restore.Set(nil)
 		}
 	})
-	confirmDialog(a.historyUI.restore, func(p *historyComparison) confirmation {
+	confirmDialog(a, a.historyUI.restore, func(p *historyComparison) confirmation {
 		return confirmation{
 			body: func() confirmBody {
 				past, current := p.preview.buffer, p.doc.buffer

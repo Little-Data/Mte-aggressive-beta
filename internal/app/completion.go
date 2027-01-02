@@ -32,7 +32,7 @@ func (a *app) bindEditingAssist(d *document) {
 			menu.Close()
 			return
 		}
-		renderEditorCompletions(panel, menu, !a.isSettingsDocument(d))
+		a.renderEditorCompletions(panel, menu, !a.isSettingsDocument(d))
 	}
 	type options struct {
 		words, keywords, snippets, symbols bool

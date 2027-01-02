@@ -682,7 +682,7 @@ func (a *app) profileDialogs() {
 			open.Set(false)
 		}
 
-		quickPickPanel(open, title, func() {
+		a.quickPickPanel(open, title, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(10), s.Gap(8)).
 				OnShortcut(0, ui.KeyEscape, func() { open.Set(false) }).Children(func() {
 				ui.Text(prompt).Style(s.FontSize(12), s.TextColor(pickMuted))
@@ -716,7 +716,7 @@ func (a *app) profileDialogs() {
 		})
 	})
 
-	confirmDialog(a.profiles.delDialog, func(req *profileDeleteDialog) confirmation {
+	confirmDialog(a, a.profiles.delDialog, func(req *profileDeleteDialog) confirmation {
 		return confirmation{
 			body: func() confirmBody {
 				return confirmBody{

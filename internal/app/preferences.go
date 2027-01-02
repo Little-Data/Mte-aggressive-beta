@@ -97,6 +97,11 @@ const (
 	displayLanguage             = "workbench.displayLanguage"
 	colorTheme                  = "workbench.colorTheme"
 	iconTheme                   = "workbench.iconTheme"
+	liquidGlass                 = "workbench.liquidGlass"
+	liquidGlassTint             = "workbench.liquidGlass.tintOpacity"
+	liquidGlassRadius           = "workbench.liquidGlass.cornerRadius"
+	liquidGlassGap              = "workbench.liquidGlass.paneGap"
+	liquidGlassOverlayClarity   = "workbench.liquidGlass.overlayClarity"
 	updateAutoCheck             = "update.automaticChecks"
 	updateAutoDownload          = "update.automaticDownloads"
 	workspaceTrustEnabled       = "security.workspace.trust.enabled"
@@ -217,6 +222,11 @@ var preferences = []preference{
 	{displayLanguage, sectionWorkbenchAppearance, true, loc.Messages.DisplayLanguage, loc.DisplayLanguageDescription, "system", []string{"system", "zh-Hans", "en"}},
 	{colorTheme, sectionWorkbenchAppearance, true, loc.Messages.ColorTheme, loc.ColorThemeDescription, "system", []string{"light", "dark", "system"}},
 	{iconTheme, sectionWorkbenchAppearance, false, loc.Messages.FileIconTheme, loc.FileIconThemeDescription, icontheme.DefaultID, []string{icontheme.BuiltinMaterialID, icontheme.BuiltinMinimalID, icontheme.BuiltinNoneID}},
+	{liquidGlass, sectionWorkbenchAppearance, false, loc.Messages.LiquidGlass, loc.LiquidGlassDescription, "true", nil},
+	{liquidGlassTint, sectionWorkbenchAppearance, false, loc.Messages.LiquidGlassTint, loc.LiquidGlassTintDescription, "58", nil},
+	{liquidGlassRadius, sectionWorkbenchAppearance, false, loc.Messages.LiquidGlassRadius, loc.LiquidGlassRadiusDescription, "12", nil},
+	{liquidGlassGap, sectionWorkbenchAppearance, false, loc.Messages.LiquidGlassGap, loc.LiquidGlassGapDescription, "4", nil},
+	{liquidGlassOverlayClarity, sectionWorkbenchAppearance, false, loc.Messages.LiquidGlassOverlayClarity, loc.LiquidGlassOverlayClarityDescription, "15", nil},
 	{sidebarVisible, sectionWorkbenchAppearance, false, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
 	{restoreWindows, sectionWorkbenchAppearance, true, loc.Messages.RestoreLastWorkspace, loc.RestoreLastWorkspaceDescription, "true", nil},
 	{fontSize, sectionEditorDisplay, true, loc.Messages.FontSize, loc.FontSizeDescription, "14", []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "22", "24", "26", "28", "32"}},
@@ -355,6 +365,17 @@ func preferenceBreadcrumb(def preference, m loc.Messages) string {
 
 // Per-file limits never exceed the archive-wide count or the editor's
 // bounded text loader. Zero seconds turns off save coalescing.
+// preferenceVisible reports whether a setting row is shown in Settings.
+// Liquid Glass fine-tuning options only show while Liquid Glass is on.
+func (a *app) preferenceVisible(def preference) bool {
+	switch def.key {
+	case liquidGlassTint, liquidGlassRadius, liquidGlassGap, liquidGlassOverlayClarity:
+		return a.liquidGlassOn()
+	default:
+		return true
+	}
+}
+
 func historyBounds(key string) (int, int, bool) {
 	switch key {
 	case localHistorySize:
@@ -367,6 +388,14 @@ func historyBounds(key string) (int, int, bool) {
 		return 10, 86400, true
 	case searchMaxResults:
 		return 0, maxSearchMaxResults, true
+	case liquidGlassTint:
+		return 20, 90, true
+	case liquidGlassRadius:
+		return 0, 24, true
+	case liquidGlassGap:
+		return 0, 16, true
+	case liquidGlassOverlayClarity:
+		return 0, 100, true
 	default:
 		return 0, 0, false
 	}
@@ -894,6 +923,8 @@ func (a *app) reloadSettingsScopeLocal(scope int, root string, broadcast bool) {
 func (a *app) switchPreferences(root string) {
 	previous := a.pref(colorTheme)
 	prevIconTheme := a.pref(iconTheme)
+	prevGlass := a.pref(liquidGlass)
+	prevGlassTint := a.pref(liquidGlassTint)
 	prevColors := a.prefs.layers[workspaceScope].Peek()[settings.ColorCustomizations]
 	prevTokens := a.prefs.layers[workspaceScope].Peek()[settings.TokenColorCustomizations]
 	a.prefs.load(workspaceScope, root)
@@ -904,7 +935,7 @@ func (a *app) switchPreferences(root string) {
 	a.scm.changeSort.Set(parseChangeSort(a.pref(scmDefaultViewSortKey)))
 	nextColors := a.prefs.layers[workspaceScope].Peek()[settings.ColorCustomizations]
 	nextTokens := a.prefs.layers[workspaceScope].Peek()[settings.TokenColorCustomizations]
-	if a.pref(colorTheme) != previous || nextColors != prevColors || nextTokens != prevTokens {
+	if a.pref(colorTheme) != previous || nextColors != prevColors || nextTokens != prevTokens || a.pref(liquidGlass) != prevGlass || a.pref(liquidGlassTint) != prevGlassTint {
 		a.applyTheme()
 	}
 	if a.pref(iconTheme) != prevIconTheme {
@@ -933,7 +964,7 @@ func (a *app) applyPreference(key string) {
 	case updateAutoDownload:
 		a.applyAutoDownloadUpdates(a.pref(updateAutoDownload) == "true")
 		return
-	case colorTheme, settings.ColorCustomizations, settings.TokenColorCustomizations:
+	case colorTheme, settings.ColorCustomizations, settings.TokenColorCustomizations, liquidGlass, liquidGlassTint:
 		a.applyTheme()
 		return
 	case iconTheme:
